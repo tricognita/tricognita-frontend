@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { isSafeUpstreamPath } from "@/lib/upstream-path";
 import { verifySession, sessionCookieName } from "@/lib/auth";
 import { secretOrError, GO_API } from "@/lib/jit-secret";
 import { getJitToken } from "@/lib/jit-token";
@@ -44,6 +45,10 @@ async function proxy(
     if (!session) {
       logRoute(ctx, "warn", "unauthenticated");
       return ctx.errorJson({ error: "authentication_required" }, 401);
+    }
+    if (!isSafeUpstreamPath(upstreamPath)) {
+      logRoute(ctx, "warn", "invalid_path_parameter");
+      return ctx.errorJson({ error: "invalid_path_parameter" }, 400);
     }
     if (capability && !canDo(session.role, capability)) {
       // Refused here, before the backend is touched. The backend enforces its

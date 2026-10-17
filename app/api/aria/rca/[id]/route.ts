@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { verifySession, sessionCookieName } from "@/lib/auth";
 import { secretOrError, GO_API } from "@/lib/jit-secret";
 import { getJitToken } from "@/lib/jit-token";
+import { invalidPathParam, upstreamSegment } from "@/lib/upstream-path";
 
 export async function GET(
   _req: Request,
@@ -16,9 +17,11 @@ export async function GET(
   if (check instanceof Response) return check;
   if (!session) return Response.json({ error: "authentication_required" }, { status: 401 });
   const { id } = await params;
+  const seg = upstreamSegment(id);
+  if (seg === null) return invalidPathParam();
   const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role });
   try {
-    const res = await fetch(`${GO_API}/api/aria/rca/${encodeURIComponent(id)}`, {
+    const res = await fetch(`${GO_API}/api/aria/rca/${seg}`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });

@@ -10,6 +10,7 @@
  * Order of checks, each short-circuiting:
  *   1. verified session      -> 401 authentication_required
  *   2. JIT secret configured -> 503 jit_not_configured
+ *      (route precheck, then the path-safety net -> 400 invalid_path_parameter, never an upstream call)
  *   3. upstream reachable    -> 502 backend_unreachable
  *   4. upstream 2xx          -> else pass the upstream status through
  *   5. body is JSON and passes the route's completeness check -> else 502
@@ -18,6 +19,7 @@
  * Authorization (role/tier/scope) stays enforced by the Go API and by
  * lib/api-authz.ts; a genuine upstream 401/403 is passed through untouched.
  */
+import { invalidPathParam, isSafeUpstreamPath } from "@/lib/upstream-path";
 import { secretOrError, GO_API } from "@/lib/jit-secret";
 
 export interface UpstreamSession {
@@ -121,6 +123,9 @@ export async function callUpstream(
 
   const refused = call.precheck?.();
   if (refused) return refused;
+  // Net for every route using this helper: a path that resolves outside its own location (dot segments, encoded separators)
+  // would call a different upstream endpoint than the one the edge authorised. See lib/upstream-path.ts.
+  if (!isSafeUpstreamPath(call.path)) return invalidPathParam();
 
   const token = await deps.mintToken(session);
   const headers: Record<string, string> = {

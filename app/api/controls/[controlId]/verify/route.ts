@@ -3,6 +3,7 @@ import { verifySession, sessionCookieName } from "@/lib/auth";
 import { secretOrError, GO_API } from "@/lib/jit-secret";
 import { getJitToken } from "@/lib/jit-token";
 import { logRoute, withRequestContext } from "@/lib/bff-log";
+import { upstreamSegment } from "@/lib/upstream-path";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,6 +35,12 @@ export async function POST(
       return ctx.errorJson({ error: "authentication_required" }, 401);
     }
 
+    const seg = upstreamSegment(controlId);
+    if (seg === null) {
+      logRoute(ctx, "warn", "invalid_path_parameter");
+      return ctx.errorJson({ error: "invalid_path_parameter" }, 400);
+    }
+
     const check = secretOrError();
     if (check instanceof Response) {
       logRoute(ctx, "error", "jit_not_configured");
@@ -48,7 +55,7 @@ export async function POST(
     const qs = new URL(req.url).searchParams.toString();
     try {
       const upstream = await fetch(
-        `${GO_API}/api/controls/${encodeURIComponent(controlId)}/verify${qs ? "?" + qs : ""}`,
+        `${GO_API}/api/controls/${seg}/verify${qs ? "?" + qs : ""}`,
         {
           method: "POST",
           headers: {

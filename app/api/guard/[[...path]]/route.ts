@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { verifySession, sessionCookieName } from "@/lib/auth";
 import { getJitToken } from "@/lib/jit-token";
 import { GO_API } from "@/lib/jit-secret";
+import { invalidPathParam, upstreamSegments } from "@/lib/upstream-path";
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ path?: string[] }> }) {
   return handleProxy(req, (await ctx.params).path);
@@ -23,8 +24,11 @@ async function handleProxy(req: NextRequest, path?: string[]) {
     return Response.json({ error: "unauthenticated" }, { status: 401 });
   }
 
+  const segments = upstreamSegments(path);
+  if (segments === null) return invalidPathParam();
+
   const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role });
-  const endpoint = path ? path.join("/") : "";
+  const endpoint = segments.join("/");
   const fullPath = `/api/guard/${endpoint}`;
   const targetUrl = `${GO_API}${fullPath}`;
 
