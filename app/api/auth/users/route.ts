@@ -4,12 +4,12 @@ import { listUsers, inviteUser, sanitize, type UserPlan } from "@/lib/users";
 import { notifyUserInvited } from "@/lib/notify";
 import { recordServerAuditEvent } from "@/lib/server-audit";
 import { resolveInviteTenant, canSeeTenant } from "@/lib/tenant-assign";
+import { isPlausibleEmail } from "@/lib/email-format";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const PLANS: UserPlan[] = ["free", "starter", "professional", "enterprise"];
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type AdminSession = NonNullable<Awaited<ReturnType<typeof verifySession>>>;
 
@@ -55,7 +55,7 @@ export async function POST(req: Request): Promise<Response> {
   const plan = (body.plan as UserPlan | undefined) ?? "free";
   const modules = body.modules;
 
-  if (!EMAIL_RE.test(email)) return Response.json({ error: "invalid_email" }, { status: 400 });
+  if (!isPlausibleEmail(email)) return Response.json({ error: "invalid_email" }, { status: 400 });
   if (name.length < 2) return Response.json({ error: "invalid_name" }, { status: 400 });
   if (!role || !ROLES.includes(role)) return Response.json({ error: "invalid_role" }, { status: 400 });
   if (!PLANS.includes(plan)) return Response.json({ error: "invalid_plan" }, { status: 400 });

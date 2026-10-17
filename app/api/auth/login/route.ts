@@ -6,6 +6,7 @@ import { checkLimit, recordFailure, clearOnSuccess, clientIpFromHeaders } from "
 import { verifyMFAToken } from "@/lib/mfa";
 import { recordEvent } from "@/lib/datasets";
 import { storeRefreshToken, recordSecurityEvent } from "@/lib/token-store";
+import { isPlausibleEmail } from "@/lib/email-format";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,7 +14,6 @@ export const dynamic = "force-dynamic";
 // Maximum body size: 2 KB. Prevents payload flooding.
 const MAX_BODY_BYTES = 2 * 1024;
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function rateLimitResponse(retryAfter: number): Response {
   return new Response(
@@ -76,7 +76,7 @@ export async function POST(req: Request): Promise<Response> {
   const email    = (typeof body.email    === "string" ? body.email    : "").trim().toLowerCase();
   const password =  typeof body.password === "string" ? body.password : "";
 
-  if (!EMAIL_RE.test(email)) {
+  if (!isPlausibleEmail(email)) {
     return new Response(
       JSON.stringify({ error: "invalid_email" }),
       { status: 400, headers: { "Content-Type": "application/json", "X-Request-ID": rid } }
