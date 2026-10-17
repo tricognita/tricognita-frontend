@@ -62,19 +62,24 @@ export class ApiError extends Error {
   }
 }
 
+let fallbackCounter = 0;
+
 /**
- * Generates an 8-byte hex correlation ID. Not cryptographically meaningful;
- * just enough entropy to correlate logs across BFF + Go API for a single
- * request without colliding within a session.
+ * Generates a 12-character hex correlation ID. Not a secret and not cryptographically meaningful; just
+ * enough entropy to correlate logs across BFF + Go API for a single request without colliding within a
+ * session. It prefers crypto.randomUUID(), then crypto.getRandomValues(); only a runtime with no Web
+ * Crypto at all (none we support) gets a time-and-counter id, which is unique within a process but
+ * deliberately not random.
  */
 export function newRequestId(): string {
-  // Use crypto.randomUUID() if available (Node 19+ / modern browsers),
-  // fall back to Math.random for older runtimes. Tail 12 hex chars is plenty.
-  const uuid =
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID()
-      : Math.random().toString(16).slice(2);
-  return uuid.replace(/-/g, "").slice(0, 12);
+  const c = typeof crypto !== "undefined" ? crypto : undefined;
+  if (c && typeof c.randomUUID === "function") return c.randomUUID().replace(/-/g, "").slice(0, 12);
+  if (c && typeof c.getRandomValues === "function") {
+    const bytes = c.getRandomValues(new Uint8Array(6));
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  fallbackCounter = (fallbackCounter + 1) % 0xfffff;
+  return (Date.now().toString(16) + fallbackCounter.toString(16).padStart(5, "0")).slice(-12).padStart(12, "0");
 }
 
 interface FetcherOptions extends Omit<RequestInit, "headers"> {
