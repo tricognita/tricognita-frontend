@@ -31,7 +31,8 @@ test("Vercel production + fixtures refuses to load", () => {
 });
 
 test("production with the variable unset or 'api' uses the API source", () => {
-  for (const s of [{ NODE_ENV: "production" }, { NODE_ENV: "production", NEXT_PUBLIC_DATA_SOURCE: "api" }] as Record<string, string>[]) {
+  const cases: Record<string, string>[] = [{ NODE_ENV: "production" }, { NODE_ENV: "production", NEXT_PUBLIC_DATA_SOURCE: "api" }];
+  for (const s of cases) {
     const r = load("./lib/data/source.ts", s, "m.dataSource.kind + ':' + m.isFixtureData");
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.stdout.trim(), "api:false");
