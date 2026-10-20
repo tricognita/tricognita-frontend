@@ -28,6 +28,19 @@ import {
 export { DEMO_AUDIT_EVENTS };
 export type { DemoAuditEvent };
 
+// A production Vercel deployment must never serve synthetic data. Same intent as
+// lib/data/source.ts: fail loudly rather than show a customer fictional findings.
+// (NODE_ENV alone cannot be used: ephemeral demo deployments also build with it.)
+if (
+  process.env.NEXT_PUBLIC_DEMO_MODE === "true" &&
+  process.env.NEXT_PUBLIC_VERCEL_ENV === "production"
+) {
+  throw new Error(
+    "NEXT_PUBLIC_DEMO_MODE=true is not allowed on a production deployment " +
+      "(NEXT_PUBLIC_VERCEL_ENV=production). Demo data must never reach a customer.",
+  );
+}
+
 /** isDemoMode — true when NEXT_PUBLIC_DEMO_MODE env var is exactly "true". */
 export function isDemoMode(): boolean {
   return process.env.NEXT_PUBLIC_DEMO_MODE === "true";
