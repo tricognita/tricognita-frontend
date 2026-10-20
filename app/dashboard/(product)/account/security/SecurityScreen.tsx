@@ -1,0 +1,196 @@
+"use client";
+
+import { useState } from "react";
+import { mutate } from "swr";
+import { AuthorizingState, Badge, Button, Card, ErrorState, Section, Skeleton, VStack } from "@/lib/ui";
+import { useSession } from "@/lib/use-session";
+import {
+  beginMfa,
+  confirmMfa,
+  disableMfa,
+  isWellFormedCode,
+  type MfaFailure,
+  type MfaSetup,
+} from "@/lib/api/mfa";
+
+/**
+ * Account security: turn two-step sign-in on or off for the signed-in user.
+ *
+ * Setup is two steps and nothing is enabled until the user proves their
+ * authenticator works: the server holds the new secret as pending, and only a
+ * valid code confirms it. Turning it off also needs a current code, so a
+ * stolen session alone cannot remove the second factor. The secret is shown
+ * once, here, for scanning or typing; it is never stored in the browser.
+ */
+
+const INPUT =
+  "rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 text-[var(--text-sm)] text-[var(--fg)] w-full max-w-[12rem] tracking-[0.3em] font-mono";
+const LABEL = "text-[10px] uppercase tracking-wide text-[var(--fg-subtle)]";
+
+const MESSAGES: Record<MfaFailure, string> = {
+  invalid_code: "That code was not accepted. Check your authenticator and try the current code.",
+  already_enabled: "Two-step sign-in is already on for this account.",
+  unavailable: "Two-step sign-in is temporarily unavailable. Nothing was changed. Try again shortly.",
+  unauthenticated: "Your session has ended. Sign in again.",
+  error: "Something went wrong and nothing was changed.",
+};
+
+export function SecurityScreen() {
+  const { isLoading, isAuthenticated, mfaEnabled, email } = useSession();
+  const [setup, setSetup] = useState<(MfaSetup & { qr: string }) | null>(null);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<MfaFailure | "bad_format" | null>(null);
+  const [justEnabled, setJustEnabled] = useState(false);
+
+  if (isLoading) return <AuthorizingState />;
+  if (!isAuthenticated) {
+    return <ErrorState title="Sign in to manage your account security" description="Your session could not be confirmed." />;
+  }
+
+  async function start() {
+    setBusy(true);
+    setError(null);
+    const r = await beginMfa();
+    if (!r.ok) {
+      setBusy(false);
+      setError(r.reason);
+      return;
+    }
+    const QRCode = (await import("qrcode")).default;
+    const qr = await QRCode.toDataURL(r.value.uri);
+    setSetup({ ...r.value, qr });
+    setCode("");
+    setBusy(false);
+  }
+
+  async function submit(e: React.FormEvent, action: "confirm" | "disable") {
+    e.preventDefault();
+    if (!isWellFormedCode(code)) {
+      setError("bad_format");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const r = action === "confirm" ? await confirmMfa(code) : await disableMfa(code);
+    setBusy(false);
+    if (!r.ok) {
+      setError(r.reason);
+      return;
+    }
+    setSetup(null);
+    setCode("");
+    setJustEnabled(action === "confirm");
+    await mutate("/api/auth/me");
+  }
+
+  return (
+    <VStack gap="lg">
+      <Section
+        eyebrow="Account"
+        title="Account security"
+        description={email ? `Signed in as ${email}.` : undefined}
+        spacing="sm"
+      >
+        <Card>
+          <VStack gap="md">
+            <div className="flex items-center gap-2">
+              <h2 className="text-[var(--text-sm)] font-medium text-[var(--fg)]">Two-step sign-in</h2>
+              {mfaEnabled === null ? (
+                <Skeleton className="h-5 w-16" />
+              ) : (
+                <Badge intent={mfaEnabled ? "success" : "warning"}>{mfaEnabled ? "On" : "Off"}</Badge>
+              )}
+            </div>
+
+            {error && (
+              <p role="alert" className="text-[var(--text-sm)] text-[var(--danger,#d4574b)]">
+                {error === "bad_format" ? "Enter the 6-digit code from your authenticator app." : MESSAGES[error]}
+              </p>
+            )}
+
+            {justEnabled && (
+              <p role="status" className="text-[var(--text-sm)] text-[var(--fg)]">
+                Two-step sign-in is on. Sign out and sign back in to use it; some administrator actions need a session
+                that was started with a code.
+              </p>
+            )}
+
+            {mfaEnabled === false && !setup && (
+              <>
+                <p className="text-[var(--text-sm)] text-[var(--fg-muted)]">
+                  Add a second step to signing in: a 6-digit code from an authenticator app on your phone.
+                </p>
+                <div>
+                  <Button variant="primary" size="md" onClick={start} disabled={busy}>
+                    {busy ? "Starting…" : "Set up two-step sign-in"}
+                  </Button>
+                </div>
+              </>
+            )}
+
+            {mfaEnabled === false && setup && (
+              <form onSubmit={(e) => submit(e, "confirm")} className="flex flex-col gap-3">
+                <ol className="list-decimal pl-5 text-[var(--text-sm)] text-[var(--fg-muted)] space-y-1">
+                  <li>Open an authenticator app and add an account by scanning this code.</li>
+                  <li>Enter the 6-digit code it shows to confirm.</li>
+                </ol>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={setup.qr} alt="QR code for your authenticator app" width={180} height={180} className="bg-white p-2 rounded" />
+                <details>
+                  <summary className="cursor-pointer text-[var(--text-xs)] text-[var(--fg-muted)]">Can't scan? Enter the key by hand</summary>
+                  <code className="block mt-1 break-all text-[var(--text-sm)] text-[var(--fg)]">{setup.secret}</code>
+                </details>
+                <label className="flex flex-col gap-1">
+                  <span className={LABEL}>6-digit code</span>
+                  <input
+                    className={INPUT}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                    aria-invalid={error === "invalid_code" || error === "bad_format"}
+                  />
+                </label>
+                <div className="flex gap-2">
+                  <Button type="submit" variant="primary" size="md" disabled={busy}>
+                    {busy ? "Checking…" : "Turn on"}
+                  </Button>
+                  <Button type="button" variant="ghost" size="md" onClick={() => { setSetup(null); setError(null); }} disabled={busy}>
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            )}
+
+            {mfaEnabled === true && (
+              <form onSubmit={(e) => submit(e, "disable")} className="flex flex-col gap-3">
+                <p className="text-[var(--text-sm)] text-[var(--fg-muted)]">
+                  Your account asks for a code at every sign-in. To turn it off, enter a current code.
+                </p>
+                <label className="flex flex-col gap-1">
+                  <span className={LABEL}>Current 6-digit code</span>
+                  <input
+                    className={INPUT}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                    aria-invalid={error === "invalid_code" || error === "bad_format"}
+                  />
+                </label>
+                <div>
+                  <Button type="submit" variant="ghost" size="md" disabled={busy}>
+                    {busy ? "Checking…" : "Turn off two-step sign-in"}
+                  </Button>
+                </div>
+              </form>
+            )}
+          </VStack>
+        </Card>
+      </Section>
+    </VStack>
+  );
+}

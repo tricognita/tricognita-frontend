@@ -1,0 +1,71 @@
+/**
+ * Browser client for /api/auth/mfa. Maps every HTTP outcome to a named result
+ * so the screen never has to guess: a failure is shown as a failure, an invalid
+ * code as an invalid code, and the secret never leaves the setup step.
+ */
+
+export type MfaFailure = "invalid_code" | "already_enabled" | "unavailable" | "unauthenticated" | "error";
+export type MfaResult<T> = { ok: true; value: T } | { ok: false; reason: MfaFailure };
+
+export interface MfaSetup {
+  /** Base32 secret, for manual entry. Shown once during setup. */
+  secret: string;
+  /** otpauth:// URI, rendered as a QR code. */
+  uri: string;
+}
+
+type FetchLike = typeof fetch;
+
+async function errorCode(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as { error?: string };
+    return body.error ?? "";
+  } catch {
+    return "";
+  }
+}
+
+async function failure(res: Response): Promise<{ ok: false; reason: MfaFailure }> {
+  if (res.status === 401) return { ok: false, reason: "unauthenticated" };
+  if (res.status >= 500) return { ok: false, reason: "unavailable" };
+  const code = await errorCode(res);
+  if (code === "invalid_code") return { ok: false, reason: "invalid_code" };
+  if (code === "mfa_already_enabled") return { ok: false, reason: "already_enabled" };
+  return { ok: false, reason: "error" };
+}
+
+export async function beginMfa(f: FetchLike = fetch): Promise<MfaResult<MfaSetup>> {
+  let res: Response;
+  try {
+    res = await f("/api/auth/mfa", { credentials: "same-origin", headers: { Accept: "application/json" } });
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+  if (!res.ok) return failure(res);
+  const body = (await res.json()) as Partial<MfaSetup>;
+  if (typeof body.secret !== "string" || typeof body.uri !== "string") return { ok: false, reason: "error" };
+  return { ok: true, value: { secret: body.secret, uri: body.uri } };
+}
+
+async function post(action: "enable" | "disable", code: string, f: FetchLike): Promise<MfaResult<true>> {
+  let res: Response;
+  try {
+    res = await f("/api/auth/mfa", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, code }),
+    });
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+  return res.ok ? { ok: true, value: true } : failure(res);
+}
+
+export const confirmMfa = (code: string, f: FetchLike = fetch) => post("enable", code, f);
+export const disableMfa = (code: string, f: FetchLike = fetch) => post("disable", code, f);
+
+/** A TOTP code is exactly six digits; anything else is not sent. */
+export function isWellFormedCode(code: string): boolean {
+  return /^\d{6}$/.test(code);
+}

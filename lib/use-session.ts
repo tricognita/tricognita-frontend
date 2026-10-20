@@ -31,6 +31,8 @@ interface Session {
   tenantId: string | null;
   plan: Plan | null;
   modules: string[] | null;
+  /** null until known. */
+  mfaEnabled: boolean | null;
   isLoading: boolean;
   isAuthenticated: boolean;
 }
@@ -69,6 +71,7 @@ export function useSession(): Session {
     tenantId: data?.tenantId ?? null,
     plan: data?.plan ?? null,
     modules: data?.modules ?? null,
+    mfaEnabled: data?.authenticated ? (data.mfaEnabled ?? false) : null,
     isLoading,
     isAuthenticated: data?.authenticated === true,
   };

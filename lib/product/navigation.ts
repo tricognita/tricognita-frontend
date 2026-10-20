@@ -22,6 +22,7 @@ import {
   ListChecks,
   ScrollText,
   ShieldAlert,
+  ShieldCheck,
   Users,
   Wrench,
 } from "lucide-react";
@@ -127,6 +128,14 @@ export const PRODUCT_NAV: NavSection[] = [
       { label: "Alert routes", href: `${PRODUCT_BASE}/admin/alert-routes`, icon: Bell, capability: "manageAlertRoutes" },
       { label: "API keys", href: `${PRODUCT_BASE}/admin/api-keys`, icon: KeyRound, capability: "manageApiKeys" },
       { label: "Settings", href: `${PRODUCT_BASE}/admin/settings`, icon: Building2, capability: "manageSettings" },
+    ],
+  },
+  {
+    id: "account",
+    title: "Account",
+    items: [
+      // No capability: every signed-in role manages its own sign-in security.
+      { label: "Account security", href: `${PRODUCT_BASE}/account/security`, icon: ShieldCheck },
     ],
   },
 ];
