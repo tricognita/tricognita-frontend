@@ -6,7 +6,7 @@
  * successor; they are evidence for the identity-store decision, not a
  * statement that the behaviour is acceptable.
  *
- * Run: node --conditions react-server --import tsx --test lib/users.redis-characterization.test.ts
+ * Run: node --conditions react-server --import tsx --test lib/users.redis-characterization.idtest.ts
  */
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";

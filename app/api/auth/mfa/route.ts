@@ -1,5 +1,6 @@
 import { verifySession, sessionCookieName } from "@/lib/auth";
 import { enableMFA, disableMFA, findByEmail } from "@/lib/users";
+import { mfaBegin, mfaConfirm, mfaDisable, isIdentityUnavailable } from "@/lib/users-go";
 import { generateMFASecret, verifyMFAToken } from "@/lib/mfa";
 import { cookies } from "next/headers";
 
@@ -11,6 +12,16 @@ export async function GET() {
   const token = cookieStore.get(sessionCookieName())?.value;
   const session = await verifySession(token);
   if (!session) return Response.json({ error: "unauthenticated" }, { status: 401 });
+
+  // Postgres identity: Go generates the secret, seals it, and keeps it pending
+  // until a valid code is confirmed. Starting again replaces the pending secret.
+  if (process.env.IDENTITY_SOURCE === "postgres") {
+    try {
+      return Response.json(await mfaBegin(session.email));
+    } catch (err) {
+      return mfaErrorResponse(err);
+    }
+  }
 
   const user = await findByEmail(session.email);
   if (!user) return Response.json({ error: "user_not_found" }, { status: 404 });
@@ -37,6 +48,19 @@ export async function POST(req: Request) {
     return Response.json({ error: "invalid_body" }, { status: 400 });
   }
 
+  if (process.env.IDENTITY_SOURCE === "postgres") {
+    // The secret never travels back through the browser: only a code does.
+    if ((body.action !== "enable" && body.action !== "disable") || typeof body.code !== "string" || !body.code) {
+      return Response.json({ error: "missing_fields" }, { status: 400 });
+    }
+    try {
+      const r = body.action === "enable" ? await mfaConfirm(session.email, body.code) : await mfaDisable(session.email, body.code);
+      return r === "ok" ? Response.json({ ok: true }) : Response.json({ error: "invalid_code" }, { status: 400 });
+    } catch (err) {
+      return mfaErrorResponse(err);
+    }
+  }
+
   if (body.action === "disable") {
     await disableMFA(session.email);
     return Response.json({ ok: true });
@@ -57,4 +81,14 @@ export async function POST(req: Request) {
   }
 
   return Response.json({ error: "invalid_action" }, { status: 400 });
+}
+
+/** 503 when identity or MFA is unavailable (fail closed); otherwise the Go error code. */
+function mfaErrorResponse(err: unknown): Response {
+  if (isIdentityUnavailable(err)) {
+    return Response.json({ error: "identity_unavailable" }, { status: 503 });
+  }
+  const code = err instanceof Error ? err.message : "mfa_error";
+  const status = code === "mfa_unavailable" ? 503 : code === "user_not_found" ? 404 : 409;
+  return Response.json({ error: code }, { status });
 }

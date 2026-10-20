@@ -43,7 +43,16 @@ export async function POST(req: Request): Promise<Response> {
     return Response.json({ error: "not_found" }, { status: 404 });
   }
 
-  const updated = await adminResetPassword(userId, tempPassword);
+  let updated;
+  try {
+    updated = await adminResetPassword(userId, tempPassword);
+  } catch (err) {
+    const code = err instanceof Error ? err.message : "";
+    if (code === "account_deactivated") {
+      return Response.json({ error: "account_deactivated", message: "Reactivate the account before resetting its password." }, { status: 409 });
+    }
+    throw err;
+  }
   if (!updated) return Response.json({ error: "not_found" }, { status: 404 });
 
   await recordServerAuditEvent({ email: session.email, tenantId: session.tenantId, role: session.role }, "user.password_reset", { target: updated.email });

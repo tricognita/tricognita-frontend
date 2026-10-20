@@ -590,10 +590,13 @@ function AccountSection() {
       const res = await fetch("/api/auth/mfa", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "disable" }),
+        body: JSON.stringify({ action: "disable", code: window.prompt("Enter a current 6-digit code from your authenticator to turn MFA off") ?? "" }),
       });
       if (res.ok) {
         await mutateMe();
+      } else {
+        const d = await res.json().catch(() => ({}));
+        setMfaError(d.error === "invalid_code" ? "That code was not accepted." : "Could not turn MFA off.");
       }
     } finally {
       setMfaLoading(false);

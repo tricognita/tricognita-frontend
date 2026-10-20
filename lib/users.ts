@@ -9,6 +9,7 @@ import { Redis } from "@upstash/redis";
 import { type Role } from "./auth";
 import { type UserRole, getRoleMetadata, mockUsers } from "./role-utils";
 import { getRequiredEnv } from "./env";
+import * as go from "./users-go";
 
 export type UserStatus = "active" | "invite" | "deactivated";
 export type UserPlan = "free" | "starter" | "professional" | "enterprise";
@@ -30,6 +31,14 @@ export interface User {
   mustReset: boolean; // Forces password change on first login
   modules?: string[]; // Dynamic RBAC module access
 }
+
+/**
+ * IDENTITY_SOURCE=postgres routes every function below to the Go-owned
+ * Postgres store (lib/users-go.ts). The Redis/file/memory code in this file is
+ * then never reached. Any other value keeps the legacy store, which exists only
+ * for the cutover and rollback window.
+ */
+const isPostgresIdentity = () => process.env.IDENTITY_SOURCE === "postgres";
 
 const DATA_DIR = path.join(process.cwd(), ".data");
 const USERS_FILE = path.join(DATA_DIR, "users.json");
@@ -224,17 +233,20 @@ async function ensureSeed(): Promise<void> {
 }
 
 export async function listUsers(): Promise<User[]> {
+  if (isPostgresIdentity()) return go.listUsers();
   await ensureSeed();
   return readAll();
 }
 
 export async function findByEmail(email: string): Promise<User | null> {
+  if (isPostgresIdentity()) return go.findByEmail(email);
   await ensureSeed();
   const users = await readAll();
   return users.find((u) => u.email === email.toLowerCase()) ?? null;
 }
 
 export async function verifyPassword(email: string, password: string): Promise<User | null> {
+  if (isPostgresIdentity()) throw new Error("verifyPassword is legacy-only; use verifyViaGo");
   const user = await findByEmail(email);
   if (!user) return null;
   if (user.status !== "active") return null;
@@ -247,6 +259,7 @@ export async function verifyPassword(email: string, password: string): Promise<U
 }
 
 export async function touchLogin(email: string): Promise<void> {
+  if (isPostgresIdentity()) return go.touchLogin(email);
   await withLock(async () => {
     const users = await readAll();
     const u = users.find((x) => x.email === email.toLowerCase());
@@ -257,6 +270,7 @@ export async function touchLogin(email: string): Promise<void> {
 }
 
 export async function findById(id: string): Promise<User | null> {
+  if (isPostgresIdentity()) return go.findById(id);
   await ensureSeed();
   const users = await readAll();
   return users.find((u) => u.id === id) ?? null;
@@ -271,6 +285,7 @@ export async function inviteUser(input: {
   /** Tenant for the new user. Callers MUST validate with resolveInviteTenant (lib/tenant-assign.ts). */
   tenantId?: string;
 }): Promise<User> {
+  if (isPostgresIdentity()) return go.inviteUser(input);
   await ensureSeed();
   return withLock(async () => {
     const email = input.email.trim().toLowerCase();
@@ -302,6 +317,7 @@ export async function inviteUser(input: {
 }
 
 export async function updateRole(id: string, role: Role): Promise<User | null> {
+  if (isPostgresIdentity()) return go.updateRole(id, role);
   return withLock(async () => {
     const users = await readAll();
     const u = users.find((x) => x.id === id);
@@ -319,6 +335,7 @@ export async function updateRole(id: string, role: Role): Promise<User | null> {
 }
 
 export async function updateModules(id: string, modules: string[]): Promise<User | null> {
+  if (isPostgresIdentity()) return go.updateModules(id, modules);
   return withLock(async () => {
     const users = await readAll();
     const idx = users.findIndex((u) => u.id === id);
@@ -330,6 +347,7 @@ export async function updateModules(id: string, modules: string[]): Promise<User
 }
 
 export async function updatePlan(id: string, plan: UserPlan): Promise<User | null> {
+  if (isPostgresIdentity()) return go.updatePlan(id, plan);
   return withLock(async () => {
     const users = await readAll();
     const u = users.find((x) => x.id === id);
@@ -346,6 +364,7 @@ export async function adminResetPassword(
   id: string,
   tempPassword: string
 ): Promise<User | null> {
+  if (isPostgresIdentity()) return go.adminResetPassword(id, tempPassword);
   return withLock(async () => {
     const users = await readAll();
     const u = users.find((x) => x.id === id);
@@ -361,6 +380,7 @@ export async function adminResetPassword(
 }
 
 export async function setStatus(id: string, status: UserStatus): Promise<User | null> {
+  if (isPostgresIdentity()) return go.setStatus(id, status);
   return withLock(async () => {
     const users = await readAll();
     const u = users.find((x) => x.id === id);
@@ -382,6 +402,7 @@ export async function registerUser(input: {
   name:  string;
   password: string;
 }): Promise<User> {
+  if (isPostgresIdentity()) return go.registerUser();
   await ensureSeed();
   return withLock(async () => {
     const email = input.email.trim().toLowerCase();
@@ -430,6 +451,7 @@ export async function registerUser(input: {
 // Force-update a user's password by email. Used by the bootstrap reset endpoint.
 // Does NOT require the user to be seeded first.
 export async function forceUpdatePassword(email: string, newPassword: string): Promise<boolean> {
+  if (isPostgresIdentity()) return go.forceUpdatePassword(email, newPassword);
   return withLock(async () => {
     const users = await readAll();
     const u = users.find((x) => x.email === email.trim().toLowerCase());
@@ -471,6 +493,7 @@ export async function forceUpdatePassword(email: string, newPassword: string): P
 // Self-service account deletion — removes a user record entirely.
 // Callers must ensure the user is not the last admin before calling.
 export async function deleteUser(id: string): Promise<boolean> {
+  if (isPostgresIdentity()) return go.deleteUser(id);
   return withLock(async () => {
     const users = await readAll();
     const idx   = users.findIndex((u) => u.id === id);
@@ -491,6 +514,7 @@ export async function deleteUser(id: string): Promise<boolean> {
 
 // Self-service password change — verifies the current password then replaces it.
 export async function changePassword(email: string, currentPw: string, nextPw: string): Promise<"ok" | "wrong_password" | "not_found"> {
+  if (isPostgresIdentity()) return go.changePassword(email, currentPw, nextPw);
   return withLock(async () => {
     const users = await readAll();
     const u = users.find((x) => x.email === email.toLowerCase());
@@ -514,6 +538,7 @@ export async function changePassword(email: string, currentPw: string, nextPw: s
  * Used during the mandatory bootstrap reset flow where the user has a valid session.
  */
 export async function resetUserPassword(email: string, nextPw: string): Promise<boolean> {
+  if (isPostgresIdentity()) return go.resetUserPassword(email, nextPw);
   return withLock(async () => {
     const users = await readAll();
     const u = users.find((x) => x.email === email.toLowerCase());
@@ -533,6 +558,7 @@ export async function resetUserPassword(email: string, nextPw: string): Promise<
 
 
 export async function enableMFA(email: string, secret: string): Promise<boolean> {
+  if (isPostgresIdentity()) throw new Error("legacy-only: MFA enrolment goes through the Go API");
   return withLock(async () => {
     const users = await readAll();
     const u = users.find((x) => x.email === email.toLowerCase());
@@ -545,6 +571,7 @@ export async function enableMFA(email: string, secret: string): Promise<boolean>
 }
 
 export async function disableMFA(email: string): Promise<boolean> {
+  if (isPostgresIdentity()) throw new Error("legacy-only: MFA changes go through the Go API");
   return withLock(async () => {
     const users = await readAll();
     const u = users.find((x) => x.email === email.toLowerCase());

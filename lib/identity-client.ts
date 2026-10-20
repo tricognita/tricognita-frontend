@@ -21,22 +21,29 @@ export interface GoIdentity {
   name: string;
   mustReset: boolean;
   mfaEnabled: boolean;
-  mfaSecret: string | null;
+  /** True when the second factor was checked (by Go) on this very call. */
+  mfaVerified: boolean;
 }
+
+export type GoVerifyResult =
+  | { kind: "ok"; identity: GoIdentity }
+  | { kind: "mfa_required" }
+  | { kind: "invalid_credentials" }
+  | { kind: "invalid_mfa_code" };
 
 /**
  * verifyViaGo — POST to the Go internal verify endpoint. Returns the identity on
  * success, null on invalid credentials, and THROWS on any other failure so the
  * caller returns 500 (never a false-positive login).
  */
-export async function verifyViaGo(email: string, password: string): Promise<GoIdentity | null> {
+export async function verifyViaGo(email: string, password: string, mfaCode?: string): Promise<GoVerifyResult> {
   const key = process.env.INTERNAL_SERVICE_KEY;
   if (!key) throw new Error("INTERNAL_SERVICE_KEY not configured");
 
   const res = await fetch(`${GO_API}/api/internal/auth/verify`, {
     method: "POST",
     headers: { Authorization: `Internal ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, ...(mfaCode ? { mfa_code: mfaCode } : {}) }),
     // 30s, not a security relaxation: the audit-chain writes this endpoint's
     // own success path makes (see audit.Record) are several sequential DB
     // round trips, and against a remote validation database that can run to
@@ -45,18 +52,26 @@ export async function verifyViaGo(email: string, password: string): Promise<GoId
     signal: AbortSignal.timeout(30_000),
   });
 
-  if (res.status === 401) return null;
+  if (res.status === 401) {
+    const d = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    return d.error === "invalid_mfa_code" ? { kind: "invalid_mfa_code" } : { kind: "invalid_credentials" };
+  }
+  // 5xx, including 503 mfa_unavailable: never a login, never a guess.
   if (!res.ok) throw new Error(`identity verify upstream ${res.status}`);
 
   const d = (await res.json()) as Record<string, unknown>;
+  if (d.mfa_required === true) return { kind: "mfa_required" };
   return {
-    email: String(d.email ?? ""),
-    role: String(d.role ?? "") as Role,
-    tenantId: String(d.tenant_id ?? ""),
-    name: String(d.name ?? ""),
-    mustReset: Boolean(d.must_reset),
-    mfaEnabled: Boolean(d.mfa_enabled),
-    mfaSecret: d.mfa_secret ? String(d.mfa_secret) : null,
+    kind: "ok",
+    identity: {
+      email: String(d.email ?? ""),
+      role: String(d.role ?? "") as Role,
+      tenantId: String(d.tenant_id ?? ""),
+      name: String(d.name ?? ""),
+      mustReset: Boolean(d.must_reset),
+      mfaEnabled: Boolean(d.mfa_enabled),
+      mfaVerified: d.mfa_verified === true,
+    },
   };
 }
 

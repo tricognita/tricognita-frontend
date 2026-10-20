@@ -81,7 +81,7 @@ export async function PUT(
 
   if (body.status !== undefined) {
     const status = body.status;
-    if (status !== "active" && status !== "deactivated" && status !== "invite") {
+    if (status !== "active" && status !== "deactivated") {
       return Response.json({ error: "invalid_status" }, { status: 400 });
     }
     if (self && self.id === id && status === "deactivated") {

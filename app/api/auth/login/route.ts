@@ -1,5 +1,5 @@
 import { recordServerAuditEvent } from "@/lib/server-audit";
-import { signSession, signRefreshToken, sessionCookieName, sessionCookieOptions, refreshCookieName, refreshCookieOptions } from "@/lib/auth";
+import { type Role, signSession, signRefreshToken, sessionCookieName, sessionCookieOptions, refreshCookieName, refreshCookieOptions } from "@/lib/auth";
 import { verifyPassword, touchLogin } from "@/lib/users";
 import { verifyViaGo } from "@/lib/identity-client";
 import { checkLimit, recordFailure, clearOnSuccess, clientIpFromHeaders } from "@/lib/rate-limit";
@@ -105,10 +105,35 @@ export async function POST(req: Request): Promise<Response> {
   // still issues the edge session in both cases. Default keeps the legacy store,
   // so production is unchanged until the migration validation gate passes.
   try {
-    const user =
-      process.env.IDENTITY_SOURCE === "postgres"
-        ? await verifyViaGo(email, password)
-        : await verifyPassword(email, password);
+    let user: {
+      email: string; role: Role; tenantId: string; name: string; mustReset: boolean;
+      mfaEnabled: boolean; mfaSecret?: string | null;
+    } | null;
+    let mfaVerified = false;
+    const mfaCode = typeof body.mfaCode === "string" ? body.mfaCode : "";
+
+    if (process.env.IDENTITY_SOURCE === "postgres") {
+      // Go checks password AND second factor; the TOTP secret never reaches this process.
+      const r = await verifyViaGo(email, password, mfaCode || undefined);
+      if (r.kind === "mfa_required") {
+        return new Response(
+          JSON.stringify({ ok: true, mfa_required: true }),
+          { status: 200, headers: { "Content-Type": "application/json", "X-Request-ID": rid } }
+        );
+      }
+      if (r.kind === "invalid_mfa_code") {
+        await recordFailure(ipKey);
+        await recordFailure(emailKey);
+        return new Response(
+          JSON.stringify({ error: "invalid_mfa_code" }),
+          { status: 401, headers: { "Content-Type": "application/json", "X-Request-ID": rid } }
+        );
+      }
+      user = r.kind === "ok" ? r.identity : null;
+      mfaVerified = r.kind === "ok" && r.identity.mfaVerified;
+    } else {
+      user = await verifyPassword(email, password);
+    }
     if (!user) {
       await recordFailure(ipKey);
       await recordFailure(emailKey);
@@ -119,10 +144,8 @@ export async function POST(req: Request): Promise<Response> {
       );
     }
 
-    // ── MFA check ──────────────────────────────────────────────────────────────
-    let mfaVerified = false;
-    if (user.mfaEnabled && user.mfaSecret) {
-      const mfaCode = typeof body.mfaCode === "string" ? body.mfaCode : "";
+    // ── MFA check (legacy store only; under Postgres Go has already done it) ─────
+    if (process.env.IDENTITY_SOURCE !== "postgres" && user.mfaEnabled && user.mfaSecret) {
       if (!mfaCode) {
         return new Response(
           JSON.stringify({ ok: true, mfa_required: true }),
