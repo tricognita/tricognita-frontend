@@ -4,11 +4,12 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ChevronDown, ExternalLink, Network } from "lucide-react";
+import { ChevronDown, Network } from "lucide-react";
 import {
   Badge,
   Button,
   EmptyState,
+  ErrorState,
   FilterBar,
   FilterChip,
   HStack,
@@ -26,11 +27,6 @@ import {
   type BadgeIntent,
   type FilterChipIntent,
 } from "@/lib/ui";
-import {
-  DEMO_ATTACK_PATHS,
-  DEMO_FINDINGS,
-  DEMO_FINDINGS_SUMMARY,
-} from "@/lib/demo-data";
 import { fetcher, statusOf } from "@/lib/swr-fetcher";
 import { isDemoMode } from "@/lib/demo-mode";
 
@@ -141,12 +137,10 @@ export default function FindingsPage() {
     { revalidateOnFocus: false, shouldRetryOnError: false },
   );
 
-  // Degraded mode: fall back to the canonical Hexgrid reference dataset
-  // when the backend is unreachable. Same shape as the live API.
-  const useReferenceData = Boolean(error) && !data;
-  const effectiveFindings = data?.findings ?? (useReferenceData ? DEMO_FINDINGS : []);
-  const effectiveSummary = data?.summary ?? (useReferenceData ? DEMO_FINDINGS_SUMMARY : undefined);
-  const isDegraded = !data && !isLoading && !error;
+  // Failure state: an API error shows an explicit error, never synthetic data.
+  const loadFailed = Boolean(error) && !data;
+  const effectiveFindings = data?.findings ?? [];
+  const effectiveSummary = data?.summary;
 
 
   const filtered = useMemo(() => {
@@ -170,10 +164,8 @@ export default function FindingsPage() {
     statusMeta = <StatusDot intent="warning" pulse size="sm" label="Rate limited — retrying" />;
   } else if (statusOf(error) === 401) {
     statusMeta = <StatusDot intent="danger" size="sm" label="Session expired" />;
-  } else if (useReferenceData) {
-    statusMeta = <StatusDot intent="warning" size="sm" label="Reference data · backend offline" />;
-  } else if (isDegraded) {
-    statusMeta = <StatusDot intent="warning" size="sm" label="Reference data" />;
+  } else if (loadFailed) {
+    statusMeta = <StatusDot intent="danger" size="sm" label="Findings unavailable" />;
   } else if (data) {
     statusMeta = <StatusDot intent="success" size="sm" label={`${data.findings.length} findings · live`} />;
   }
@@ -261,6 +253,13 @@ export default function FindingsPage() {
                 <EmptyState
                   title="Loading findings…"
                   description="Reading the latest scan from the API."
+                />
+              ) : loadFailed ? (
+                <ErrorState
+                  variant="degraded"
+                  density="inline"
+                  title="Findings are unavailable"
+                  description="The findings API could not be reached, so nothing is shown. This is not an empty result and no sample data is substituted. Reload to retry."
                 />
               ) : effectiveFindings.length === 0 ? (
                 <EmptyState
@@ -397,42 +396,6 @@ export default function FindingsPage() {
                               </HStack>
                             </div>
                           )}
-                          {/* Cross-route: related attack paths backed by this finding. */}
-                          {(() => {
-                            const related = DEMO_ATTACK_PATHS.filter((p) =>
-                              p.finding_ids.includes(f.id),
-                            );
-                            if (related.length === 0) return null;
-                            return (
-                              <div className="space-y-2 md:col-span-2">
-                                <p className="eyebrow">Related attack paths</p>
-                                <div className="space-y-1.5">
-                                  {related.map((p) => (
-                                    <Link
-                                      key={p.id}
-                                      href={`/dashboard/attack-graph?path=${p.id}`}
-                                      className="flex items-start gap-2 text-xs text-[var(--stone-300)] hover:text-[var(--matcha-200)] transition-colors"
-                                    >
-                                      <Network
-                                        size={12}
-                                        className="text-[var(--matcha-300)] shrink-0 mt-0.5"
-                                      />
-                                      <span className="flex-1">
-                                        <span className="font-mono text-[10px] text-[var(--matcha-300)] mr-1.5">
-                                          {p.id}
-                                        </span>
-                                        {p.name}
-                                        <ExternalLink
-                                          size={10}
-                                          className="inline ml-1 text-[var(--stone-500)]"
-                                        />
-                                      </span>
-                                    </Link>
-                                  ))}
-                                </div>
-                              </div>
-                            );
-                          })()}
                         </div>
                       </TD>
                     </TR>

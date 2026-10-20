@@ -23,10 +23,6 @@ import {
   THead,
   TR,
 } from "@/lib/ui";
-import {
-  DEMO_COMPLIANCE_CONTROLS,
-  DEMO_COMPLIANCE_SCORE,
-} from "@/lib/demo-data";
 import { fetcher, isApiError } from "@/lib/swr-fetcher";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -118,14 +114,11 @@ export default function CompliancePage() {
   const isLoading = scoreLoading || ctrlLoading;
   const isErrored = Boolean(scoreError || ctrlError);
 
-  // Degraded mode: when both endpoints fail (or never resolve), fall back
-  // to the canonical Hexgrid Inc. reference dataset so the page renders a
-  // believable executive view instead of an empty shell. Live data takes
-  // precedence when even one endpoint succeeds.
-  const useReferenceData = isErrored && !scoreData && !ctrlData;
-  const effectiveScore = scoreData ?? (useReferenceData ? DEMO_COMPLIANCE_SCORE : undefined);
-  const effectiveControls = ctrlData?.controls
-    ?? (useReferenceData ? DEMO_COMPLIANCE_CONTROLS : []);
+  // Failure state: when both endpoints fail we show an explicit error, never
+  // synthetic data. Live data is used when even one endpoint succeeds.
+  const loadFailed = isErrored && !scoreData && !ctrlData;
+  const effectiveScore = scoreData;
+  const effectiveControls = ctrlData?.controls ?? [];
 
   // Defensive — accept partial data (one endpoint may succeed when the
   // other fails) and never trust the structure to exist.
@@ -186,13 +179,13 @@ export default function CompliancePage() {
     statusMeta = (
       <StatusDot intent="info" pulse size="sm" label="Loading scores…" />
     );
-  } else if (useReferenceData) {
+  } else if (loadFailed) {
     statusMeta = (
-      <StatusDot intent="warning" size="sm" label="Reference posture · backend offline" />
+      <StatusDot intent="danger" size="sm" label="Compliance data unavailable" />
     );
   } else if (isErrored) {
     statusMeta = (
-      <StatusDot intent="warning" size="sm" label="Backend unreachable · cached posture shown" />
+      <StatusDot intent="warning" size="sm" label="Partial data · one endpoint failed" />
     );
   } else if (lastScanLabel) {
     statusMeta = (
@@ -236,14 +229,13 @@ export default function CompliancePage() {
       width="default"
       density="tight"
     >
-      {/* Degraded-mode banner: when both endpoints fail, show reference data
-          with a clear indicator that this is illustrative posture, not live. */}
-      {useReferenceData && (
+      {/* Failure banner: no data is shown in place of live results. */}
+      {loadFailed && (
         <ErrorState
           variant="degraded"
           density="inline"
-          title="Showing reference posture (Hexgrid Inc.)"
-          description="The compliance backend is unreachable. ARIA will resume telemetry once it reconnects. Numbers below reflect the bundled reference dataset, not live scan results."
+          title="Compliance data is unavailable"
+          description="The compliance backend could not be reached, so no scores or controls are shown. Nothing below is substituted for your real posture. Retry, or check service status."
           detail={(() => {
             const e = scoreError ?? ctrlError;
             if (!isApiError(e)) return e instanceof Error ? e.message : undefined;
