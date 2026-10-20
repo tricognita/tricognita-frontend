@@ -110,16 +110,48 @@ function constantTimeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+/**
+ * Thrown when the legacy store cannot be used safely. Callers must surface it
+ * (HTTP 5xx); nothing may be reported as saved or read from a stand-in store.
+ */
+export class UserStoreUnavailableError extends Error {
+  constructor(detail: string) {
+    super(`user_store_unavailable: ${detail}`);
+    this.name = "UserStoreUnavailableError";
+  }
+}
+
+const isProduction = () => process.env.NODE_ENV === "production" || !!process.env.VERCEL;
+
+/**
+ * Fail-closed policy. When Redis is configured it is the ONLY store: a read or
+ * write error throws (a failed GET must never look like "no users", which would
+ * reseed over real data; a failed SET must never look like success). The in-memory
+ * store is permitted only when no Redis is configured AND the process is not in
+ * production. A production process with no Redis fails rather than serving an
+ * empty, per-instance, amnesiac user table. USERS_STORE=file is an explicit,
+ * durable choice and stays allowed.
+ */
+function assertNonRedisStoreAllowed(): void {
+  if (!redis && isProduction() && FORCE !== "file") {
+    throw new UserStoreUnavailableError("no Redis configured in production (refusing the in-memory fallback)");
+  }
+}
+
 async function readAll(): Promise<User[]> {
   if (redis) {
+    let data: User[] | null;
     try {
-      const data = await redis.get<User[]>(REDIS_KEY);
-      if (data && Array.isArray(data)) return data;
-      return [];
+      data = await redis.get<User[]>(REDIS_KEY);
     } catch (err) {
-      console.warn("[users] Redis read failed, falling back to memory", err);
+      console.error("[users] Redis read failed; failing closed", err);
+      throw new UserStoreUnavailableError("redis read failed");
     }
+    if (data == null) return []; // key absent: a genuinely empty store
+    if (!Array.isArray(data)) throw new UserStoreUnavailableError("redis value is not a user list");
+    return data;
   }
+  assertNonRedisStoreAllowed();
   if (memoryStore !== null) return memoryStore;
   try {
     const raw = await fs.readFile(USERS_FILE, "utf8");
@@ -128,6 +160,7 @@ async function readAll(): Promise<User[]> {
     const code = (err as NodeJS.ErrnoException).code;
     if (code === "ENOENT") return [];
     if (code === "EROFS" || code === "EACCES") {
+      assertNonRedisStoreAllowed();
       memoryStore = [];
       fileWriteDisabled = true;
       return memoryStore;
@@ -142,9 +175,11 @@ async function writeAll(users: User[]): Promise<void> {
       await redis.set(REDIS_KEY, users);
       return;
     } catch (err) {
-      console.warn("[users] Redis write failed, falling back to memory", err);
+      console.error("[users] Redis write failed; failing closed", err);
+      throw new UserStoreUnavailableError("redis write failed");
     }
   }
+  assertNonRedisStoreAllowed();
   if (memoryStore !== null) {
     memoryStore = users;
     return;
@@ -159,6 +194,7 @@ async function writeAll(users: User[]): Promise<void> {
   } catch (err: unknown) {
     const code = (err as NodeJS.ErrnoException).code;
     if (code === "ENOENT" || code === "EROFS" || code === "EACCES") {
+      assertNonRedisStoreAllowed();
       console.warn(`[users] file store unavailable (${code}); using in-memory fallback`);
       memoryStore = users;
       fileWriteDisabled = true;
@@ -575,6 +611,26 @@ export async function disableMFA(email: string): Promise<boolean> {
   return withLock(async () => {
     const users = await readAll();
     const u = users.find((x) => x.email === email.toLowerCase());
+    if (!u) return false;
+    u.mfaSecret = null;
+    u.mfaEnabled = false;
+    await writeAll(users);
+    return true;
+  });
+}
+
+/**
+ * Administrator removal of another user's authenticator (lost device). Policy
+ * (ADMIN only, tenant scope, no self-reset, typed confirmation) is enforced by the
+ * caller, lib/admin-mfa-reset.ts; this only performs the store change. Under
+ * IDENTITY_SOURCE=postgres Go does it and writes the identity.mfa.admin_disable audit
+ * record with `actor`. Returns false when the user no longer exists.
+ */
+export async function adminResetMfa(id: string, actorEmail: string): Promise<boolean> {
+  if (isPostgresIdentity()) return go.mfaAdminDisable(id, actorEmail);
+  return withLock(async () => {
+    const users = await readAll();
+    const u = users.find((x) => x.id === id);
     if (!u) return false;
     u.mfaSecret = null;
     u.mfaEnabled = false;

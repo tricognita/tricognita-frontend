@@ -230,8 +230,9 @@ export async function mfaDisable(email: string, code: string): Promise<"ok" | "i
 }
 
 export async function mfaAdminDisable(id: string, actor: string): Promise<boolean> {
-  const { status } = await call("POST", "user/mfa", { action: "admin_disable", id, actor });
+  const { status, data } = await call("POST", "user/mfa", { action: "admin_disable", id, actor });
   if (status === 200) return true;
   if (status === 404) return false;
-  throw new IdentityUnavailableError(`mfa admin disable ${status}`);
+  // 5xx/transport already threw IdentityUnavailableError in call(); a 4xx is a refusal to surface.
+  throw new Error(errCode(data));
 }

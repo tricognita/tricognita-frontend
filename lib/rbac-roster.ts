@@ -18,6 +18,7 @@ import type { Capability } from "./rbac";
 export const ROLES_BY_CAPABILITY: Record<Capability, Role[]> = {
   // ADMIN-only
   manageUsers:        ["ADMIN"],
+  resetUserMfa:       ["ADMIN"],
   manageSettings:     ["ADMIN"],
   viewSystemHealth:   ["ADMIN", "SECOPS", "DEVSECOPS", "SOC_LEAD", "AUDITOR", "CLIENT", "VIEWER"],
   viewApiKeys:        ["ADMIN"],

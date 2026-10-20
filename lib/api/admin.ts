@@ -101,3 +101,7 @@ export const removeUser = (id: string) =>
   apiSend<{ deleted: boolean }>("DELETE", `/api/auth/users/${encodeURIComponent(id)}`, "remove this user");
 export const setTemporaryPassword = (userId: string, tempPassword: string) =>
   apiSend<{ mustReset: boolean }>("POST", "/api/auth/admin-reset-password", "set a temporary password", { userId, tempPassword });
+
+/** Removes ANOTHER user's authenticator. `confirm` must be that user's email; the server re-checks it. */
+export const resetUserMfa = (userId: string, confirm: string) =>
+  apiSend<{ ok: boolean; auditRecorded: boolean }>("POST", "/api/auth/admin-reset-mfa", "remove this user's authenticator", { userId, confirm });

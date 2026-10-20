@@ -22,6 +22,7 @@ import {
   fetchUsers,
   inviteUser,
   removeUser,
+  resetUserMfa,
   setTemporaryPassword,
   setUserStatus,
   type UserRow,
@@ -56,11 +57,12 @@ function tempPassword(): string {
   return "Tc!" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-function UserCard({ user, selfEmail, onChanged }: { user: UserRow; selfEmail: string; onChanged: () => void }) {
+function UserCard({ user, selfEmail, role, onChanged }: { user: UserRow; selfEmail: string; role: Parameters<typeof canDo>[0]; onChanged: () => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [shown, setShown] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [confirmingMfa, setConfirmingMfa] = useState(false);
   const self = user.email.toLowerCase() === selfEmail.toLowerCase();
 
   async function run(label: string, fn: () => Promise<string | void>) {
@@ -160,6 +162,11 @@ function UserCard({ user, selfEmail, onChanged }: { user: UserRow; selfEmail: st
               {user.status === "deactivated" ? "Enable" : "Disable"}
             </Button>
           )}
+          {!self && user.mfaEnabled && canDo(role, "resetUserMfa") && (
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => setConfirmingMfa(true)}>
+              Reset MFA
+            </Button>
+          )}
           {!self && (
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirming(true)}>
               Remove
@@ -180,6 +187,21 @@ function UserCard({ user, selfEmail, onChanged }: { user: UserRow; selfEmail: st
             {msg.text}
           </p>
         )}
+        <ConfirmDangerous
+          open={confirmingMfa}
+          onClose={() => setConfirmingMfa(false)}
+          title={`Reset MFA for ${user.name}`}
+          description={`This removes ${user.email}'s authenticator. They can sign in with their password alone until they enrol a new one. Only do this after confirming their identity out of band. The action is recorded in the audit trail under your name.`}
+          confirmPhrase={user.email}
+          confirmLabel="Remove authenticator"
+          onConfirm={async () => {
+            setConfirmingMfa(false);
+            await run("MFA reset", async () => {
+              const r = await resetUserMfa(user.id, user.email);
+              return r.auditRecorded ? "Authenticator removed." : "Authenticator removed. The tenant audit mirror failed; the identity audit record is still written.";
+            });
+          }}
+        />
         <ConfirmDangerous
           open={confirming}
           onClose={() => setConfirming(false)}
@@ -295,7 +317,7 @@ export function UsersScreen() {
             <ul className="flex flex-col gap-2">
               {(users.data ?? []).map((u) => (
                 <li key={u.id}>
-                  <UserCard user={u} selfEmail={email ?? ""} onChanged={() => void users.mutate()} />
+                  <UserCard user={u} selfEmail={email ?? ""} role={role} onChanged={() => void users.mutate()} />
                 </li>
               ))}
             </ul>

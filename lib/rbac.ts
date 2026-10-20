@@ -46,6 +46,7 @@ const MIN_PLAN: Partial<Record<Capability, Plan>> = {
 export type Capability =
   // ADMIN-only (middleware ADMIN_API)
   | "manageUsers"          // /api/auth/users
+  | "resetUserMfa"         // /api/auth/admin-reset-mfa
   | "manageSettings"       // /api/aria/config/settings, /api/aria/config/healing-mode
   | "viewSystemHealth"     // /api/system-health/e2e (ADMIN=full, SECOPS=internal, CLIENT=tenant)
   | "viewApiKeys"          // /api/api-keys
@@ -94,6 +95,7 @@ export type Capability =
 const CAPABILITIES: Record<Capability, Role[]> = {
   // ADMIN-only
   manageUsers:        ["ADMIN"],
+  resetUserMfa:       ["ADMIN"],
   manageSettings:     ["ADMIN"],
   // viewSystemHealth is open to all roles — the backend returns role-scoped data:
   //   ADMIN   → full infra check

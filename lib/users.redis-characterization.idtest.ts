@@ -69,30 +69,26 @@ test("D2 a login touch rewrites the whole blob and undoes a concurrent deactivat
   assert.equal(after.status, "active", "the deactivation was silently reverted");
 });
 
-test("D3 a transient Redis read failure on cold start makes the seed overwrite every user", async () => {
+test("D3 (FIXED) a transient Redis read failure on cold start fails closed and does not overwrite users", async () => {
   fake.data.clear(); fake.latencyMs = 0;
   const a = await instance();
   await a.inviteUser({ email: "keep1@test.invalid", name: "K1", role: "VIEWER" });
   await a.inviteUser({ email: "keep2@test.invalid", name: "K2", role: "ANALYST" as never });
-  assert.ok(stored().length >= 3);
+  const before = fake.data.get(KEY);
   const cold = await instance();             // new serverless instance
   fake.failNext = 1;                         // exactly one failed GET, then Redis is healthy
-  await cold.listUsers();                    // seed: GET fails -> [] -> push admin -> SET succeeds
-  const emails = stored().map((x) => x.email);
-  assert.equal(emails.includes("keep1@test.invalid"), false, "existing users were erased");
-  assert.equal(emails.length, 1);
+  await assert.rejects(() => cold.listUsers(), (e: unknown) => (e as Error).name === "UserStoreUnavailableError");
+  assert.equal(fake.data.get(KEY), before, "existing users were not touched");
 });
 
-test("D4 a Redis write failure is reported as success and is invisible to other instances", async () => {
+test("D4 (FIXED) a Redis write failure is surfaced, not reported as success", async () => {
   fake.data.clear(); fake.latencyMs = 0;
-  const a = await instance(); const b = await instance();
+  const a = await instance();
   await a.listUsers();
   fake.down = true;
-  const invited = await a.inviteUser({ email: "ghost@test.invalid", name: "G", role: "VIEWER" }); // resolves
+  await assert.rejects(() => a.inviteUser({ email: "ghost@test.invalid", name: "G", role: "VIEWER" }), (e: unknown) => (e as Error).name === "UserStoreUnavailableError");
   fake.down = false;
-  assert.equal(invited.email, "ghost@test.invalid");
-  assert.equal(stored().some((x) => x.email === "ghost@test.invalid"), false, "never reached Redis");
-  assert.equal((await b.findByEmail("ghost@test.invalid")), null, "other instances never see it");
+  assert.equal(stored().some((x) => x.email === "ghost@test.invalid"), false);
 });
 
 test("D5 MFA secrets are stored in the clear", async () => {

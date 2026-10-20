@@ -45,6 +45,7 @@ export const ADMIN_API = [
   // implicit default-allow. Safe to tighten — the dashboard already gates these
   // pages to ADMIN, so no non-admin role ever calls them.
   "/api/auth/admin-reset-password", // resets OTHER users' passwords → ADMIN only
+  "/api/auth/admin-reset-mfa",      // removes ANOTHER user's authenticator → ADMIN only (handler re-checks; no self-reset)
   "/api/admin/ops",
   "/api/admin/platform",
   "/api/admin/webhook",             // covers /admin/webhooks and /admin/webhook-drain
