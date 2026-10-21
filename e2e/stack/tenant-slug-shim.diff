@@ -1,0 +1,14 @@
+116a117,118
+> 	slugV := tenantID.String
+> 	_ = db.QueryRowContext(r.Context(), `SELECT slug FROM tenants WHERE id::text=$1`, tenantID.String).Scan(&slugV)
+121c123
+< 		"tenant_id":    tenantID.String,
+---
+> 		"tenant_id":    slugV,
+182a185,186
+> 	slugP := tenantID.String
+> 	_ = db.QueryRowContext(r.Context(), `SELECT slug FROM tenants WHERE id::text=$1`, tenantID.String).Scan(&slugP)
+187c191
+< 		"tenant_id":   tenantID.String,
+---
+> 		"tenant_id":   slugP,
