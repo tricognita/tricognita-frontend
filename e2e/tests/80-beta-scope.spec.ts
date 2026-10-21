@@ -112,49 +112,8 @@ test.describe("MFA is part of the beta (A2, A3)", () => {
   });
 });
 
-test.describe("demo / legacy pages are hidden or explicitly unavailable (B4)", () => {
-  const LEGACY = ["compliance", "findings-legacy", "aria", "executive", "zero-trust", "dspm", "ai-security", "finops-security", "threat-intel", "iac", "k8s", "guard", "services", "incidents", "attack-graph", "datasets", "soc", "queue", "plan", "exports", "audit-trail-legacy", "settings", "credentials"];
-  const DEMO_CLAIMS = /synthetic demo data|renders against synthetic|Acme Technologies|Demo data\b|demo mode/i;
-  const UNAVAILABLE = /pre-release validation|not available yet|not yet available|coming soon|unavailable/i;
-
-  test("a tenant ADMIN opening each legacy URL gets: redirected away, or an explicit unavailable state; never demo claims or synthetic figures", async ({ browser }) => {
-    test.setTimeout(900_000);
-    const { page } = await signedIn(browser, "adminA");
-    const rows: string[] = [];
-    const bad: string[] = [];
-    for (const slug of LEGACY) {
-      const path = `/dashboard/${slug}`;
-      const resp = await page.goto(path, { waitUntil: "domcontentloaded", timeout: 60_000 }).catch(() => null);
-      await page.waitForTimeout(2500); // legacy pages poll, so "networkidle" never arrives
-      const u = new URL(page.url());
-      const body = await page.locator("body").innerText().catch(() => "");
-      const redirected = u.pathname !== path;
-      const unavailable = UNAVAILABLE.test(body);
-      const claims = DEMO_CLAIMS.test(body);
-      const status = resp?.status() ?? 0;
-      const cls = status === 404 || redirected ? "HIDDEN" : claims ? "DEMO-CLAIM" : unavailable ? "UNAVAILABLE-LABELLED" : "EXPOSED";
-      rows.push(`${path} -> ${redirected ? u.pathname : "(same)"} [${status}] ${cls}`);
-      if (cls === "DEMO-CLAIM" || cls === "EXPOSED") bad.push(`${path}: ${cls}`);
-    }
-    test.info().annotations.push({ type: "legacy-classification", description: rows.join("\n") });
-    console.log("LEGACY CLASSIFICATION\n" + rows.join("\n"));
-    expect(bad, `Legacy pages that are neither hidden nor explicitly unavailable, or that claim demo data:\n${bad.join("\n")}`).toEqual([]);
-  });
-
-  test("the legacy dashboard never shows synthetic figures when its data source fails (Compliance, Findings)", async ({ browser }) => {
-    const { page } = await signedIn(browser, "adminA");
-    for (const slug of ["compliance", "findings-legacy"]) {
-      await page.route("**/api/**", (r) => (r.request().url().includes("/api/auth/") ? r.continue() : r.fulfill({ status: 502, contentType: "application/json", body: "{}" })));
-      await page.goto(`/dashboard/${slug}`);
-      await page.waitForLoadState("networkidle").catch(() => {});
-      if (!page.url().includes(slug)) continue; // hidden: fine
-      const body = await page.locator("body").innerText();
-      expect(body, `${slug}: figures shown while the API is failing`).not.toMatch(/\b\d{2,3}\s?%/);
-      expect(body).not.toMatch(/Acme Technologies|synthetic|illustrative|reference (data|posture)/i);
-      await page.unroute("**/api/**");
-    }
-  });
-
+// The legacy-route gate (F3) now has its own spec: tests/85-legacy-gate.spec.ts.
+test.describe("registration (beta scope)", () => {
   test("registration is closed: the API refuses; the sign-in page still shows the 'Request an account' link (informational)", async ({ page }) => {
     const r = await post(await newClient(), "/api/auth/register", { email: "new.user@acme.e2e.test", password: "Some-Password-12345", name: "New" });
     expect([403, 404]).toContain(r.status);

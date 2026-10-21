@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, X } from "lucide-react";
+import { isDemoMode } from "@/lib/demo-mode";
 
 /**
  * GuidedTour — first-run / demo-mode walkthrough.
@@ -44,10 +45,17 @@ const STEPS: TourStep[] = [
           A 60-second tour to orient you. Tricognita is a multi-tenant cloud
           security posture management platform with AI-assisted remediation.
         </p>
-        <p>
-          The dashboard renders against synthetic demo data — no real cloud
-          connection is required to explore.
-        </p>
+        {isDemoMode() ? (
+          <p>
+            This is a demo: the dashboard renders against synthetic demo data,
+            so no real cloud connection is required to explore.
+          </p>
+        ) : (
+          <p>
+            Pages show data from your connected cloud accounts only. Nothing
+            here is sample or synthetic data.
+          </p>
+        )}
       </>
     ),
   },
@@ -179,7 +187,9 @@ export function GuidedTour({ forceOpen, onClose }: Props): React.JSX.Element | n
     });
   }, [dismiss]);
 
-  if (!open) return null;
+  // The tour walks through legacy pages that are not part of the live beta. It is a
+  // demo-mode walkthrough only; on live pages it never renders.
+  if (!open || !isDemoMode()) return null;
 
   const step = STEPS[stepIndex];
   const isLast = stepIndex === STEPS.length - 1;

@@ -20,6 +20,7 @@ import { verifySession, isRoleAllowed, sessionCookieName } from "@/lib/auth";
 import { apiRequiredRoles, roleMayCallApi, isPlatformOnlyApi } from "@/lib/api-authz";
 import { PLATFORM_TENANT } from "@/lib/tenant-assign";
 import { isPlatformOnlyPage } from "@/lib/dashboard-authz";
+import { legacyDecision, legacyDemoEnabled, UNAVAILABLE_PATH } from "@/lib/legacy-gate";
 import { buildAllowedOrigins, isOriginAllowed } from "@/lib/csrf-origins";
 
 // ── Security headers added to every response ─────────────────────────────────
@@ -68,13 +69,6 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
       return sec(new NextResponse(null, { status: 404 }));
     }
     return sec(NextResponse.next());
-  }
-
-  // The Executive summary currently renders synthetic data. Disabled in
-  // production by default so customers are never shown fabricated board metrics;
-  // opt in for dev/demo via NEXT_PUBLIC_ENABLE_DEMO_EXECUTIVE=true.
-  if (pathname === "/dashboard/executive" && process.env.NEXT_PUBLIC_ENABLE_DEMO_EXECUTIVE !== "true") {
-    return sec(NextResponse.redirect(new URL("/dashboard", req.url)));
   }
 
   // ── API routes ──────────────────────────────────────────────────────────────
@@ -186,6 +180,27 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
       const url = req.nextUrl.clone();
       url.pathname = "/reset-password";
       return NextResponse.redirect(url);
+    }
+
+    // ── Legacy dashboard allow-list ─────────────────────────────────────────
+    // Pre-Phase-1 pages can render synthetic demo data. One allow-list
+    // (lib/legacy-gate.ts) decides for every /dashboard path: product pages and
+    // platform operator consoles pass, legacy pages with a product equivalent
+    // redirect there, the rest get the explicit "not available in this beta" page.
+    // Runs after sign-in, RBAC and the forced password reset, so none of those change.
+    const legacy = legacyDecision(pathname, legacyDemoEnabled());
+    if (legacy.kind === "redirect") {
+      const url = req.nextUrl.clone();
+      url.pathname = legacy.to;
+      url.search = "";
+      return sec(NextResponse.redirect(url));
+    }
+    if (legacy.kind === "unavailable") {
+      const url = req.nextUrl.clone();
+      url.pathname = UNAVAILABLE_PATH;
+      url.search = "";
+      url.searchParams.set("path", pathname);
+      return sec(NextResponse.rewrite(url));
     }
 
     // ── Product front door ──────────────────────────────────────────────────
