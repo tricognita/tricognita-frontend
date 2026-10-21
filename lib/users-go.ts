@@ -35,8 +35,10 @@ interface GoUserRecord {
   role: Role;
   plan: UserPlan;
   status: UserStatus;
+  /** Tenant SLUG (canonical, see handoffs/R-contract.md); the session, JIT claim and PLATFORM_TENANT all use it. */
   tenant_id: string;
-  tenant_slug: string;
+  /** tenants.id UUID, informational only. */
+  tenant_uuid?: string;
   must_reset: boolean;
   modules: string[] | null;
   mfa_enabled: boolean;
@@ -91,7 +93,7 @@ function toUser(r: GoUserRecord): User {
     name: r.name,
     role: r.role,
     plan: r.plan,
-    tenantId: r.tenant_slug || r.tenant_id,
+    tenantId: r.tenant_id,
     status: r.status,
     salt: null,
     passwordHash: null,

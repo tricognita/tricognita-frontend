@@ -5,9 +5,9 @@ import { readState } from "../support/personas";
 import { totp } from "../support/totp";
 
 /**
- * Probe for a cross-component defect: with IDENTITY_SOURCE=postgres the Go verify endpoint returns the
- * tenant as a UUID, but the BFF's platform checks compare the session tenant to the slug "tricognita-global".
- * This spec signs in through the real browser form as the platform ADMIN (with MFA) and asks for a
+ * Regression guard for finding F1 (handoffs/E.md). Canonical contract (handoffs/R-contract.md): with
+ * IDENTITY_SOURCE=postgres Go returns tenant_id = the tenant SLUG, which the BFF platform checks compare to
+ * "tricognita-global". Fuller coverage is in 02-platform-admin.spec.ts. This spec signs in through the real browser form as the platform ADMIN (with MFA) and asks for a
  * platform-only page and API. PASS means the session carries the platform tenant identity.
  */
 test.describe("identity: session tenant identity (Postgres identity source)", () => {
