@@ -24,7 +24,12 @@ export async function GET(): Promise<Response> {
     try {
       profile = await getProfileViaGo(session.email);
     } catch {
-      return Response.json({ authenticated: false }, { status: 401 });
+      // The identity service (Go/Postgres) could not answer. That is an outage, NOT "you are signed out":
+      // answering 401 here made every page tell a signed-in user they lacked access (or sent them to /login).
+      return Response.json(
+        { error: "identity_unavailable", message: "The identity service is not reachable right now. Your session is not affected; try again shortly." },
+        { status: 503, headers: { "Cache-Control": "no-store" } }
+      );
     }
     if (!profile) {
       return Response.json({ authenticated: false }, { status: 401 });

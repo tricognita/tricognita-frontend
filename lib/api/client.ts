@@ -27,6 +27,11 @@ export class ApiError extends Error {
   }
 }
 
+/** True for an authorisation refusal (401/403). Everything else (5xx, unreachable) is an outage, shown differently. */
+export function isDeniedError(e: unknown): boolean {
+  return e instanceof ApiError && (e.status === 401 || e.status === 403);
+}
+
 export async function apiGet<T>(path: string, capability: string): Promise<T> {
   let res: Response;
   try {

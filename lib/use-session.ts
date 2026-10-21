@@ -11,7 +11,7 @@
 
 "use client";
 
-import useSWR from "swr";
+import useSWR, { mutate } from "swr";
 import type { Role } from "./auth";
 import type { Plan } from "./rbac";
 
@@ -35,6 +35,10 @@ interface Session {
   mfaEnabled: boolean | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  /** True when the session lookup itself failed (5xx / unreachable). Distinct from a known role lacking a capability. */
+  unavailable: boolean;
+  /** Re-ask the identity service (used by the "Try again" button on the unavailable state). */
+  retry: () => void;
 }
 
 const fetcher = async (url: string): Promise<MeResponse> => {
@@ -55,7 +59,7 @@ const fetcher = async (url: string): Promise<MeResponse> => {
  * - SWR key "/api/auth/me" is shared globally — all components share one fetch.
  */
 export function useSession(): Session {
-  const { data, isLoading } = useSWR<MeResponse>("/api/auth/me", fetcher, {
+  const { data, isLoading, error } = useSWR<MeResponse>("/api/auth/me", fetcher, {
     revalidateOnFocus: false,
     revalidateOnReconnect: false,
     dedupingInterval: 10_000,
@@ -74,5 +78,7 @@ export function useSession(): Session {
     mfaEnabled: data?.authenticated ? (data.mfaEnabled ?? false) : null,
     isLoading,
     isAuthenticated: data?.authenticated === true,
+    unavailable: !data && !!error,
+    retry: () => { void mutate("/api/auth/me"); },
   };
 }

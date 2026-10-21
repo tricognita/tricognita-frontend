@@ -1,6 +1,11 @@
+"use client";
+
 import * as React from "react";
 import { EmptyState } from "./EmptyState";
 import { Skeleton } from "./Skeleton";
+import { Button } from "./Button";
+import { ErrorState } from "./ErrorState";
+import { useSession } from "../use-session";
 
 /**
  * NotAuthorizedState / UnavailableState.
@@ -24,6 +29,19 @@ export function NotAuthorizedState({
   subject = "this page",
   askWho = "an administrator",
 }: NotAuthorizedStateProps) {
+  // "Not authorised" is a statement about a KNOWN role. When the session lookup itself failed
+  // (identity service down) the role is unknown, so say that instead of blaming the user's access.
+  const session = useSession();
+  if (session.unavailable) {
+    return (
+      <ErrorState
+        variant="offline"
+        title="We could not check your access"
+        description={`The service that confirms your permissions is unavailable, so ${subject} cannot be shown right now. This is not a permissions problem; nothing about your access has changed.`}
+        action={<Button variant="secondary" size="sm" onClick={session.retry}>Try again</Button>}
+      />
+    );
+  }
   return (
     <EmptyState
       variant="bordered"
