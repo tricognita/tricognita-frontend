@@ -1,0 +1,87 @@
+import { sessionVoidedByReset } from "@/lib/mfa-enrol";
+import { resolveGoApi } from "@/lib/go-api-url";
+
+/**
+ * lib/session-live.ts: is a verified session cookie still the account's CURRENT session?
+ *
+ * Under IDENTITY_SOURCE=postgres the edge calls this for every authenticated API request. The Go data routes
+ * already refuse a voided session (the JIT token carries `sat`), but the BFF identity routes (user list, user
+ * update, password and MFA resets, account, usage, admin consoles) talk to Go with the service key and never
+ * present a per-request token, so without this a demoted, deactivated or password-reset administrator's old
+ * cookie kept every one of those powers until it expired (up to 15 minutes). The decision is pure and
+ * injectable; the lookup is cached for a couple of seconds per account and concurrent lookups share one call.
+ * Runs in the Edge middleware: it must not import node:crypto or "server-only" modules (hence go-api-url.ts).
+ */
+
+export interface LiveProfile {
+  role: string;
+  /** Unix seconds; 0 = no cut-off on record. */
+  sessionsValidAfter: number;
+}
+
+export type Liveness = "live" | "revoked" | "unavailable";
+
+export interface SessionFacts {
+  email: string;
+  role: string;
+  iat: number;
+}
+
+/** null profile = the account is gone or deactivated. */
+export function decideLive(session: SessionFacts, profile: LiveProfile | null): Liveness {
+  if (!profile) return "revoked";
+  if (sessionVoidedByReset(session.iat, profile.sessionsValidAfter)) return "revoked";
+  // A role change voids sessions in Go; this catches a role that drifted by any other route.
+  if (profile.role !== session.role) return "revoked";
+  return "live";
+}
+
+const TTL_MS = 2_000;
+const MAX_ENTRIES = 5_000;
+type Entry = { at: number; profile: LiveProfile | null };
+const cache = new Map<string, Entry>();
+const inflight = new Map<string, Promise<LiveProfile | null>>();
+
+/** Test seam. */
+export function _resetSessionLiveCache(): void {
+  cache.clear();
+  inflight.clear();
+}
+
+async function fetchProfile(email: string): Promise<LiveProfile | null> {
+  const key = process.env.INTERNAL_SERVICE_KEY;
+  if (!key) throw new Error("INTERNAL_SERVICE_KEY not configured");
+  const res = await fetch(`${resolveGoApi()}/api/internal/auth/profile?email=${encodeURIComponent(email)}`, {
+    method: "GET",
+    headers: { Authorization: `Internal ${key}` },
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`identity profile upstream ${res.status}`);
+  const d = (await res.json()) as Record<string, unknown>;
+  if (typeof d.status === "string" && d.status !== "" && d.status !== "active") return null;
+  return { role: String(d.role ?? ""), sessionsValidAfter: Number(d.sessions_valid_after ?? 0) || 0 };
+}
+
+export async function sessionLiveness(
+  session: SessionFacts,
+  lookup: (email: string) => Promise<LiveProfile | null> = fetchProfile,
+  now: number = Date.now(),
+): Promise<Liveness> {
+  const k = session.email.toLowerCase();
+  const hit = cache.get(k);
+  if (hit && now - hit.at < TTL_MS) return decideLive(session, hit.profile);
+  let p = inflight.get(k);
+  if (!p) {
+    p = lookup(session.email).finally(() => inflight.delete(k));
+    inflight.set(k, p);
+  }
+  try {
+    const profile = await p;
+    if (cache.size >= MAX_ENTRIES) cache.clear();
+    cache.set(k, { at: now, profile });
+    return decideLive(session, profile);
+  } catch {
+    return "unavailable"; // never cached: the next request asks again
+  }
+}

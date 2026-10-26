@@ -25,6 +25,7 @@ import {
   lookupRefreshToken,
   storeRefreshToken,
   deleteRefreshToken,
+  consumeRefreshToken,
   recordSecurityEvent,
 } from "@/lib/token-store";
 import { clientIpFromHeaders } from "@/lib/rate-limit";
@@ -101,8 +102,24 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   // ── Step 4: Atomic rotation — delete old, issue new ─────────────────────────
-  // Deleting first prevents a race: two concurrent refreshes can't both succeed.
-  await deleteRefreshToken(token);
+  // Single use: only the request whose DEL removed the key may rotate. Everything that also found the token in
+  // step 2 (concurrent requests, a replay racing the owner) is refused. Nothing is issued before this succeeds.
+  let consumed = false;
+  try {
+    consumed = await consumeRefreshToken(token);
+  } catch {
+    return Response.json({ error: "refresh_unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
+  if (!consumed) {
+    recordSecurityEvent({
+      type:  "refresh_invalid",
+      email: payload.email,
+      ip, ua,
+      ts: new Date().toISOString(),
+      data: { reason: "concurrent_or_replayed", jti: payload.jti },
+    }).catch(() => {});
+    return Response.json({ error: "refresh_token_expired" }, { status: 401 });
+  }
 
   const newRefreshToken = await signRefreshToken(payload.email, role, tenantId, mfa, notBefore);
   const newAccessToken  = await signSession(payload.email, role, tenantId, ua, mustReset, mfa, mfaEnrol, notBefore);

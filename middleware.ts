@@ -23,6 +23,8 @@ import { isPlatformOnlyPage } from "@/lib/dashboard-authz";
 import { legacyDecision, legacyDemoEnabled, UNAVAILABLE_PATH } from "@/lib/legacy-gate";
 import { buildAllowedOrigins, isOriginAllowed } from "@/lib/csrf-origins";
 import { ENROL_PAGE, enrolOnlyMayCallApi, enrolOnlyMayViewPage } from "@/lib/mfa-enrol";
+import { sessionLiveness } from "@/lib/session-live";
+import { clearedAuthCookieHeaders } from "@/lib/session-clear";
 
 // ── Security headers added to every response ─────────────────────────────────
 //
@@ -91,6 +93,23 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
         { error: "unauthenticated", message: "Valid session required. Please log in." },
         { status: 401 }
       ));
+    }
+
+    // Is this still the account's CURRENT session? The Go data routes refuse a voided session themselves, but the BFF
+    // identity and admin routes use the service key, so without this check a demoted, deactivated or password-reset
+    // account's old cookie kept working there until it expired. Sign-out is exempt so a dead session can still clear
+    // its cookies. A Go outage is 503 (not a sign-out), like /api/auth/me.
+    if (process.env.IDENTITY_SOURCE === "postgres" && pathname !== "/api/auth/logout") {
+      const live = await sessionLiveness({ email: session.email, role: session.role, iat: session.iat });
+      if (live === "revoked") {
+        return sec(new NextResponse(JSON.stringify({ error: "session_revoked", reason: "session_revoked" }), {
+          status: 401,
+          headers: clearedAuthCookieHeaders(),
+        }));
+      }
+      if (live === "unavailable") {
+        return sec(NextResponse.json({ error: "identity_unavailable", message: "The identity service is not reachable right now." }, { status: 503, headers: { "Cache-Control": "no-store" } }));
+      }
     }
 
     // Block API access for bootstrap sessions until rotation completes

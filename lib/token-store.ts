@@ -173,6 +173,17 @@ export async function lookupRefreshToken(token: string): Promise<RefreshRecord |
   }
 }
 
+/**
+ * Single-use consumption: true only for the ONE caller whose DEL actually removed the key (Redis DEL returns the
+ * number of keys removed, and the removal is atomic). lookup-then-delete let several concurrent requests that
+ * all found the token each rotate it; callers must gate issuing new tokens on this result.
+ */
+export async function consumeRefreshToken(token: string): Promise<boolean> {
+  const r   = getRedis();
+  const key = await refreshTokenKey(token);
+  return (await r.del(key)) === 1;
+}
+
 export async function deleteRefreshToken(token: string): Promise<void> {
   const r   = getRedis();
   const key = await refreshTokenKey(token);
