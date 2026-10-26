@@ -80,7 +80,7 @@ export function SecurityScreen() {
     }
     if (r.reauth) {
       // The enrolment-only session has ended server-side; a normal sign-in (with the new code) follows.
-      window.location.assign("/login?mfa=enrolled");
+      window.location.href = "/login?mfa=enrolled"; // full load: drops the cached session state
       return;
     }
     setSetup(null);
