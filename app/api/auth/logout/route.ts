@@ -8,6 +8,7 @@ import {
 import { revokeJti, deleteRefreshToken, recordSecurityEvent } from "@/lib/token-store";
 import { clientIpFromHeaders } from "@/lib/rate-limit";
 import { recordServerAuditEvent } from "@/lib/server-audit";
+import { clearedAuthCookieValues } from "@/lib/session-clear";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -59,13 +60,9 @@ export async function POST(req: Request): Promise<Response> {
     }
   }
 
-  const clearAccess  = `${sessionCookieName()}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0; Secure`;
-  const clearRefresh = `${refreshCookieName()}=; HttpOnly; Path=/api/auth/refresh; SameSite=Strict; Max-Age=0; Secure`;
-
   // One Set-Cookie header per cookie: a comma-joined value is parsed as a single cookie, so the
   // second (the refresh cookie) was never cleared.
   const headers = new Headers({ "Content-Type": "application/json" });
-  headers.append("Set-Cookie", clearAccess);
-  headers.append("Set-Cookie", clearRefresh);
+  for (const v of clearedAuthCookieValues()) headers.append("Set-Cookie", v);
   return new Response(JSON.stringify({ ok: true, revoked: revokedEverywhere }), { status: 200, headers });
 }

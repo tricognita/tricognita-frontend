@@ -626,6 +626,8 @@ function AccountSection() {
         setPwError(d.message ?? d.error ?? "Failed.");
         setPwStatus("error");
       } else {
+        const d = (await res.json().catch(() => ({}))) as { reauth?: boolean };
+        if (d.reauth) { router.push("/login?changed=1"); return; }
         setPwStatus("ok");
         setPwForm({ current: "", next: "", confirm: "" });
         setTimeout(() => setPwStatus("idle"), 3000);

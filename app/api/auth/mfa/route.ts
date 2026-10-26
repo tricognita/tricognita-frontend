@@ -1,9 +1,9 @@
-import { verifySession, sessionCookieName } from "@/lib/auth";
+import { verifySession, sessionCookieName, refreshCookieName } from "@/lib/auth";
 import { enableMFA, disableMFA, findByEmail } from "@/lib/users";
 import { mfaBegin, mfaConfirm, mfaDisable, isIdentityUnavailable } from "@/lib/users-go";
 import { generateMFASecret, verifyMFAToken } from "@/lib/mfa";
 import { cookies } from "next/headers";
-import { revokeJti } from "@/lib/token-store";
+import { revokeJti, deleteRefreshToken } from "@/lib/token-store";
 import { clearedAuthCookieHeaders } from "@/lib/session-clear";
 
 export const runtime = "nodejs";
@@ -61,6 +61,8 @@ export async function POST(req: Request) {
       // An enrolment-only session (after an MFA reset) was minted without a second factor, so it can
       // never carry the `mfa` claim the Go API now requires. End it: the user signs in again with a code.
       if (body.action === "enable" && session.mfaEnrol) {
+        const rt = cookieStore.get(refreshCookieName())?.value;
+        if (rt) await deleteRefreshToken(rt).catch(() => {});
         await revokeJti(session.jti, Math.max(session.exp - Math.floor(Date.now() / 1000), 60)).catch(() => {});
         return new Response(JSON.stringify({ ok: true, reauth: true }), { status: 200, headers: clearedAuthCookieHeaders() });
       }

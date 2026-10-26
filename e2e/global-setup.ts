@@ -30,6 +30,9 @@ export default async function globalSetup() {
     if (r.status !== 200) throw new Error(`platform admin cannot sign in (${r.status} ${JSON.stringify(r.body)})`);
     const rp = await post(c, "/api/auth/reset-password", { password: PERSONA_PW });
     if (rp.status !== 200) throw new Error(`forced password change failed ${rp.status}`);
+    // a password write voids every earlier session (this one included): sign in again with the new password
+    r = await login(c, PLATFORM_EMAIL, PERSONA_PW);
+    if (r.status !== 200) throw new Error(`platform admin cannot sign in after the forced change (${r.status})`);
   }
   if (!state.platformMfaSecret) {
     state.platformMfaSecret = await enrolMfa(c);

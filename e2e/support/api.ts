@@ -49,5 +49,22 @@ export async function createSettledUser(admin: APIRequestContext, o: { email: st
   if (l.status !== 200) throw new Error(`first login: ${l.status}`);
   const f = await post(c, "/api/auth/reset-password", { password: o.password });
   if (f.status !== 200) throw new Error(`forced change: ${f.status}`);
+  // A completed password write voids every earlier session of the account (this one included), so sign in again.
+  const again = await login(c, o.email, o.password);
+  if (again.status !== 200) throw new Error(`sign-in after the forced change: ${again.status}`);
   return { id, client: c };
+}
+
+/** The raw value of a cookie in a client's jar (for replaying an old refresh token). */
+export async function cookieValue(c: APIRequestContext, name: string): Promise<string> {
+  const st = await c.storageState();
+  const v = st.cookies.find((x) => x.name === name)?.value;
+  if (!v) throw new Error(`no ${name} cookie`);
+  return v;
+}
+
+/** POST /api/auth/refresh presenting a specific refresh token value. */
+export async function refreshWith(c: APIRequestContext, token: string) {
+  const r = await c.post("/api/auth/refresh", { headers: { Cookie: `trico_refresh=${token}` }, data: {} });
+  return { status: r.status(), body: (await r.json().catch(() => ({}))) as Json };
 }

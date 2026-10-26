@@ -198,11 +198,20 @@ export function sessionCookieOptions(): string {
   ].filter(Boolean).join("; ");
 }
 
+/**
+ * The refresh cookie is scoped to /api/auth, not just /api/auth/refresh: sign-out, a password change and a
+ * completed enrolment must be able to see it to delete the token from the store (a cookie scoped to the
+ * refresh route never reached them, so the token survived sign-out). HttpOnly + SameSite=Strict still apply.
+ * Earlier builds set Path=/api/auth/refresh; LEGACY_REFRESH_COOKIE_PATH is cleared alongside for them.
+ */
+export const REFRESH_COOKIE_PATH = "/api/auth";
+export const LEGACY_REFRESH_COOKIE_PATH = "/api/auth/refresh";
+
 export function refreshCookieOptions(): string {
   const isProd = process.env.NODE_ENV === "production";
   return [
     `HttpOnly`,
-    `Path=/api/auth/refresh`,  // scoped to refresh endpoint only
+    `Path=${REFRESH_COOKIE_PATH}`,
     `SameSite=Strict`,         // Strict for refresh (not Lax) — harder to CSRF
     isProd ? "Secure" : "",
     `Max-Age=${REFRESH_TTL_SECONDS}`,

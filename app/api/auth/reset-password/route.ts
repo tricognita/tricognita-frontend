@@ -1,7 +1,9 @@
 import { cookies } from "next/headers";
-import { verifySession, sessionCookieName, signSession, sessionCookieOptions } from "@/lib/auth";
+import { verifySession, sessionCookieName, refreshCookieName, signSession, sessionCookieOptions } from "@/lib/auth";
 import { resetUserPassword } from "@/lib/users";
 import { recordServerAuditEvent } from "@/lib/server-audit";
+import { revokeJti, deleteRefreshToken } from "@/lib/token-store";
+import { clearedAuthCookieHeaders } from "@/lib/session-clear";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -50,6 +52,15 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   await recordServerAuditEvent({ email: session.email, tenantId: session.tenantId, role: session.role }, "auth.password_changed", { reason: "mandatory_rotation" });
+
+  // With Go-owned identity the write voided every earlier session of the account, this one included
+  // (re-issuing a cookie inside the same second would be voided too): end it and sign in again.
+  if (process.env.IDENTITY_SOURCE === "postgres") {
+    const rt = jar.get(refreshCookieName())?.value;
+    if (rt) await deleteRefreshToken(rt).catch(() => {});
+    await revokeJti(session.jti, Math.max(session.exp - Math.floor(Date.now() / 1000), 60)).catch(() => {});
+    return new Response(JSON.stringify({ ok: true, reauth: true, message: "Password updated successfully." }), { status: 200, headers: clearedAuthCookieHeaders() });
+  }
 
   // Re-issue session cookie with mustReset: false
   const newToken = await signSession(session.email, session.role, session.tenantId, req.headers.get("user-agent") || "", false, session.mfa === true);
