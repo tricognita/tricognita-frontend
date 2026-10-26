@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost } from "./client";
+import { ApiError, apiDelete, apiGet, apiPost } from "./client";
 
 /**
  * Cloud account connection: the browser's only path to the Go API's credential and
@@ -13,11 +13,21 @@ export interface AwsTrust {
   platformPrincipalError?: string;
 }
 
+/** The API's reason when AWS is switched off for the beta (ENABLE_AWS_PROVIDER unset). */
+export const AWS_NOT_IN_BETA = "provider_not_enabled_in_beta";
+
 export async function fetchAwsTrust(): Promise<AwsTrust> {
-  const b = await apiGet<{ external_id: string; platform_principal_arn?: string | null; platform_principal_error?: string }>(
-    "/api/credentials/aws/external-id",
-    "the AWS trust details",
-  );
+  let b: { external_id: string; platform_principal_arn?: string | null; platform_principal_error?: string };
+  try {
+    b = await apiGet<typeof b>("/api/credentials/aws/external-id", "the AWS trust details");
+  } catch (e) {
+    // The whole AWS path answers 403 with this reason while AWS is excluded from the beta. That is a stated
+    // product state, not an authorisation failure: say so instead of "not authorised".
+    if (e instanceof ApiError && e.status === 403 && e.code === AWS_NOT_IN_BETA) {
+      return { externalId: "", platformPrincipalArn: null, platformPrincipalError: AWS_NOT_IN_BETA };
+    }
+    throw e;
+  }
   return {
     externalId: b.external_id,
     platformPrincipalArn: b.platform_principal_arn ?? null,

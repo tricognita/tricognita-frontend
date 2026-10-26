@@ -40,7 +40,10 @@ test.describe("AWS is excluded from the beta (A10)", () => {
     await page.getByRole("button", { name: /connect an account/i }).first().click();
     await page.getByRole("tab", { name: "Amazon Web Services" }).click();
     await expect(main(page).getByText(/Connecting is disabled/i)).toBeVisible({ timeout: 30_000 });
-    await expect(main(page).getByText(/platform_identity_unavailable/)).toBeVisible();
+    // Go answers 403 provider_not_enabled_in_beta for the whole AWS path while ENABLE_AWS_PROVIDER is unset:
+    // the panel says AWS is not part of the beta (not "not authorised", not a trust policy that cannot work).
+    await expect(main(page).getByText(/not part of this private beta/i)).toBeVisible();
+    await expect(page.getByLabel("Trust policy")).toHaveCount(0);
     await page.getByRole("textbox", { name: /^Name/ }).fill("aws-should-not-connect");
     await page.getByRole("textbox", { name: /Role ARN/ }).fill("arn:aws:iam::123456789012:role/x");
     await expect(page.getByRole("button", { name: "Save and test connection" })).toBeDisabled();

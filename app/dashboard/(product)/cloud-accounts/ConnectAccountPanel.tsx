@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button, Card, HStack, VStack } from "@/lib/ui";
 import {
   connectAccount,
+  AWS_NOT_IN_BETA,
   fetchAwsTrust,
   runAssessment,
   testConnection,
@@ -215,14 +216,20 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
                 Could not load the trust details: {trustError}
               </p>
             )}
-            {trust && !trust.platformPrincipalArn && (
+            {trust && trust.platformPrincipalError === AWS_NOT_IN_BETA && (
+              <p role="alert" className="text-[var(--text-xs)] text-[var(--fg)]">
+                Amazon Web Services is not part of this private beta. Connecting is disabled; connect an Azure
+                subscription instead.
+              </p>
+            )}
+            {trust && !trust.platformPrincipalArn && trust.platformPrincipalError !== AWS_NOT_IN_BETA && (
               <p role="alert" className="text-[var(--text-xs)] text-[var(--fg)]">
                 Tricognita cannot currently determine the identity your role must trust
                 ({trust.platformPrincipalError ?? "unknown"}). Connecting is disabled until it can: the trust
                 policy below would not work.
               </p>
             )}
-            {trust && (
+            {trust && trust.platformPrincipalError !== AWS_NOT_IN_BETA && (
               <pre
                 aria-label="Trust policy"
                 className="overflow-x-auto rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] p-2 text-[10px] text-[var(--fg)]"

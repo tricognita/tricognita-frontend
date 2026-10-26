@@ -20,10 +20,13 @@ import { NotImplementedError } from "@/lib/data/types";
 
 export class ApiError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  /** The machine-readable `error` the API gave for a refusal (e.g. provider_not_enabled_in_beta), when it gave one. */
+  readonly code?: string;
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -49,7 +52,14 @@ export async function apiGet<T>(path: string, capability: string): Promise<T> {
     throw new NotImplementedError(capability);
   }
   if (res.status === 401 || res.status === 403) {
-    throw new ApiError(res.status, `not authorised to read ${capability}`);
+    let code: string | undefined;
+    try {
+      const body = (await res.json()) as { error?: unknown };
+      if (typeof body.error === "string") code = body.error;
+    } catch {
+      // No readable body: the refusal stands without a code.
+    }
+    throw new ApiError(res.status, `not authorised to read ${capability}`, code);
   }
   if (!res.ok) {
     let detail = `${res.status}`;

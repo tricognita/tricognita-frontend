@@ -4,7 +4,7 @@ set -euo pipefail
 S=${E2E_STACK_DIR:-/tmp/claude-1000/e2e-stack}
 # shellcheck disable=SC1091
 . "$S/stack.vars"
-APIP=${E2E_API_PORT:-18481}
+APIP=${E2E_API_PORT:-${E2E_API_URL##*:}}   # the port of THIS stack (stack.vars), never another stack's default
 case "${1:-}" in
   stop)  pkill -f "$S/tri-api" || true; sleep 1; echo stopped ;;
   start)
