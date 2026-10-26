@@ -28,6 +28,8 @@ import {
   recordSecurityEvent,
 } from "@/lib/token-store";
 import { clientIpFromHeaders } from "@/lib/rate-limit";
+import { getProfileViaGo } from "@/lib/identity-client";
+import { decideRefresh } from "@/lib/refresh-policy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -62,6 +64,29 @@ export async function POST(req: Request): Promise<Response> {
     return Response.json({ error: "refresh_token_expired" }, { status: 401 });
   }
 
+  // ── Step 2b: Postgres identity — the account must still exist, must not have had its second
+  // factor reset since this token was issued, and the new session carries its CURRENT flags
+  // (lib/refresh-policy.ts). A Go outage is a 503, not a sign-out; nothing is rotated.
+  const decision = await decideRefresh(payload, process.env.IDENTITY_SOURCE, async () => {
+    const p = await getProfileViaGo(payload.email);
+    return p && { role: p.role, tenantId: p.tenantId, mustReset: p.mustReset, mfaEnrolRequired: p.mfaEnrolRequired, sessionsValidAfter: p.sessionsValidAfter };
+  });
+  if (decision.kind === "unavailable") {
+    return Response.json({ error: "identity_unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
+  if (decision.kind === "revoked") {
+    await deleteRefreshToken(token).catch(() => {});
+    recordSecurityEvent({
+      type:  "refresh_invalid",
+      email: payload.email,
+      ip, ua,
+      ts: new Date().toISOString(),
+      data: { reason: decision.reason, jti: payload.jti },
+    }).catch(() => {});
+    return Response.json({ error: "session_revoked" }, { status: 401 });
+  }
+  const { role, tenantId, mustReset, mfaEnrol, mfa, notBefore } = decision;
+
   // ── Step 3: Detect anomalous IP/UA change ───────────────────────────────────
   if (record.ip && record.ip !== ip) {
     recordSecurityEvent({
@@ -79,13 +104,13 @@ export async function POST(req: Request): Promise<Response> {
   // Deleting first prevents a race: two concurrent refreshes can't both succeed.
   await deleteRefreshToken(token);
 
-  const newRefreshToken = await signRefreshToken(payload.email, payload.role, payload.tenantId, payload.mfa === true);
-  const newAccessToken  = await signSession(payload.email, payload.role, payload.tenantId, ua, false, payload.mfa === true);
+  const newRefreshToken = await signRefreshToken(payload.email, role, tenantId, mfa, notBefore);
+  const newAccessToken  = await signSession(payload.email, role, tenantId, ua, mustReset, mfa, mfaEnrol, notBefore);
 
   await storeRefreshToken(newRefreshToken, {
     email:     payload.email,
-    role:      payload.role,
-    tenantId:  payload.tenantId,
+    role,
+    tenantId,
     accessJti: "",
     createdAt: Math.floor(Date.now() / 1000),
     ip, ua: ua.slice(0, 200),

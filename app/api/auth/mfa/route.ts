@@ -3,6 +3,8 @@ import { enableMFA, disableMFA, findByEmail } from "@/lib/users";
 import { mfaBegin, mfaConfirm, mfaDisable, isIdentityUnavailable } from "@/lib/users-go";
 import { generateMFASecret, verifyMFAToken } from "@/lib/mfa";
 import { cookies } from "next/headers";
+import { revokeJti } from "@/lib/token-store";
+import { clearedAuthCookieHeaders } from "@/lib/session-clear";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -55,7 +57,14 @@ export async function POST(req: Request) {
     }
     try {
       const r = body.action === "enable" ? await mfaConfirm(session.email, body.code) : await mfaDisable(session.email, body.code);
-      return r === "ok" ? Response.json({ ok: true }) : Response.json({ error: "invalid_code" }, { status: 400 });
+      if (r !== "ok") return Response.json({ error: "invalid_code" }, { status: 400 });
+      // An enrolment-only session (after an MFA reset) was minted without a second factor, so it can
+      // never carry the `mfa` claim the Go API now requires. End it: the user signs in again with a code.
+      if (body.action === "enable" && session.mfaEnrol) {
+        await revokeJti(session.jti, Math.max(session.exp - Math.floor(Date.now() / 1000), 60)).catch(() => {});
+        return new Response(JSON.stringify({ ok: true, reauth: true }), { status: 200, headers: clearedAuthCookieHeaders() });
+      }
+      return Response.json({ ok: true });
     } catch (err) {
       return mfaErrorResponse(err);
     }

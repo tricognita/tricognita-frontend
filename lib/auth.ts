@@ -93,6 +93,11 @@ export interface Session {
   mustReset?: boolean;
   /** true only when a second factor was verified at login; copied into the signed JIT `mfa` claim. */
   mfa?: boolean;
+  /**
+   * The password was right but a new authenticator must be enrolled before any ordinary access
+   * (after an MFA reset). middleware.ts confines such a session to enrolment; see lib/mfa-enrol.ts.
+   */
+  mfaEnrol?: boolean;
 }
 
 // Generate a 128-bit random token ID (jti)
@@ -113,7 +118,7 @@ async function uaFingerprint(userAgent: string): Promise<string> {
 }
 
 // signSession: email + role + tenantId + UA fingerprint → signed token
-export async function signSession(email: string, role: Role, tenantId: string, userAgent = "", mustReset = false, mfa = false): Promise<string> {
+export async function signSession(email: string, role: Role, tenantId: string, userAgent = "", mustReset = false, mfa = false, mfaEnrol = false, notBefore = 0): Promise<string> {
   const secret = getSecret();
   const now = Math.floor(Date.now() / 1000);
   const payload: Session = {
@@ -121,11 +126,14 @@ export async function signSession(email: string, role: Role, tenantId: string, u
     role,
     tenantId,
     exp: now + SESSION_TTL_SECONDS,
-    iat: now,
+    // Never earlier than the user's last MFA reset (rounded up to a whole second by Go): a sign-in in
+    // the very second after a reset is born valid instead of being voided by it.
+    iat: Math.max(now, notBefore),
     jti: randomJti(),
     uat: await uaFingerprint(userAgent),
     mustReset,
     ...(mfa ? { mfa: true } : {}),
+    ...(mfaEnrol ? { mfaEnrol: true } : {}),
   };
   const payloadB64 = base64url(enc(JSON.stringify(payload)));
   const sig = await hmac(secret, payloadB64);
@@ -213,9 +221,9 @@ export interface RefreshPayload {
   mfa?:  boolean; // second factor verified at login; survives refresh
 }
 
-export async function signRefreshToken(email: string, role: Role, tenantId: string, mfa = false): Promise<string> {
+export async function signRefreshToken(email: string, role: Role, tenantId: string, mfa = false, notBefore = 0): Promise<string> {
   const secret = getSecret();
-  const now = Math.floor(Date.now() / 1000);
+  const now = Math.max(Math.floor(Date.now() / 1000), notBefore);
   const payload: RefreshPayload = {
     email, role, tenantId,
     jti: randomJti(),

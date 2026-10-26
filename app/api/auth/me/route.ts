@@ -2,6 +2,9 @@ import { cookies } from "next/headers";
 import { verifySession, sessionCookieName } from "@/lib/auth";
 import { findByEmail } from "@/lib/users";
 import { getProfileViaGo } from "@/lib/identity-client";
+import { sessionVoidedByReset } from "@/lib/mfa-enrol";
+import { clearedAuthCookieHeaders } from "@/lib/session-clear";
+import { revokeJti } from "@/lib/token-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,6 +37,15 @@ export async function GET(): Promise<Response> {
     if (!profile) {
       return Response.json({ authenticated: false }, { status: 401 });
     }
+    // The user's second factor was reset after this session started: it is void. The Go API
+    // already refuses its tokens; this ends it at the edge too (cookies cleared, jti revoked).
+    if (sessionVoidedByReset(session.iat, profile.sessionsValidAfter)) {
+      await revokeJti(session.jti, Math.max(session.exp - Math.floor(Date.now() / 1000), 60)).catch(() => {});
+      return new Response(JSON.stringify({ authenticated: false, reason: "session_revoked" }), {
+        status: 401,
+        headers: clearedAuthCookieHeaders(),
+      });
+    }
     return Response.json({
       authenticated: true,
       email: profile.email,
@@ -41,6 +53,7 @@ export async function GET(): Promise<Response> {
       exp: session.exp,
       plan: profile.plan,
       mfaEnabled: profile.mfaEnabled,
+      mfaEnrolRequired: profile.mfaEnrolRequired === true,
       modules: profile.modules,
     });
   }

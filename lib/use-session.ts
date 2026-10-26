@@ -23,6 +23,8 @@ interface MeResponse {
   plan?: Plan;
   modules?: string[];
   mfaEnabled?: boolean;
+  /** A reset left a new authenticator to enrol before any other access. */
+  mfaEnrolRequired?: boolean;
 }
 
 interface Session {
@@ -33,6 +35,8 @@ interface Session {
   modules: string[] | null;
   /** null until known. */
   mfaEnabled: boolean | null;
+  /** True when the account must enrol a new authenticator before anything else. */
+  mfaEnrolRequired: boolean;
   isLoading: boolean;
   isAuthenticated: boolean;
   /** True when the session lookup itself failed (5xx / unreachable). Distinct from a known role lacking a capability. */
@@ -76,6 +80,7 @@ export function useSession(): Session {
     plan: data?.plan ?? null,
     modules: data?.modules ?? null,
     mfaEnabled: data?.authenticated ? (data.mfaEnabled ?? false) : null,
+    mfaEnrolRequired: data?.authenticated === true && data.mfaEnrolRequired === true,
     isLoading,
     isAuthenticated: data?.authenticated === true,
     unavailable: !data && !!error,

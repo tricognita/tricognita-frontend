@@ -23,6 +23,10 @@ export interface GoIdentity {
   mfaEnabled: boolean;
   /** True when the second factor was checked (by Go) on this very call. */
   mfaVerified: boolean;
+  /** A reset left a new authenticator to enrol; the session is confined to enrolment (lib/mfa-enrol.ts). */
+  mfaEnrolRequired: boolean;
+  /** Unix seconds of the last MFA reset (0 = none); new sessions are issued no earlier than this. */
+  sessionsValidAfter: number;
 }
 
 export type GoVerifyResult =
@@ -71,6 +75,8 @@ export async function verifyViaGo(email: string, password: string, mfaCode?: str
       mustReset: Boolean(d.must_reset),
       mfaEnabled: Boolean(d.mfa_enabled),
       mfaVerified: d.mfa_verified === true,
+      mfaEnrolRequired: d.mfa_enrol_required === true,
+      sessionsValidAfter: Number(d.sessions_valid_after) > 0 ? Number(d.sessions_valid_after) : 0,
     },
   };
 }
@@ -87,6 +93,10 @@ export interface GoProfile {
   plan: string;
   status: string;
   modules: string[] | null;
+  /** See GoIdentity. */
+  mfaEnrolRequired: boolean;
+  /** Unix seconds; sessions and refresh tokens issued before it are void. 0 = no reset on record. */
+  sessionsValidAfter: number;
 }
 
 /**
@@ -128,5 +138,7 @@ export async function getProfileViaGo(email: string): Promise<GoProfile | null> 
     plan: String(d.plan ?? ""),
     status: String(d.status ?? ""),
     modules: Array.isArray(d.modules) ? (d.modules as string[]) : null,
+    mfaEnrolRequired: d.mfa_enrol_required === true,
+    sessionsValidAfter: Number(d.sessions_valid_after) > 0 ? Number(d.sessions_valid_after) : 0,
   };
 }

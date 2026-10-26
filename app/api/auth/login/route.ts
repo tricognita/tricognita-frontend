@@ -110,6 +110,8 @@ export async function POST(req: Request): Promise<Response> {
       mfaEnabled: boolean; mfaSecret?: string | null;
     } | null;
     let mfaVerified = false;
+    let mfaEnrolRequired = false;
+    let sessionsValidAfter = 0;
     const mfaCode = typeof body.mfaCode === "string" ? body.mfaCode : "";
 
     if (process.env.IDENTITY_SOURCE === "postgres") {
@@ -131,6 +133,8 @@ export async function POST(req: Request): Promise<Response> {
       }
       user = r.kind === "ok" ? r.identity : null;
       mfaVerified = r.kind === "ok" && r.identity.mfaVerified;
+      mfaEnrolRequired = r.kind === "ok" && r.identity.mfaEnrolRequired === true;
+      sessionsValidAfter = r.kind === "ok" ? r.identity.sessionsValidAfter : 0;
     } else {
       user = await verifyPassword(email, password);
     }
@@ -170,8 +174,8 @@ export async function POST(req: Request): Promise<Response> {
 
     // Bind access token to the client's User-Agent fingerprint
     const userAgent    = req.headers.get("user-agent") ?? "";
-    const accessToken  = await signSession(user.email, user.role, user.tenantId, userAgent, user.mustReset, mfaVerified);
-    const refreshToken = await signRefreshToken(user.email, user.role, user.tenantId, mfaVerified);
+    const accessToken  = await signSession(user.email, user.role, user.tenantId, userAgent, user.mustReset, mfaVerified, mfaEnrolRequired, sessionsValidAfter);
+    const refreshToken = await signRefreshToken(user.email, user.role, user.tenantId, mfaVerified, sessionsValidAfter);
 
     // Persist refresh token in Redis for server-side rotation + revocation
     storeRefreshToken(refreshToken, {
@@ -188,7 +192,7 @@ export async function POST(req: Request): Promise<Response> {
     await recordServerAuditEvent(
       { email: user.email, tenantId: user.tenantId, role: user.role },
       "auth.login",
-      { mfa: mfaVerified, must_reset: user.mustReset, ip },
+      { mfa: mfaVerified, must_reset: user.mustReset, mfa_enrol_required: mfaEnrolRequired, ip },
       rid,
     );
 
@@ -211,7 +215,7 @@ export async function POST(req: Request): Promise<Response> {
     ).catch(() => {});
 
     return new Response(
-      JSON.stringify({ ok: true, email: user.email, role: user.role, name: user.name }),
+      JSON.stringify({ ok: true, email: user.email, role: user.role, name: user.name, ...(mfaEnrolRequired ? { mfa_enrol_required: true } : {}) }),
       {
         status: 200,
         headers: {

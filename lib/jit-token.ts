@@ -15,6 +15,8 @@ interface JITOptions {
   scope?: string;
   /** Override. Normally derived from the caller's verified session cookie; never from a client header. */
   mfa?: boolean;
+  /** Override for the session issued-at (tests / service callers). Normally taken from the verified session cookie. */
+  sat?: number;
 }
 
 // JIT tier hierarchy (must match api/main.go tier constants):
@@ -50,7 +52,7 @@ function tierForRole(role: string | undefined): "AUTO" | "OPERATOR" | "DUAL_CONT
   }
 }
 
-function issueHMACToken(secret: string, options: JITOptions, mfa = false): string {
+function issueHMACToken(secret: string, options: JITOptions, mfa = false, sat = 0): string {
   const now = Math.floor(Date.now() / 1000);
   const tier = tierForRole(options.role);
   const payload = b64url(JSON.stringify({
@@ -60,6 +62,9 @@ function issueHMACToken(secret: string, options: JITOptions, mfa = false): strin
     scope: options.scope || "*",
     tier,
     ...(mfa ? { mfa: true } : {}),
+    // Issued-at of the session this token speaks for. The Go API refuses it when the user's MFA
+    // was reset after that moment, so a reset takes effect on the next call, not at cookie expiry.
+    ...(sat > 0 ? { sat } : {}),
     iat: now,
     exp: now + TOKEN_TTL_S
   }));
@@ -73,15 +78,16 @@ function issueHMACToken(secret: string, options: JITOptions, mfa = false): strin
 // that session belongs to the same subject the token is for. Anything else (no request context,
 // cron/background callers, a different subject) yields false, which the Go API treats as "not
 // MFA-verified" and refuses for MFA-mandated principals (fail closed).
-async function sessionMfaFor(sub: string): Promise<boolean> {
+async function sessionFor(sub: string): Promise<{ mfa: boolean; iat: number }> {
   try {
     const { cookies } = await import("next/headers");
     const { verifySession, sessionCookieName } = await import("./auth");
     const jar = await cookies();
     const session = await verifySession(jar.get(sessionCookieName())?.value);
-    return !!session && session.mfa === true && session.email.toLowerCase() === sub.toLowerCase();
+    if (!session || session.email.toLowerCase() !== sub.toLowerCase()) return { mfa: false, iat: 0 };
+    return { mfa: session.mfa === true, iat: typeof session.iat === "number" ? session.iat : 0 };
   } catch {
-    return false;
+    return { mfa: false, iat: 0 };
   }
 }
 
@@ -93,8 +99,8 @@ export async function getJitToken(optionsOrSub?: string | JITOptions): Promise<s
   try {
     const fallbackSecret = getRequiredEnv("SENTINEL_JIT_SECRET");
     if (fallbackSecret.length >= 32) {
-      const mfa = options.mfa ?? await sessionMfaFor(options.sub);
-      return issueHMACToken(fallbackSecret, options, mfa);
+      const sess = options.mfa === undefined || options.sat === undefined ? await sessionFor(options.sub) : { mfa: false, iat: 0 };
+      return issueHMACToken(fallbackSecret, options, options.mfa ?? sess.mfa, options.sat ?? sess.iat);
     }
   } catch (err) {
     // Ignore and try OIDC

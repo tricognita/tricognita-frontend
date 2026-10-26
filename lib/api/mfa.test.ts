@@ -26,3 +26,9 @@ test("only six digits are acceptable", () => {
   for (const ok of ["000000", "123456"]) assert.equal(isWellFormedCode(ok), true);
   for (const bad of ["", "12345", "1234567", "12345a", " 12345", "١٢٣٤٥٦"]) assert.equal(isWellFormedCode(bad), false);
 });
+
+test("a confirmed enrolment that ended an enrolment-only session says so, and only then", async () => {
+  assert.deepEqual(await confirmMfa("123456", reply(200, { ok: true, reauth: true })), { ok: true, value: true, reauth: true });
+  assert.deepEqual(await confirmMfa("123456", reply(200, { ok: true, reauth: false })), { ok: true, value: true });
+  assert.deepEqual(await confirmMfa("123456", reply(200, {})), { ok: true, value: true });
+});

@@ -22,6 +22,7 @@ import { PLATFORM_TENANT } from "@/lib/tenant-assign";
 import { isPlatformOnlyPage } from "@/lib/dashboard-authz";
 import { legacyDecision, legacyDemoEnabled, UNAVAILABLE_PATH } from "@/lib/legacy-gate";
 import { buildAllowedOrigins, isOriginAllowed } from "@/lib/csrf-origins";
+import { ENROL_PAGE, enrolOnlyMayCallApi, enrolOnlyMayViewPage } from "@/lib/mfa-enrol";
 
 // ── Security headers added to every response ─────────────────────────────────
 //
@@ -106,6 +107,15 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
       }
     }
 
+    // Password right, but a new authenticator must be enrolled first (after an MFA reset):
+    // enrol, see yourself, sign out, nothing else. The Go API refuses these tokens as well.
+    if (session.mfaEnrol && !enrolOnlyMayCallApi(pathname)) {
+      return sec(NextResponse.json(
+        { error: "mfa_enrolment_required", message: "Set up two-step sign-in before using the API." },
+        { status: 403 }
+      ));
+    }
+
     // Fail closed: a route with no authorization policy is denied even to a
     // valid session. This is the Batch 2.1 default-deny backstop — a new /api
     // route that nobody classified will 403 here rather than silently allow.
@@ -180,6 +190,14 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
       const url = req.nextUrl.clone();
       url.pathname = "/reset-password";
       return NextResponse.redirect(url);
+    }
+
+    // ── Forced MFA enrolment (after a reset): only the account security page ──
+    if (session.mfaEnrol && !enrolOnlyMayViewPage(pathname)) {
+      const url = req.nextUrl.clone();
+      url.pathname = ENROL_PAGE;
+      url.search = "";
+      return sec(NextResponse.redirect(url));
     }
 
     // ── Legacy dashboard allow-list ─────────────────────────────────────────

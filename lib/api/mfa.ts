@@ -47,7 +47,10 @@ export async function beginMfa(f: FetchLike = fetch): Promise<MfaResult<MfaSetup
   return { ok: true, value: { secret: body.secret, uri: body.uri } };
 }
 
-async function post(action: "enable" | "disable", code: string, f: FetchLike): Promise<MfaResult<true>> {
+/** `reauth` is present (true) only when the server ended an enrolment-only session: sign in again with a code. */
+export type MfaPostResult = { ok: true; value: true; reauth?: true } | { ok: false; reason: MfaFailure };
+
+async function post(action: "enable" | "disable", code: string, f: FetchLike): Promise<MfaPostResult> {
   let res: Response;
   try {
     res = await f("/api/auth/mfa", {
@@ -59,7 +62,9 @@ async function post(action: "enable" | "disable", code: string, f: FetchLike): P
   } catch {
     return { ok: false, reason: "unavailable" };
   }
-  return res.ok ? { ok: true, value: true } : failure(res);
+  if (!res.ok) return failure(res);
+  const body = (await res.json().catch(() => ({}))) as { reauth?: boolean };
+  return body.reauth === true ? { ok: true, value: true, reauth: true } : { ok: true, value: true };
 }
 
 export const confirmMfa = (code: string, f: FetchLike = fetch) => post("enable", code, f);

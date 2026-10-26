@@ -5,5 +5,6 @@ set -euo pipefail
 S=${E2E_STACK_DIR:-/tmp/claude-1000/e2e-stack}
 # shellcheck disable=SC1091
 . "$S/stack.vars"
+export E2E_STACK_DIR="$S"   # the break-glass spec needs the API binary built by stack/up.sh
 cd "$(dirname "$0")"
 exec npx playwright test "$@"

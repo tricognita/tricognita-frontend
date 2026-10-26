@@ -36,7 +36,7 @@ const MESSAGES: Record<MfaFailure, string> = {
 };
 
 export function SecurityScreen() {
-  const { isLoading, isAuthenticated, mfaEnabled, email } = useSession();
+  const { isLoading, isAuthenticated, mfaEnabled, mfaEnrolRequired, email } = useSession();
   const [setup, setSetup] = useState<(MfaSetup & { qr: string }) | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -78,6 +78,11 @@ export function SecurityScreen() {
       setError(r.reason);
       return;
     }
+    if (r.reauth) {
+      // The enrolment-only session has ended server-side; a normal sign-in (with the new code) follows.
+      window.location.assign("/login?mfa=enrolled");
+      return;
+    }
     setSetup(null);
     setCode("");
     setJustEnabled(action === "confirm");
@@ -102,6 +107,12 @@ export function SecurityScreen() {
                 <Badge intent={mfaEnabled ? "success" : "warning"}>{mfaEnabled ? "On" : "Off"}</Badge>
               )}
             </div>
+
+            {mfaEnrolRequired && (
+              <p role="status" className="text-[var(--text-sm)] text-[var(--fg)]">
+                Your two-step sign-in was reset. Set it up again now: nothing else is available until you do.
+              </p>
+            )}
 
             {error && (
               <p role="alert" className="text-[var(--text-sm)] text-[var(--danger,#d4574b)]">
