@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { mutate } from "swr";
 import { AuthorizingState, Badge, Button, Card, ErrorState, Section, Skeleton, VStack } from "@/lib/ui";
 import { useSession } from "@/lib/use-session";
@@ -36,6 +37,7 @@ const MESSAGES: Record<MfaFailure, string> = {
 };
 
 export function SecurityScreen() {
+  const router = useRouter();
   const { isLoading, isAuthenticated, mfaEnabled, mfaEnrolRequired, email } = useSession();
   const [setup, setSetup] = useState<(MfaSetup & { qr: string }) | null>(null);
   const [code, setCode] = useState("");
@@ -80,7 +82,8 @@ export function SecurityScreen() {
     }
     if (r.reauth) {
       // The enrolment-only session has ended server-side; a normal sign-in (with the new code) follows.
-      window.location.href = "/login?mfa=enrolled"; // full load: drops the cached session state
+      await mutate("/api/auth/me", undefined, { revalidate: false }); // drop the cached session state
+      router.replace("/login?mfa=enrolled");
       return;
     }
     setSetup(null);
