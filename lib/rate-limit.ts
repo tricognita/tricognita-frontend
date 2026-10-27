@@ -11,6 +11,7 @@
  */
 
 import { makeRedis } from "./redis-client";
+import { resolveClientIp } from "./client-ip";
 
 // ─── Redis client ─────────────────────────────────────────────────────────────
 const redisUrl   = process.env.UPSTASH_REDIS_REST_URL   ?? process.env.KV_REST_API_URL   ?? "";
@@ -152,14 +153,10 @@ export async function clearOnSuccess(key: string): Promise<void> {
   memoryClear(key);
 }
 
-/** Extract the most-specific client IP from Cloudflare/Vercel headers. */
+/**
+ * The client address used for rate-limit buckets, the stored refresh record and audit metadata. Forwarding headers
+ * are honoured only when the request provably came through our proxy; see lib/client-ip.ts for the policy.
+ */
 export function clientIpFromHeaders(req: Request): string {
-  const h = req.headers;
-  // CF-Connecting-IP is set by Cloudflare and can't be spoofed when proxied.
-  // X-Forwarded-For is the fallback for direct/Vercel connections.
-  return (
-    h.get("cf-connecting-ip") ??
-    h.get("x-real-ip") ??
-    ((h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown")
-  );
+  return resolveClientIp(req.headers).ip;
 }

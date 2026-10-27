@@ -13,6 +13,10 @@ const RURL = process.env["E2E_REDIS_REST_URL"]!;
 const RTOK = process.env["E2E_REDIS_REST_TOKEN"]!;
 test.skip(!RURL, "needs the Redis-backed stack");
 
+// The stack sets BFF_EDGE_SECRET to this disposable value; a request that carries it is "through our Cloudflare" and
+// its cf-connecting-ip is trusted (lib/client-ip.ts).
+const EDGE_SECRET = process.env["E2E_EDGE_SECRET"] ?? "e2e-edge-secret-not-a-real-secret";
+
 const DAY = 86_400;
 const ABS = 30 * DAY;
 const stamp = Date.now();
@@ -159,7 +163,7 @@ test("refresh refusals are rate limited per client address, and an honest client
   const statuses: number[] = [];
   let retryAfter: string | undefined;
   for (let i = 0; i < 40; i++) {
-    const r = await (await newClient()).post("/api/auth/refresh", { headers: { Cookie: "trico_refresh=junk", "cf-connecting-ip": noisy }, data: {} });
+    const r = await (await newClient()).post("/api/auth/refresh", { headers: { Cookie: "trico_refresh=junk", "cf-connecting-ip": noisy, "x-cloudflare-secret": EDGE_SECRET }, data: {} });
     statuses.push(r.status());
     if (r.status() === 429) retryAfter ??= r.headers()["retry-after"];
   }
@@ -167,7 +171,7 @@ test("refresh refusals are rate limited per client address, and an honest client
   expect(statuses.includes(429), `no 429 in ${statuses}`).toBe(true);
   expect(Number(retryAfter)).toBeGreaterThan(0);
 
-  const other = await (await newClient()).post("/api/auth/refresh", { headers: { Cookie: "trico_refresh=junk", "cf-connecting-ip": "198.51.100.7" }, data: {} });
+  const other = await (await newClient()).post("/api/auth/refresh", { headers: { Cookie: "trico_refresh=junk", "cf-connecting-ip": "198.51.100.7", "x-cloudflare-secret": EDGE_SECRET }, data: {} });
   expect(other.status(), "a different address is not throttled").toBe(401);
   const u = await user("rl");
   expect((await u.client.post("/api/auth/refresh", { data: {} })).status(), "an honest rotation is not throttled").toBe(200);

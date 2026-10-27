@@ -2,7 +2,8 @@ import { recordServerAuditEvent } from "@/lib/server-audit";
 import { type Role, signSession, signRefreshToken, sessionCookieName, sessionCookieOptions, refreshCookieName, refreshCookieOptions } from "@/lib/auth";
 import { verifyPassword, touchLogin } from "@/lib/users";
 import { verifyViaGo } from "@/lib/identity-client";
-import { checkLimit, recordFailure, clearOnSuccess, clientIpFromHeaders } from "@/lib/rate-limit";
+import { checkLimit, recordFailure, clearOnSuccess } from "@/lib/rate-limit";
+import { resolveClientIp, UNATTRIBUTED } from "@/lib/client-ip";
 import { verifyMFAToken } from "@/lib/mfa";
 import { recordEvent } from "@/lib/datasets";
 import { legacyRefreshCookieClear } from "@/lib/session-clear";
@@ -15,6 +16,9 @@ export const dynamic = "force-dynamic";
 // Maximum body size: 2 KB. Prevents payload flooding.
 const MAX_BODY_BYTES = 2 * 1024;
 
+
+// Failures per minute from callers with no trusted address, all counted together (attributed callers use the default cap).
+const UNATTRIBUTED_IP_MAX_FAILURES = 300;
 
 function rateLimitResponse(retryAfter: number): Response {
   return new Response(
@@ -91,11 +95,16 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   // ── Rate limiting (IP + email keys, both must pass) ──────────────────────────
-  const ip       = clientIpFromHeaders(req);
+  // A caller we cannot attribute (no trusted proxy header) shares ONE address bucket with every other such caller, so
+  // the strict per-address cap would let anyone lock all of them out. They get a high shared cap instead; the per-account
+  // key below is what stops guessing, and an honest success must not wipe the shared bucket.
+  const ip       = resolveClientIp(req.headers).ip;
+  const attributed = ip !== UNATTRIBUTED;
+  const ipMax    = attributed ? undefined : UNATTRIBUTED_IP_MAX_FAILURES;
   const ipKey    = `ip:${ip}`;
   const emailKey = `email:${email}`;
 
-  const ipCheck = await checkLimit(ipKey);
+  const ipCheck = await checkLimit(ipKey, Date.now(), ipMax);
   if (!ipCheck.allowed) return rateLimitResponse(ipCheck.retryAfterSeconds);
   const emailCheck = await checkLimit(emailKey);
   if (!emailCheck.allowed) return rateLimitResponse(emailCheck.retryAfterSeconds);
@@ -125,7 +134,7 @@ export async function POST(req: Request): Promise<Response> {
         );
       }
       if (r.kind === "invalid_mfa_code") {
-        await recordFailure(ipKey);
+        await recordFailure(ipKey, Date.now(), ipMax);
         await recordFailure(emailKey);
         return new Response(
           JSON.stringify({ error: "invalid_mfa_code" }),
@@ -140,7 +149,7 @@ export async function POST(req: Request): Promise<Response> {
       user = await verifyPassword(email, password);
     }
     if (!user) {
-      await recordFailure(ipKey);
+      await recordFailure(ipKey, Date.now(), ipMax);
       await recordFailure(emailKey);
       // Constant-time: same response regardless of whether email exists
       return new Response(
@@ -158,7 +167,7 @@ export async function POST(req: Request): Promise<Response> {
         );
       }
       if (!verifyMFAToken(user.mfaSecret, mfaCode)) {
-        await recordFailure(ipKey);
+        await recordFailure(ipKey, Date.now(), ipMax);
         await recordFailure(emailKey);
         return new Response(
           JSON.stringify({ error: "invalid_mfa_code" }),
@@ -169,7 +178,7 @@ export async function POST(req: Request): Promise<Response> {
     }
 
     // ── Success path ───────────────────────────────────────────────────────────
-    await clearOnSuccess(ipKey);
+    if (attributed) await clearOnSuccess(ipKey);
     await clearOnSuccess(emailKey);
     await touchLogin(email);
 
