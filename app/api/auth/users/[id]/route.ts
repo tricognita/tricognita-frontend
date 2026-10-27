@@ -41,6 +41,25 @@ function lastAdminResponse(): Response {
   );
 }
 
+// A body must be a JSON object that names only fields this endpoint changes. An unknown field (for example
+// {active:false}, which looks like a suspension) used to be ignored with a 200, so an administrator could believe an
+// account was suspended when nothing had changed. Refuse it instead.
+const UPDATABLE_FIELDS = ["role", "plan", "modules", "status"] as const;
+function rejectUnsupportedFields(body: unknown): Response | null {
+  if (body === null || typeof body !== "object" || Array.isArray(body)) {
+    return Response.json({ error: "invalid_body" }, { status: 400 });
+  }
+  const keys = Object.keys(body as Record<string, unknown>);
+  const unknown = keys.filter((k) => !(UPDATABLE_FIELDS as readonly string[]).includes(k));
+  if (unknown.length > 0) {
+    return Response.json({ error: "unsupported_field", fields: unknown.slice(0, 10), allowed: [...UPDATABLE_FIELDS] }, { status: 400 });
+  }
+  if (keys.every((k) => (body as Record<string, unknown>)[k] === undefined)) {
+    return Response.json({ error: "nothing_to_update" }, { status: 400 });
+  }
+  return null;
+}
+
 // ── PUT (existing — role / status / modules) ──────────────────────────────────
 
 export async function PUT(
@@ -59,6 +78,8 @@ export async function PUT(
   } catch {
     return Response.json({ error: "invalid_body" }, { status: 400 });
   }
+  const refused = rejectUnsupportedFields(body);
+  if (refused) return refused;
 
   const self = await findByEmail(gate.selfEmail);
 
@@ -137,6 +158,8 @@ export async function PATCH(
   } catch {
     return Response.json({ error: "invalid_body" }, { status: 400 });
   }
+  const refused = rejectUnsupportedFields(body);
+  if (refused) return refused;
 
   const target = await findById(id);
   if (!target) return Response.json({ error: "not_found" }, { status: 404 });

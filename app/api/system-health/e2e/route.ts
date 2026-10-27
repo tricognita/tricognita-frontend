@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { verifySession, sessionCookieName } from "@/lib/auth";
+import { PLATFORM_TENANT } from "@/lib/tenant-assign";
 import { GO_API } from "@/lib/jit-secret";
 import { getJitToken } from "@/lib/jit-token";
 
@@ -246,6 +247,7 @@ export async function GET(req: Request): Promise<Response> {
   if (!session) {
     return Response.json({ error: "unauthenticated" }, { status: 401 });
   }
+  if (session.tenantId !== PLATFORM_TENANT) return Response.json({ error: "platform_only" }, { status: 403 });
 
   const mode = modeForRole(session.role);
   if (!mode) {

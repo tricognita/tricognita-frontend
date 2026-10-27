@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
 import { verifySession, sessionCookieName } from "@/lib/auth";
+import { PLATFORM_TENANT } from "@/lib/tenant-assign";
 import { cookies } from "next/headers";
 import { recordUsage } from "@/lib/usage-accounting";
 
@@ -15,6 +16,10 @@ export async function GET(req: Request) {
     // Only logged in users can export compliance reports
     if (!session) {
       return NextResponse.json({ error: "authentication_required" }, { status: 401 });
+    }
+    // The report is one file on the server's disk, not a tenant's data: platform operators only (also enforced at the edge).
+    if (session.tenantId !== PLATFORM_TENANT) {
+      return NextResponse.json({ error: "platform_only" }, { status: 403 });
     }
 
     const { searchParams } = new URL(req.url);

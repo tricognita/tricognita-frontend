@@ -53,7 +53,8 @@ export const ADMIN_API = [
   "/api/auth/admin-reset-mfa",      // removes ANOTHER user's authenticator → ADMIN only (handler re-checks; no self-reset)
   "/api/admin/ops",
   "/api/admin/platform",
-  "/api/admin/webhook",             // covers /admin/webhooks and /admin/webhook-drain
+  "/api/admin/webhooks",
+  "/api/admin/webhook-drain",
   "/api/admin/health-aggregate",
   "/api/admin/deployment-verify",
   "/api/admin/exports",             // SIEM export (/admin/exports/siem.ndjson)
@@ -117,10 +118,14 @@ export const SECOPS_API = [
 // these routes therefore also require the session to belong to the platform tenant. (The per-handler
 // checks only looked at the role, which let a customer admin read every tenant's commercial and
 // pilot-health rows.)
-export const PLATFORM_ONLY_API = ["/api/admin/", "/api/organizations", "/api/datasets"];
+// Also platform-only: /api/system-health (platform subsystem health, incl. /e2e), /api/email-logs (one Redis list of
+// every tenant's outgoing mail) and /api/export (a single report file read from the server's disk, not scoped to a
+// tenant). Their handlers were role-only checks, so a customer's ADMIN or SECOPS could reach them. All three are used
+// only by legacy dashboard components that the beta gate already hides.
+export const PLATFORM_ONLY_API = ["/api/admin/", "/api/organizations", "/api/datasets", "/api/system-health", "/api/email-logs", "/api/export"];
 
 export function isPlatformOnlyApi(path: string): boolean {
-  return PLATFORM_ONLY_API.some((p) => path === p.replace(/\/$/, "") || path.startsWith(p));
+  return PLATFORM_ONLY_API.some((p) => path === p.replace(/\/$/, "") || covers(path, p));
 }
 
 // The organisation's own audit trail (who did what, with actor emails and source
@@ -240,6 +245,10 @@ export const DESIGNER_API: Array<{ prefix: string; methods: string[] }> = [
 ];
 
 const matches = (path: string, prefix: string) => path === prefix || path.startsWith(prefix + "/") || path.startsWith(prefix + "?");
+// A list entry covers the path itself and anything beneath it, never a sibling that merely shares leading characters
+// ("/api/export" must not cover "/api/exporter"). An entry written with a trailing slash covers what is under it.
+const covers = (path: string, entry: string) =>
+  entry.endsWith("/") ? path === entry.slice(0, -1) || path.startsWith(entry) : matches(path, entry);
 
 /**
  * apiRequiredRoles — the single authorization policy for every /api route.
@@ -256,17 +265,17 @@ const matches = (path: string, prefix: string) => path === prefix || path.starts
  * method on a MUTATION_POLICY route gets that stricter list.
  */
 export function apiRequiredRoles(path: string, method = "GET"): Role[] | "any" | "public" | "deny" {
-  if (PUBLIC_API.some(p => path.startsWith(p)))   return "public";
+  if (PUBLIC_API.some(p => covers(path, p)))   return "public";
   if (!isSafeMethod(method)) {
-    const guarded = MUTATION_POLICY.find(m => path.startsWith(m.prefix));
+    const guarded = MUTATION_POLICY.find(m => covers(path, m.prefix));
     if (guarded) return guarded.roles;
   }
-  if (ADMIN_API.some(p => path.startsWith(p)))    return ["ADMIN"];
-  if (ADMIN_SECOPS_API.some(p => path.startsWith(p))) return ["ADMIN", "SECOPS"];
-  if (SECOPS_API.some(p => path.startsWith(p)))   return ["ADMIN", "SECOPS", "SOC_LEAD", "DEVSECOPS", "RED_TEAMER", "FINOPS_ANALYST", "CLOUD_ENGINEER"];
-  if (AUDIT_EVENTS_API.some(p => path.startsWith(p))) return AUDIT_EVENTS_ROLES;
-  if (AUDITOR_API.some(p => path.startsWith(p)))  return ["ADMIN", "SECOPS", "AUDITOR", "SOC_LEAD", "DEVSECOPS", "CLOUD_ENGINEER", "RED_TEAMER", "FINOPS_ANALYST", "CLIENT", "VIEWER"];
-  if (AUTHENTICATED_API.some(p => path.startsWith(p))) return "any"; // authenticated, any role
+  if (ADMIN_API.some(p => covers(path, p)))    return ["ADMIN"];
+  if (ADMIN_SECOPS_API.some(p => covers(path, p))) return ["ADMIN", "SECOPS"];
+  if (SECOPS_API.some(p => covers(path, p)))   return ["ADMIN", "SECOPS", "SOC_LEAD", "DEVSECOPS", "RED_TEAMER", "FINOPS_ANALYST", "CLOUD_ENGINEER"];
+  if (AUDIT_EVENTS_API.some(p => covers(path, p))) return AUDIT_EVENTS_ROLES;
+  if (AUDITOR_API.some(p => covers(path, p)))  return ["ADMIN", "SECOPS", "AUDITOR", "SOC_LEAD", "DEVSECOPS", "CLOUD_ENGINEER", "RED_TEAMER", "FINOPS_ANALYST", "CLIENT", "VIEWER"];
+  if (AUTHENTICATED_API.some(p => covers(path, p))) return "any"; // authenticated, any role
   return "deny"; // Batch 2.1: fail closed — no policy matched
 }
 

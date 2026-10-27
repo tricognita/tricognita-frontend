@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { verifySession, sessionCookieName } from "@/lib/auth";
+import { PLATFORM_TENANT } from "@/lib/tenant-assign";
 import { GO_API } from "@/lib/jit-secret";
 import { getJitToken } from "@/lib/jit-token";
 
@@ -225,6 +226,7 @@ export async function GET(req: Request): Promise<Response> {
   if (!session || session.role !== "ADMIN") {
     return Response.json({ error: "admin_only" }, { status: 403 });
   }
+  if (session.tenantId !== PLATFORM_TENANT) return Response.json({ error: "platform_only" }, { status: 403 });
 
   // Allow ?refresh=1 to bypass cache (used by the manual "Run System Check" button).
   const refresh = new URL(req.url).searchParams.get("refresh") === "1";

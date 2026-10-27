@@ -69,21 +69,22 @@ test("a route nobody classified fails closed", () => {
   assert.equal(apiRequiredRoles("/api/proof"), "deny");
 });
 
-test("classification is by prefix, which a sibling route name can inherit", () => {
-  // apiRequiredRoles matches with startsWith, so "/api/evidence" also claims
-  // "/api/evidence-exports" and every other path beginning with those
-  // characters. That is how the whole list has always worked — "/api/controls"
-  // claims "/api/controls/TC-IAM-01/results", which is the point — but it means
-  // a NEW route whose name merely starts with an existing entry is classified
-  // by accident rather than failing closed.
-  //
-  // This test exists so that inheritance is a decision someone made, not a
-  // surprise. If you add a route whose path extends one of these, classify it
-  // deliberately: give it its own entry, or confirm the inherited roles are
-  // right for it.
+test("classification is by path segment: sub-paths inherit, a sibling route name fails closed", () => {
+  // A list entry claims the path itself and everything beneath it ("/api/controls" claims
+  // "/api/controls/TC-IAM-01/results", which is the point). It no longer claims a SIBLING whose name merely starts with
+  // the same characters: "/api/evidence-exports" is not under "/api/evidence". Before this change startsWith made the
+  // sibling inherit the roles by accident, so a new route could be classified without anyone deciding it. Now such a
+  // route is denied until it is given its own entry.
+  assert.equal(apiRequiredRoles("/api/evidence-exports"), "deny", "a sibling of /api/evidence must fail closed");
+  assert.equal(apiRequiredRoles("/api/controlsx"), "deny");
   assert.deepEqual(
-    sorted(apiRequiredRoles("/api/evidence-exports") as Role[]),
+    sorted(apiRequiredRoles("/api/controls/TC-IAM-01/results") as Role[]),
+    sorted(apiRequiredRoles("/api/controls") as Role[]),
+    "a real sub-path still inherits its parent's roles",
+  );
+  assert.deepEqual(
+    sorted(apiRequiredRoles("/api/evidence/record") as Role[]),
     sorted(apiRequiredRoles("/api/evidence") as Role[]),
-    "a sibling of /api/evidence inherits its roles — classify it deliberately",
+    "/api/evidence/record is beneath /api/evidence",
   );
 });
