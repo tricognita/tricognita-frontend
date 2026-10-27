@@ -5,7 +5,7 @@ import { verifyViaGo } from "@/lib/identity-client";
 import { checkLimit, recordFailure, clearOnSuccess, clientIpFromHeaders } from "@/lib/rate-limit";
 import { verifyMFAToken } from "@/lib/mfa";
 import { recordEvent } from "@/lib/datasets";
-import { storeRefreshToken, recordSecurityEvent } from "@/lib/token-store";
+import { storeRefreshToken, recordSecurityEvent, revocationFailClosed } from "@/lib/token-store";
 import { isPlausibleEmail } from "@/lib/email-format";
 
 export const runtime = "nodejs";
@@ -177,16 +177,28 @@ export async function POST(req: Request): Promise<Response> {
     const accessToken  = await signSession(user.email, user.role, user.tenantId, userAgent, user.mustReset, mfaVerified, mfaEnrolRequired, sessionsValidAfter);
     const refreshToken = await signRefreshToken(user.email, user.role, user.tenantId, mfaVerified, sessionsValidAfter);
 
-    // Persist refresh token in Redis for server-side rotation + revocation
-    storeRefreshToken(refreshToken, {
-      email:     user.email,
-      role:      user.role,
-      tenantId:  user.tenantId,
-      accessJti: "",
-      createdAt: Math.floor(Date.now() / 1000),
-      ip,
-      ua:        userAgent.slice(0, 200),
-    }).catch(() => {});
+    // Persist refresh token in Redis for server-side rotation + revocation. Under the fail-closed policy
+    // (production) a sign-in whose refresh token cannot be registered is refused, with no cookies: the session
+    // could not be rotated or revoked server-side. Outside it (local development without Redis) sign-in proceeds
+    // and refresh simply is not available.
+    try {
+      await storeRefreshToken(refreshToken, {
+        email:     user.email,
+        role:      user.role,
+        tenantId:  user.tenantId,
+        accessJti: "",
+        createdAt: Math.floor(Date.now() / 1000),
+        ip,
+        ua:        userAgent.slice(0, 200),
+      });
+    } catch {
+      if (revocationFailClosed()) {
+        return new Response(
+          JSON.stringify({ error: "session_store_unavailable", message: "Sign-in is temporarily unavailable. Try again shortly." }),
+          { status: 503, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "Retry-After": "5", "X-Request-ID": rid } }
+        );
+      }
+    }
 
     // Organisation audit trail (hash-chained, tenant-scoped). Awaited, bounded, never blocks sign-in on failure.
     await recordServerAuditEvent(

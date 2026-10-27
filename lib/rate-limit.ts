@@ -10,12 +10,14 @@
  * On lockout: exponential backoff applied to Retry-After header (1.5x, capped 1h).
  */
 
-import { Redis } from "@upstash/redis";
+import { makeRedis } from "./redis-client";
 
 // ─── Redis client ─────────────────────────────────────────────────────────────
 const redisUrl   = process.env.UPSTASH_REDIS_REST_URL   ?? process.env.KV_REST_API_URL   ?? "";
 const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN ?? "";
-const redis = redisUrl && redisToken ? new Redis({ url: redisUrl, token: redisToken }) : null;
+// Bounded per-attempt timeout (lib/redis-client.ts): a hung Redis falls through to the in-memory limiter
+// quickly instead of holding the request.
+const redis = redisUrl && redisToken ? makeRedis(redisUrl, redisToken) : null;
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 const WINDOW_MS   = 60 * 1000;        // 60s sliding window
@@ -41,7 +43,8 @@ export interface LimitResult {
 async function redisCheckAndRecord(
   key: string,
   record: boolean,
-  now: number
+  now: number,
+  maxHits: number = MAX_HITS,
 ): Promise<LimitResult> {
   const rKey   = `${REDIS_PREFIX}${key}`;
   const lockKey = `${REDIS_PREFIX}lock:${key}`;
@@ -67,28 +70,28 @@ async function redisCheckAndRecord(
     await redis!.expire(rKey, ttlSeconds);
     const count = countRaw ?? 0;
 
-    if (count > MAX_HITS) {
+    if (count > maxHits) {
       // Exponential backoff: lockout doubles each time (capped at 24h)
-      const violations = Math.min(count - MAX_HITS, 10);
+      const violations = Math.min(count - maxHits, 10);
       const backoffMs  = COOLDOWN_MS * Math.pow(1.5, violations - 1);
       const cappedMs   = Math.min(backoffMs, COOLDOWN_CAP_MS);
       await redis!.set(lockKey, now + cappedMs, { px: Math.ceil(cappedMs) });
       return { allowed: false, retryAfterSeconds: Math.ceil(cappedMs / 1000), remaining: 0, backend: "redis" };
     }
-    return { allowed: true, retryAfterSeconds: 0, remaining: MAX_HITS - count, backend: "redis" };
+    return { allowed: true, retryAfterSeconds: 0, remaining: maxHits - count, backend: "redis" };
   } else {
     // Read-only check
     await redis!.zremrangebyscore(rKey, "-inf", windowStart);
     const count = (await redis!.zcard(rKey)) ?? 0;
-    if (count >= MAX_HITS) {
+    if (count >= maxHits) {
       return { allowed: false, retryAfterSeconds: Math.ceil(COOLDOWN_MS / 1000), remaining: 0, backend: "redis" };
     }
-    return { allowed: true, retryAfterSeconds: 0, remaining: MAX_HITS - count, backend: "redis" };
+    return { allowed: true, retryAfterSeconds: 0, remaining: maxHits - count, backend: "redis" };
   }
 }
 
 // ─── Memory sliding window (fallback) ─────────────────────────────────────────
-function memoryCheck(key: string, now: number): LimitResult {
+function memoryCheck(key: string, now: number, maxHits: number = MAX_HITS): LimitResult {
   let b = buckets.get(key);
   if (!b) {
     b = { hits: [], blockedUntil: 0 };
@@ -98,11 +101,11 @@ function memoryCheck(key: string, now: number): LimitResult {
     return { allowed: false, retryAfterSeconds: Math.ceil((b.blockedUntil - now) / 1000), remaining: 0, backend: "memory" };
   }
   b.hits = b.hits.filter(t => now - t < WINDOW_MS);
-  if (b.hits.length >= MAX_HITS) {
+  if (b.hits.length >= maxHits) {
     b.blockedUntil = now + COOLDOWN_MS;
     return { allowed: false, retryAfterSeconds: Math.ceil(COOLDOWN_MS / 1000), remaining: 0, backend: "memory" };
   }
-  return { allowed: true, retryAfterSeconds: 0, remaining: MAX_HITS - b.hits.length, backend: "memory" };
+  return { allowed: true, retryAfterSeconds: 0, remaining: maxHits - b.hits.length, backend: "memory" };
 }
 
 function memoryRecord(key: string, now: number): void {
@@ -117,22 +120,22 @@ function memoryClear(key: string): void {
 // ─── Public API ───────────────────────────────────────────────────────────────
 
 /** Check if key is allowed. Does NOT record a hit — call recordFailure on failed auth. */
-export async function checkLimit(key: string, now = Date.now()): Promise<LimitResult> {
+export async function checkLimit(key: string, now = Date.now(), maxHits: number = MAX_HITS): Promise<LimitResult> {
   if (redis) {
-    try { return await redisCheckAndRecord(key, false, now); } catch { /* fall through */ }
+    try { return await redisCheckAndRecord(key, false, now, maxHits); } catch { /* fall through */ }
   }
-  return memoryCheck(key, now);
+  return memoryCheck(key, now, maxHits);
 }
 
 /** Record a failed attempt for this key. Triggers lockout at MAX_HITS. */
-export async function recordFailure(key: string, now = Date.now()): Promise<void> {
+export async function recordFailure(key: string, now = Date.now(), maxHits: number = MAX_HITS): Promise<void> {
   if (redis) {
-    try { await redisCheckAndRecord(key, true, now); return; } catch { /* fall through */ }
+    try { await redisCheckAndRecord(key, true, now, maxHits); return; } catch { /* fall through */ }
   }
   // Memory fallback
   if (!buckets.has(key)) buckets.set(key, { hits: [], blockedUntil: 0 });
   memoryRecord(key, now);
-  memoryCheck(key, now); // re-check to trigger lockout if threshold hit
+  memoryCheck(key, now, maxHits); // re-check to trigger lockout if threshold hit
 }
 
 /** Clear rate limit on successful auth (reward honest users). */

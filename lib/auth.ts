@@ -1,4 +1,5 @@
 import { getRequiredEnv } from "./env";
+import { REFRESH_TTL_SECONDS, cappedExpiry } from "./session-lifetime";
 // Edge-compatible HMAC session cookies. Signs with SENTINEL_JIT_SECRET.
 // Token format: base64url(payload).base64url(hmac)
 // payload: { email, role, exp, iat, jti, uat }
@@ -30,7 +31,8 @@ export const ROLES: Role[] = [
 const COOKIE_NAME    = "trico_session";
 const REFRESH_COOKIE = "trico_refresh";
 const SESSION_TTL_SECONDS = 15 * 60;         // 15 min access token
-const REFRESH_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days refresh token
+// Refresh tokens live 7 days per rotation, but never past ABSOLUTE_SESSION_SECONDS (30 days) from the original
+// authentication: see lib/session-lifetime.ts.
 
 function base64url(bytes: Uint8Array): string {
   let str = "";
@@ -118,14 +120,16 @@ async function uaFingerprint(userAgent: string): Promise<string> {
 }
 
 // signSession: email + role + tenantId + UA fingerprint → signed token
-export async function signSession(email: string, role: Role, tenantId: string, userAgent = "", mustReset = false, mfa = false, mfaEnrol = false, notBefore = 0): Promise<string> {
+export async function signSession(email: string, role: Role, tenantId: string, userAgent = "", mustReset = false, mfa = false, mfaEnrol = false, notBefore = 0, maxExp = Infinity): Promise<string> {
   const secret = getSecret();
   const now = Math.floor(Date.now() / 1000);
   const payload: Session = {
     email,
     role,
     tenantId,
-    exp: now + SESSION_TTL_SECONDS,
+    // maxExp: the session's absolute deadline when this token is issued by a refresh (S3), so an access token
+    // never outlives the 30-day cap by its own 15 minutes.
+    exp: Math.min(now + SESSION_TTL_SECONDS, maxExp),
     // Never earlier than the user's last MFA reset (rounded up to a whole second by Go): a sign-in in
     // the very second after a reset is born valid instead of being voided by it.
     iat: Math.max(now, notBefore),
@@ -147,35 +151,56 @@ export async function verifySession(
   currentUA = "",
   checkRevocation = true  // set false only in refresh flow to avoid double Redis call
 ): Promise<Session | null> {
-  if (!token) return null;
+  return (await verifySessionOutcome(token, currentUA, checkRevocation)).session;
+}
+
+/**
+ * Same checks as verifySession, but says WHY there is no session. The security outcome is identical (no session);
+ * the difference is for the caller that can tell a signed-out user (401) from a revocation store that could not
+ * be asked under REVOCATION_FAIL_CLOSED (503): the Edge middleware answers the second with 503 + Retry-After
+ * instead of making an outage look like a sign-out.
+ */
+export type SessionOutcome =
+  | { session: Session; reason?: undefined }
+  | { session: null; reason: "invalid" | "revoked" | "revocation_unavailable" };
+
+export async function verifySessionOutcome(
+  token: string | undefined,
+  currentUA = "",
+  checkRevocation = true,
+): Promise<SessionOutcome> {
+  const invalid: SessionOutcome = { session: null, reason: "invalid" };
+  if (!token) return invalid;
   const parts = token.split(".");
-  if (parts.length !== 2) return null;
+  if (parts.length !== 2) return invalid;
   try {
     const secret = getSecret();
     const expected = await hmac(secret, parts[0]);
     const given = base64urlDecode(parts[1]);
-    if (expected.length !== given.length) return null;
+    if (expected.length !== given.length) return invalid;
     let diff = 0;
     for (let i = 0; i < expected.length; i++) diff |= expected[i] ^ given[i];
-    if (diff !== 0) return null;
+    if (diff !== 0) return invalid;
     const payload = JSON.parse(dec(base64urlDecode(parts[0]))) as Partial<Session>;
-    if (!payload.email || !payload.role || !payload.tenantId || !payload.exp || !payload.jti) return null;
-    if (!ROLES.includes(payload.role as Role)) return null;
-    if (payload.exp < Math.floor(Date.now() / 1000)) return null;
+    if (!payload.email || !payload.role || !payload.tenantId || !payload.exp || !payload.jti) return invalid;
+    if (!ROLES.includes(payload.role as Role)) return invalid;
+    if (payload.exp < Math.floor(Date.now() / 1000)) return invalid;
     // JTI revocation: check Redis blacklist — invalidates stolen cookies immediately
     if (checkRevocation) {
-      const { isJtiRevoked } = await import("@/lib/token-store");
-      if (await isJtiRevoked(payload.jti)) return null;
+      const { checkJtiRevocation } = await import("@/lib/token-store");
+      const state = await checkJtiRevocation(payload.jti);
+      if (state === "revoked") return { session: null, reason: "revoked" };
+      if (state === "unavailable") return { session: null, reason: "revocation_unavailable" };
     }
     // UA binding: if token has a uat and caller provides a UA, they must match.
     // uat="none" means the token was issued without a UA (allows all clients).
     if (currentUA && payload.uat && payload.uat !== "none") {
       const fingerprint = await uaFingerprint(currentUA);
-      if (fingerprint !== payload.uat) return null;
+      if (fingerprint !== payload.uat) return invalid;
     }
-    return payload as Session;
+    return { session: payload as Session };
   } catch {
-    return null;
+    return invalid;
   }
 }
 
@@ -228,16 +253,32 @@ export interface RefreshPayload {
   iat:   number;
   exp:   number;
   mfa?:  boolean; // second factor verified at login; survives refresh
+  /**
+   * Original authentication time (Unix seconds). Set at sign-in, copied unchanged on every rotation, so
+   * rotation can never extend the session past at + ABSOLUTE_SESSION_SECONDS (lib/session-lifetime.ts).
+   * Optional only in the type: tokens issued before this policy lack it and are refused at refresh.
+   */
+  at?:   number;
 }
 
-export async function signRefreshToken(email: string, role: Role, tenantId: string, mfa = false, notBefore = 0): Promise<string> {
+/**
+ * authTime: the ORIGINAL authentication time. Omit it at sign-in (it becomes now); a rotation passes the old
+ * token's `at`. An authTime that has already used up the absolute lifetime cannot be signed: callers check
+ * checkAbsoluteLifetime first, this is the second lock.
+ */
+export async function signRefreshToken(email: string, role: Role, tenantId: string, mfa = false, notBefore = 0, authTime?: number): Promise<string> {
   const secret = getSecret();
-  const now = Math.max(Math.floor(Date.now() / 1000), notBefore);
+  const real = Math.floor(Date.now() / 1000);
+  const now = Math.max(real, notBefore);
+  const at = authTime ?? real;
+  const exp = cappedExpiry(now, at, REFRESH_TTL_SECONDS);
+  if (exp <= now) throw new Error("session_lifetime_exceeded");
   const payload: RefreshPayload = {
     email, role, tenantId,
     jti: randomJti(),
     iat: now,
-    exp: now + REFRESH_TTL_SECONDS,
+    exp,
+    at,
     ...(mfa ? { mfa: true } : {}),
   };
   const payloadB64 = base64url(enc(JSON.stringify(payload)));

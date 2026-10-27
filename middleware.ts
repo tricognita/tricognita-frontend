@@ -16,7 +16,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { verifySession, isRoleAllowed, sessionCookieName } from "@/lib/auth";
+import { verifySession, verifySessionOutcome, isRoleAllowed, sessionCookieName } from "@/lib/auth";
 import { apiRequiredRoles, roleMayCallApi, isPlatformOnlyApi } from "@/lib/api-authz";
 import { PLATFORM_TENANT } from "@/lib/tenant-assign";
 import { isPlatformOnlyPage } from "@/lib/dashboard-authz";
@@ -86,8 +86,16 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
 
     // Require valid session
     const token = req.cookies.get(sessionCookieName())?.value;
-    const session = await verifySession(token);
+    const { session, reason } = await verifySessionOutcome(token);
 
+    // Fail-closed revocation (REVOCATION_FAIL_CLOSED, the production policy): when the revocation store cannot be
+    // asked, nothing is let through, but the answer is 503 + Retry-After, not a 401 that looks like a sign-out.
+    if (!session && reason === "revocation_unavailable") {
+      return sec(NextResponse.json(
+        { error: "revocation_unavailable", message: "Session checks are temporarily unavailable. Try again shortly." },
+        { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "5" } }
+      ));
+    }
     if (!session) {
       return sec(NextResponse.json(
         { error: "unauthenticated", message: "Valid session required. Please log in." },
@@ -180,8 +188,14 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
   // ── Dashboard pages ─────────────────────────────────────────────────────────
   if (isDashboard) {
     const token = req.cookies.get(sessionCookieName())?.value;
-    const session = await verifySession(token);
+    const { session, reason } = await verifySessionOutcome(token);
 
+    if (!session && reason === "revocation_unavailable") {
+      return sec(new NextResponse("Session checks are temporarily unavailable. Try again shortly.", {
+        status: 503,
+        headers: { "Cache-Control": "no-store", "Retry-After": "5", "Content-Type": "text/plain; charset=utf-8" },
+      }));
+    }
     if (!session) {
       const url = req.nextUrl.clone();
       url.pathname = "/login";
