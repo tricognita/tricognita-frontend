@@ -40,6 +40,7 @@ import {
 import { checkLimit, recordFailure, clientIpFromHeaders } from "@/lib/rate-limit";
 import { getProfileViaGo } from "@/lib/identity-client";
 import { decideRefresh } from "@/lib/refresh-policy";
+import { legacyRefreshCookieClear } from "@/lib/session-clear";
 import { buildAllowedOrigins, isOriginAllowed } from "@/lib/csrf-origins";
 import { ABSOLUTE_SESSION_SECONDS, REFRESH_TTL_SECONDS, checkAbsoluteLifetime, cappedExpiry } from "@/lib/session-lifetime";
 
@@ -156,7 +157,14 @@ export async function POST(req: Request): Promise<Response> {
 
   // ── Step 5: Single-use rotation ──────────────────────────────────────────────
   // Tokens carry the ORIGINAL authentication time and are capped at the deadline.
-  const newRefreshToken = await signRefreshToken(payload.email, role, tenantId, mfa, notBefore, payload.at);
+  let newRefreshToken: string;
+  try {
+    newRefreshToken = await signRefreshToken(payload.email, role, tenantId, mfa, notBefore, payload.at);
+  } catch {
+    // The account's session cut-off (notBefore) is at or past this session's deadline: nothing can be issued.
+    await deleteRefreshToken(token).catch(() => {});
+    return refuse({ error: "session_lifetime_exceeded", reason: "absolute_lifetime_exceeded" }, 401, payload.email);
+  }
   const newAccessToken  = await signSession(payload.email, role, tenantId, ua, mustReset, mfa, mfaEnrol, notBefore, deadline);
 
   // Store the new token first: if Redis is down here nothing has been consumed and the caller can simply retry.
@@ -206,5 +214,6 @@ export async function POST(req: Request): Promise<Response> {
   const headers = new Headers({ "Content-Type": "application/json", ...NO_STORE });
   headers.append("Set-Cookie", `${sessionCookieName()}=${newAccessToken}; ${sessionCookieOptions()}`);
   headers.append("Set-Cookie", `${refreshCookieName()}=${newRefreshToken}; ${refreshCookieOptions()}`);
+  headers.append("Set-Cookie", legacyRefreshCookieClear());
   return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
 }

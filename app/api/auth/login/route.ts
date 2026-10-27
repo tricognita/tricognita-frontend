@@ -5,6 +5,7 @@ import { verifyViaGo } from "@/lib/identity-client";
 import { checkLimit, recordFailure, clearOnSuccess, clientIpFromHeaders } from "@/lib/rate-limit";
 import { verifyMFAToken } from "@/lib/mfa";
 import { recordEvent } from "@/lib/datasets";
+import { legacyRefreshCookieClear } from "@/lib/session-clear";
 import { storeRefreshToken, recordSecurityEvent, revocationFailClosed } from "@/lib/token-store";
 import { isPlausibleEmail } from "@/lib/email-format";
 
@@ -230,14 +231,7 @@ export async function POST(req: Request): Promise<Response> {
       JSON.stringify({ ok: true, email: user.email, role: user.role, name: user.name, ...(mfaEnrolRequired ? { mfa_enrol_required: true } : {}) }),
       {
         status: 200,
-        headers: {
-          "Content-Type": "application/json",
-          "X-Request-ID": rid,
-          "Set-Cookie": [
-            `${sessionCookieName()}=${accessToken}; ${sessionCookieOptions()}`,
-            `${refreshCookieName()}=${refreshToken}; ${refreshCookieOptions()}`,
-          ].join(", "),
-        },
+        headers: authCookieHeaders(rid, accessToken, refreshToken),
       }
     );
   } catch {
@@ -248,4 +242,14 @@ export async function POST(req: Request): Promise<Response> {
       { status: 500, headers: { "Content-Type": "application/json", "X-Request-ID": rid } }
     );
   }
+}
+
+/** One Set-Cookie header per cookie (a comma-joined value is one cookie to a strict parser), plus the clearing of any
+ *  refresh cookie left at the pre-/api/auth path by an older build. */
+function authCookieHeaders(rid: string, accessToken: string, refreshToken: string): Headers {
+  const h = new Headers({ "Content-Type": "application/json", "X-Request-ID": rid });
+  h.append("Set-Cookie", `${sessionCookieName()}=${accessToken}; ${sessionCookieOptions()}`);
+  h.append("Set-Cookie", `${refreshCookieName()}=${refreshToken}; ${refreshCookieOptions()}`);
+  h.append("Set-Cookie", legacyRefreshCookieClear());
+  return h;
 }

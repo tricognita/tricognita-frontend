@@ -3,9 +3,10 @@
  *
  * `@upstash/redis` has no request timeout of its own: with the defaults an unresponsive database holds the calling
  * request until the platform kills it, after up to five retries with exponential backoff. Every client here gets a
- * hard per-attempt timeout and a single short retry, so the worst case for one Redis command is
- * 2 x REDIS_TIMEOUT_MS + 50 ms (3.05 s with the default) before the caller sees an error and applies its own policy
- * (revocation fails closed in production, see lib/token-store.ts). Dependency-free apart from the client itself,
+ * hard per-attempt timeout and one short retry. @upstash/redis 1.37.0 throws an aborted (timed-out) request at once and
+ * retries only network errors, so a HANG costs one REDIS_TIMEOUT_MS (1.5 s by default) and a refused connection at
+ * most 2 x REDIS_TIMEOUT_MS + 50 ms, before the caller sees an error and applies its own policy
+ (revocation fails closed in production, see lib/token-store.ts). Dependency-free apart from the client itself,
  * so it is safe in the Edge runtime.
  */
 

@@ -19,8 +19,9 @@ export async function POST(req: Request): Promise<Response> {
   const refreshToken = jar.get(refreshCookieName())?.value;
   const ip = clientIpFromHeaders(req);
   const ua = req.headers.get("user-agent") ?? "";
-  // False when the shared revocation store could not be written: the cookie is still cleared
-  // and the token is revoked on this instance, but another instance may accept it until it expires.
+  // False when the shared store could not be written (access-token revocation or refresh-token deletion): the
+  // cookie is still cleared and the access token is revoked on this instance, but another instance may accept it,
+  // or the refresh token may still rotate, until it expires.
   let revokedEverywhere = true;
 
   // Revoke the access token JTI immediately — stolen cookies stop working now
@@ -49,7 +50,10 @@ export async function POST(req: Request): Promise<Response> {
   if (refreshToken) {
     const rp = await verifyRefreshToken(refreshToken);
     if (rp) {
-      await deleteRefreshToken(refreshToken).catch(() => {});
+      // If the shared store cannot be written the refresh token stays redeemable (up to its expiry), so say so.
+      await deleteRefreshToken(refreshToken).catch(() => {
+        revokedEverywhere = false;
+      });
       recordSecurityEvent({
         type: "logout",
         email: rp.email,

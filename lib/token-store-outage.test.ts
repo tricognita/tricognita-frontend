@@ -141,7 +141,10 @@ test("timeout: a hung database is answered within 2 x timeout + backoff, then un
   assert.equal(v, "unavailable");
   assert.ok(ms >= TIMEOUT - 50, `answered after only ${ms} ms: the timeout is not being applied`);
   assert.ok(ms < WORST_CASE_MS + SLACK_MS, `took ${ms} ms, worst case should be about ${WORST_CASE_MS} ms`);
-  assert.ok(hits <= 2, `expected at most one retry, saw ${hits} requests`);
+  // @upstash/redis 1.37.0 throws an aborted request immediately (only network errors are retried), so a hang costs
+  // ONE timeout, not two. Asserting 1 keeps the documented bound honest if the client's behaviour ever changes.
+  assert.equal(hits, 1, `a timed-out request must not be retried; saw ${hits} requests`);
+  assert.ok(ms < TIMEOUT + SLACK_MS, `a hang should cost about one timeout, took ${ms} ms`);
 });
 
 test("connection refused: unavailable, quickly", async () => {

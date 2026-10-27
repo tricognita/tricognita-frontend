@@ -8,6 +8,15 @@ export function clearedAuthCookieValues(): string[] {
   ];
 }
 
+/**
+ * Expires only the refresh cookie scoped to the pre-/api/auth path. Sign-in and rotation emit it so a browser that
+ * still holds an old-build cookie cannot send it ahead of the new one (the longer path is sent first and would be
+ * the one the route reads).
+ */
+export function legacyRefreshCookieClear(): string {
+  return `${refreshCookieName()}=; HttpOnly; Path=${LEGACY_REFRESH_COOKIE_PATH}; SameSite=Strict; Max-Age=0; Secure`;
+}
+
 /** Headers that expire the auth cookies — one Set-Cookie per cookie (a comma-joined value is parsed as one). */
 export function clearedAuthCookieHeaders(extra: Record<string, string> = {}): Headers {
   const headers = new Headers({ "Content-Type": "application/json", "Cache-Control": "no-store", ...extra });

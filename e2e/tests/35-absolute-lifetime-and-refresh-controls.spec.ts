@@ -1,7 +1,7 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, request } from "@playwright/test";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { PERSONAS, PERSONA_PW } from "../support/personas";
-import { NEW_PW } from "../support/env";
+import { NEW_PW, BASE } from "../support/env";
 import { newClient, login, createSettledUser, cookieValue, refreshWith, type Json } from "../support/api";
 
 // S3 (30-day absolute session lifetime), refresh controls, and S11 (a revocation recorded in Redis by ANOTHER
@@ -172,4 +172,21 @@ test("refresh refusals are rate limited per client address, and an honest client
   const u = await user("rl");
   expect((await u.client.post("/api/auth/refresh", { data: {} })).status(), "an honest rotation is not throttled").toBe(200);
   await u.admin.delete(`/api/auth/users/${u.id}`);
+});
+
+test("a refresh cookie left at the old path by an earlier build cannot shadow the new one", async () => {
+  const email = `life.legacy.${stamp}@acme.e2e.test`;
+  const admin = await adminClient();
+  const created = await createSettledUser(admin, { name: "Legacy cookie", email, role: "VIEWER", password: NEW_PW });
+  // A browser that still holds an at-less refresh token at the old path /api/auth/refresh, then signs in again.
+  const old = mintRefresh(email, { at: null });
+  const c = await request.newContext({
+    baseURL: BASE, extraHTTPHeaders: { Origin: BASE },
+    storageState: { origins: [], cookies: [{ name: "trico_refresh", value: old, domain: new URL(BASE).hostname, path: "/api/auth/refresh", expires: -1, httpOnly: true, secure: false, sameSite: "Strict" }] },
+  });
+  expect((await login(c, email, NEW_PW)).status).toBe(200);
+  const jar = (await c.storageState()).cookies.filter((k) => k.name === "trico_refresh");
+  expect(jar.map((k) => k.path), "the old-path cookie must be cleared by sign-in").toEqual(["/api/auth"]);
+  expect((await c.post("/api/auth/refresh", { data: {} })).status(), "refresh uses the new token").toBe(200);
+  await admin.delete(`/api/auth/users/${created.id}`);
 });
