@@ -30,6 +30,9 @@ export function RemediationActions({ remediation }: { remediation: Remediation }
   const { role } = useSession();
   const { approve, reject, apply, pending } = useRemediationMutations();
   const [failed, setFailed] = useState<string | undefined>(undefined);
+  // A rejection is recorded in the audit trail with the approver's own words, never a stock phrase.
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState("");
 
   const mayApprove = canDo(role, "approveRemediation");
   const mayRequest = canDo(role, "requestRemediation");
@@ -65,14 +68,40 @@ export function RemediationActions({ remediation }: { remediation: Remediation }
           >
             {pending ? "Working…" : "Approve"}
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={pending}
-            onClick={() => void guard(() => reject(remediation.id, "Declined by approver"))}
-          >
-            Reject
-          </Button>
+          {rejecting ? (
+            <>
+              <input
+                type="text"
+                aria-label="Reason for rejecting this fix"
+                placeholder="Why is this fix rejected?"
+                maxLength={300}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                className="h-8 min-w-[14rem] rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] px-2 text-[var(--text-sm)] text-[var(--fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)]"
+              />
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={pending || reason.trim() === ""}
+                onClick={() =>
+                  void guard(async () => {
+                    await reject(remediation.id, reason.trim());
+                    setRejecting(false);
+                    setReason("");
+                  })
+                }
+              >
+                Confirm reject
+              </Button>
+              <Button variant="ghost" size="sm" disabled={pending} onClick={() => setRejecting(false)}>
+                Cancel
+              </Button>
+            </>
+          ) : (
+            <Button variant="ghost" size="sm" disabled={pending} onClick={() => setRejecting(true)}>
+              Reject
+            </Button>
+          )}
         </>
       )}
 

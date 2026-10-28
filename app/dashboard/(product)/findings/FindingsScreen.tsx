@@ -35,6 +35,15 @@ export function FindingsScreen() {
     ),
   );
   const openCount = all.filter(isFindingOpen).length;
+  // "No findings" only means "passing" for controls that were actually assessed.
+  const notAssessed = (controls.data ?? []).filter((c) => c.status === "NOT_ASSESSED").length;
+  const noFindingsDescription = !controls.data
+    ? "No resource is currently recorded as failing a control."
+    : notAssessed === 0
+      ? "Every control in your baseline is passing or covered by an exception."
+      : `No assessed resource is failing a control, but ${notAssessed} of ${controls.data.length} ${
+          controls.data.length === 1 ? "control has" : "controls have"
+        } not been assessed yet, so this is not a clean result.`;
 
   return (
     <VStack gap="lg">
@@ -83,7 +92,7 @@ export function FindingsScreen() {
         <EmptyState
           variant="bordered"
           title="No findings"
-          description="Every control in your baseline is passing or covered by an exception."
+          description={noFindingsDescription}
         />
       ) : (
         <VStack gap="md">

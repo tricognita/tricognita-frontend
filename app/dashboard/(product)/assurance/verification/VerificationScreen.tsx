@@ -36,7 +36,7 @@ export function VerificationScreen() {
               variant="secondary"
               size="sm"
               disabled
-              title="On-demand verification arrives with the verification API. Controls are re-checked on schedule."
+              title="A whole-baseline run is not available yet. Use Verify now on a resource or a cloud account; every control is also re-checked on schedule."
             >
               Run verification
             </Button>

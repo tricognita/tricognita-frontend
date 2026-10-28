@@ -123,6 +123,15 @@ export function OverviewScreen() {
         })
       : [];
 
+  // "unavailable" sources are expected (not served yet) and handled above; a source that FAILED is named, so an
+  // empty list is never read as "nothing needs attention" when part of the input is missing.
+  const attentionGaps = [
+    drift.error && "drift",
+    exceptions.error && "exceptions",
+    remediations.error && "fixes",
+    accounts.error && "cloud accounts",
+  ].filter(Boolean) as string[];
+
   return (
     <VStack gap="xl">
       <PageHeader
@@ -158,7 +167,7 @@ export function OverviewScreen() {
               variant="secondary"
               size="sm"
               disabled
-              title="On-demand verification arrives with the verification API. Controls are re-checked on schedule."
+              title="A whole-baseline run is not available yet. Use Verify now on a resource or a cloud account; every control is also re-checked on schedule."
             >
               Run verification
             </Button>
@@ -206,7 +215,16 @@ export function OverviewScreen() {
           unavailableMessage="Controls and drift that need someone to act."
           skeleton={<SkeletonRow />}
         >
-          {() => <AttentionList items={attention} />}
+          {() => (
+            <VStack gap="xs">
+              {attentionGaps.length > 0 && (
+                <p className="text-[var(--text-xs)] text-[var(--fg-muted)]">
+                  Partial list: {attentionGaps.join(", ")} could not be loaded, so items from them are not shown.
+                </p>
+              )}
+              <AttentionList items={attention} />
+            </VStack>
+          )}
         </SectionBody>
       </Section>
 
@@ -254,7 +272,7 @@ export function OverviewScreen() {
           unavailableMessage="Monthly assurance reports, customer review summaries and evidence records."
           skeleton={<SkeletonRow count={1} height="h-24" />}
         >
-          {(data) => <ProofLinks reports={data} evidence={evidence.data ?? []} />}
+          {(data) => <ProofLinks reports={data} evidence={evidence.isLoading || evidence.unavailable ? [] : evidence.data} />}
         </SectionBody>
       </Section>
     </VStack>

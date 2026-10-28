@@ -135,16 +135,22 @@ export function ControlDetailScreen({ controlId }: { controlId: string }) {
   const controlFindings = findings.data ? findingsForControl(findings.data, c.id) : [];
   const needsAttention = c.status === "FAIL" || c.status === "DRIFTED";
 
-  const events =
-    history.data && runs.data && drift.data && remediations.data
-      ? controlHistory({
-          controlId: c.id,
-          results: history.data,
-          runs: runs.data,
-          drift: drift.data,
-          remediations: remediations.data,
-        })
-      : [];
+  // Build history from whatever loaded: a viewer who may not read fixes (AUDITOR) or a failed drift request must
+  // not turn recorded verification results into "No history yet". Missing sources are named instead.
+  const events = history.data
+    ? controlHistory({
+        controlId: c.id,
+        results: history.data,
+        runs: runs.data ?? [],
+        drift: drift.data ?? [],
+        remediations: remediations.data ?? [],
+      })
+    : [];
+  const historyGaps = [
+    !runs.data && !runs.isLoading && "verification runs",
+    !drift.data && !drift.isLoading && "drift",
+    !remediations.data && !remediations.isLoading && "fixes",
+  ].filter(Boolean) as string[];
 
   return (
     <VStack gap="lg">
@@ -304,8 +310,12 @@ export function ControlDetailScreen({ controlId }: { controlId: string }) {
         title="Findings"
         description="Each finding is one resource failing this control."
       >
-        {findings.isLoading ? (
+        {findings.unavailable ? (
+          <UnavailableState willShow="Each resource failing this control, as a finding." />
+        ) : findings.isLoading ? (
           <Skeleton className="h-20 w-full" />
+        ) : findings.error ? (
+          <ErrorState title="Findings could not be loaded" detail={findings.error.message} />
         ) : controlFindings.length === 0 ? (
           <EmptyState
             variant="compact"
@@ -338,7 +348,17 @@ export function ControlDetailScreen({ controlId }: { controlId: string }) {
       <Section eyebrow="Verification" title="Verification">
         <Card density="compact">
           <VStack gap="xs">
-            {lastRun ? (
+            {runs.unavailable ? (
+              <span className="text-[var(--text-sm)] text-[var(--fg-muted)]">
+                Verification runs are not available to your role.
+              </span>
+            ) : runs.isLoading ? (
+              <Skeleton className="h-5 w-48" />
+            ) : runs.error ? (
+              <span className="text-[var(--text-sm)] text-[var(--fg-muted)]">
+                Verification runs could not be loaded.
+              </span>
+            ) : lastRun ? (
               <>
                 <HStack gap="sm" align="center" className="flex-wrap">
                   <span className="text-[var(--text-sm)] text-[var(--fg)]">
@@ -372,7 +392,14 @@ export function ControlDetailScreen({ controlId }: { controlId: string }) {
         ) : history.error ? (
           <ErrorState title="History could not be loaded" detail={history.error.message} />
         ) : (
-          <ControlHistory events={events} limit={12} />
+          <VStack gap="xs">
+            {historyGaps.length > 0 && (
+              <p className="text-[var(--text-xs)] text-[var(--fg-muted)]">
+                Partial history: {historyGaps.join(", ")} not shown (not loaded, or not available to your role).
+              </p>
+            )}
+            <ControlHistory events={events} limit={12} />
+          </VStack>
         )}
       </Section>
 
@@ -381,7 +408,13 @@ export function ControlDetailScreen({ controlId }: { controlId: string }) {
         title="Evidence"
         description="What was recorded each time this control was checked."
       >
-        {controlEvidence.length === 0 ? (
+        {evidence.unavailable ? (
+          <UnavailableState willShow="What was recorded each time this control was checked." />
+        ) : evidence.isLoading ? (
+          <Skeleton className="h-20 w-full" />
+        ) : evidence.error ? (
+          <ErrorState title="Evidence could not be loaded" detail={evidence.error.message} />
+        ) : controlEvidence.length === 0 ? (
           <EmptyState
             variant="bordered"
             title="No evidence records for this control yet"

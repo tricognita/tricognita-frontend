@@ -19,11 +19,12 @@ export function ProofLinks({
   evidence,
 }: {
   reports: Report[];
-  evidence: Evidence[];
+  /** undefined: the evidence list could not be loaded (never shown as "none yet"). */
+  evidence: Evidence[] | undefined;
 }) {
   const monthly = reportOf(reports, "MONTHLY_ASSURANCE");
   const review = reportOf(reports, "CUSTOMER_REVIEW");
-  const latestEvidence = [...evidence].sort(
+  const latestEvidence = [...(evidence ?? [])].sort(
     (a, b) => Date.parse(b.recordedAt) - Date.parse(a.recordedAt),
   )[0];
 
@@ -53,7 +54,9 @@ export function ProofLinks({
     {
       href: "/dashboard/reports/evidence",
       title: "Evidence",
-      body: latestEvidence ? (
+      body: !evidence ? (
+        "Evidence could not be loaded"
+      ) : latestEvidence ? (
         <>
           {evidence.length} records · latest{" "}
           <DateTime value={latestEvidence.recordedAt} variant="relative" />
