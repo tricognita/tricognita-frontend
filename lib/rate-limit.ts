@@ -28,8 +28,38 @@ const COOLDOWN_CAP_MS = 60 * 60 * 1000; // hard cap 1h regardless of backoff
 const REDIS_PREFIX = "rl:v3:";        // bump prefix → invalidates legacy v2 lockouts
 
 // ─── In-memory fallback ───────────────────────────────────────────────────────
+// Bounded: while Redis is degraded every distinct key would otherwise stay in memory forever. Only failures create
+// a bucket (checks never do), idle buckets are swept, and at the cap the oldest unblocked bucket is evicted first so
+// flooding new keys cannot cheaply clear an active lockout.
 type Bucket = { hits: number[]; blockedUntil: number };
 const buckets = new Map<string, Bucket>();
+export const MEMORY_BUCKET_CAP = 10_000;
+
+function idle(b: Bucket, now: number): boolean {
+  return b.blockedUntil <= now && b.hits.every(t => now - t >= WINDOW_MS);
+}
+
+function memoryBucket(key: string, now: number): Bucket {
+  const existing = buckets.get(key);
+  if (existing) return existing;
+  if (buckets.size >= MEMORY_BUCKET_CAP) {
+    for (const [k, b] of buckets) if (idle(b, now)) buckets.delete(k);
+  }
+  if (buckets.size >= MEMORY_BUCKET_CAP) {
+    let victim: string | undefined;
+    for (const [k, b] of buckets) {
+      if (b.blockedUntil <= now) { victim = k; break; }
+    }
+    buckets.delete(victim ?? buckets.keys().next().value!);
+  }
+  const b: Bucket = { hits: [], blockedUntil: 0 };
+  buckets.set(key, b);
+  return b;
+}
+
+/** Test-only: number of in-memory buckets, and a reset. */
+export function _memoryBucketCount(): number { return buckets.size; }
+export function _resetMemoryBuckets(): void { buckets.clear(); }
 
 export interface LimitResult {
   allowed: boolean;
@@ -93,11 +123,8 @@ async function redisCheckAndRecord(
 
 // ─── Memory sliding window (fallback) ─────────────────────────────────────────
 function memoryCheck(key: string, now: number, maxHits: number = MAX_HITS): LimitResult {
-  let b = buckets.get(key);
-  if (!b) {
-    b = { hits: [], blockedUntil: 0 };
-    buckets.set(key, b);
-  }
+  const b = buckets.get(key);
+  if (!b) return { allowed: true, retryAfterSeconds: 0, remaining: maxHits, backend: "memory" };
   if (b.blockedUntil > now) {
     return { allowed: false, retryAfterSeconds: Math.ceil((b.blockedUntil - now) / 1000), remaining: 0, backend: "memory" };
   }
@@ -110,8 +137,7 @@ function memoryCheck(key: string, now: number, maxHits: number = MAX_HITS): Limi
 }
 
 function memoryRecord(key: string, now: number): void {
-  const b = buckets.get(key);
-  if (b) b.hits.push(now);
+  memoryBucket(key, now).hits.push(now);
 }
 
 function memoryClear(key: string): void {
@@ -134,7 +160,6 @@ export async function recordFailure(key: string, now = Date.now(), maxHits: numb
     try { await redisCheckAndRecord(key, true, now, maxHits); return; } catch { /* fall through */ }
   }
   // Memory fallback
-  if (!buckets.has(key)) buckets.set(key, { hits: [], blockedUntil: 0 });
   memoryRecord(key, now);
   memoryCheck(key, now, maxHits); // re-check to trigger lockout if threshold hit
 }
