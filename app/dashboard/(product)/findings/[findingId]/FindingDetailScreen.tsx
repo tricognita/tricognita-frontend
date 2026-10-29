@@ -19,6 +19,7 @@ import {
   FindingStatusBadge,
   RemediationSteps,
   RemediationStatusBadge,
+  ResourceNamesNotice,
   SeverityBadge,
 } from "@/lib/product";
 import { CONTROL_DOMAIN_LABEL, FINDING_STATUS, lastCompletedRun } from "@/lib/domain";
@@ -32,6 +33,18 @@ import {
 } from "@/lib/data";
 import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
+
+// Points to "the steps below" only when steps are rendered below; the API does not supply any yet.
+function noFixCopy(automatedFixAvailable: boolean, hasSteps: boolean): string {
+  if (automatedFixAvailable) {
+    return hasSteps
+      ? "No fix has been requested for this finding yet. The steps below apply it by hand in the meantime."
+      : "No fix has been requested for this finding yet. Request one on the control's page.";
+  }
+  return hasSteps
+    ? "No automated fix exists for this control. Follow the steps below, or ask your Tricognita engineer."
+    : "No automated fix exists for this control. Ask your Tricognita engineer how to resolve it.";
+}
 
 /**
  * Finding detail — why one control is failing on one resource, and what closes it.
@@ -137,6 +150,8 @@ export function FindingDetailScreen({ findingId }: { findingId: string }) {
         }
       />
 
+      <ResourceNamesNotice query={resources} />
+
       <Section eyebrow="What is wrong" title="Status">
         <Card>
           <VStack gap="sm">
@@ -176,9 +191,7 @@ export function FindingDetailScreen({ findingId }: { findingId: string }) {
             ) : (
               <p className="text-[var(--text-xs)] text-[var(--fg-subtle)]">
                 {isOpen
-                  ? automatedFixAvailable
-                    ? "No fix has been requested for this finding yet. The steps below apply it by hand in the meantime."
-                    : "No automated fix exists for this control. Follow the steps below, or ask your Tricognita engineer."
+                  ? noFixCopy(automatedFixAvailable, f.remediationSteps.length > 0)
                   : "No fix was recorded against this finding."}
               </p>
             )}
@@ -242,7 +255,11 @@ export function FindingDetailScreen({ findingId }: { findingId: string }) {
       <Section
         eyebrow="Remediation"
         title="How to fix it"
-        description="Apply these steps, then the control is checked again."
+        description={
+          f.remediationSteps.length > 0
+            ? "Apply these steps, then the control is checked again."
+            : "Once the change is made, the control is checked again."
+        }
       >
         <VStack gap="sm">
           <RemediationSteps steps={f.remediationSteps} />

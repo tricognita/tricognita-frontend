@@ -41,7 +41,7 @@ export function ControlResultList({
           <span className="flex flex-col gap-0.5">
             <span className="text-[var(--fg)]">{resource?.label ?? r.resourceId}</span>
             <span className="text-[10px] text-[var(--fg-subtle)]">
-              {resource ? `${resource.service} · ${resource.regionLabel}` : "Resource"}
+              {resource ? `${resource.service} · ${resource.regionLabel}` : "Name not reported"}
             </span>
           </span>
         );

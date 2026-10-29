@@ -1,7 +1,7 @@
 "use client";
 
 import { Section, VStack } from "@/lib/ui";
-import { DriftList } from "@/lib/product";
+import { DriftList, ResourceNamesNotice } from "@/lib/product";
 import { openDrift, resolvedDrift } from "@/lib/domain";
 import { useControls, useDriftEvents, useRemediations, useResources } from "@/lib/data";
 import { QueryBoundary, SkeletonRows } from "../QueryBoundary";
@@ -21,6 +21,7 @@ export function DriftScreen() {
 
   return (
     <VStack gap="xl">
+      <ResourceNamesNotice query={resources} />
       <Section
         eyebrow="Open"
         title="Still failing"

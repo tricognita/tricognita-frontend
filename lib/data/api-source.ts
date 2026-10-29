@@ -12,7 +12,7 @@ import { NotImplementedError } from "./types";
 import {
   fetchControl,
   fetchControlHistory,
-  fetchControlResults,
+  fetchControlResultsWithResources,
   fetchControls,
   fetchResources,
   verifyControl,
@@ -82,7 +82,7 @@ export const apiSource: DataSource = {
 
   getControls: fetchControls,
   getControl: fetchControl,
-  getControlResults: fetchControlResults,
+  getControlResults: fetchControlResultsWithResources,
   getControlHistory: fetchControlHistory,
 
   getFindings: fetchFindings,

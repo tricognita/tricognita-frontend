@@ -152,7 +152,7 @@ function AddRoute({ onAdded }: { onAdded: () => void }) {
         <span className="text-[var(--text-sm)] font-medium text-[var(--fg)]">Add a route</span>
         <label className="flex flex-col gap-1">
           <span className={LABEL}>Name</span>
-          <input className={INPUT} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
+          <input className={INPUT} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" maxLength={100} />
         </label>
         <label className="flex flex-col gap-1">
           <span className={LABEL}>Type</span>

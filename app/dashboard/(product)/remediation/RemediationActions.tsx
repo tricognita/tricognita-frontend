@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button, HStack } from "@/lib/ui";
 import type { Remediation } from "@/lib/domain";
 import { REMEDIATION_VERDICT, remediationActionVisibility } from "@/lib/domain";
@@ -33,6 +33,7 @@ export function RemediationActions({ remediation }: { remediation: Remediation }
   // A rejection is recorded in the audit trail with the approver's own words, never a stock phrase.
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
+  const inFlight = useRef(false);
 
   const mayApprove = canDo(role, "approveRemediation");
   const mayRequest = canDo(role, "requestRemediation");
@@ -46,6 +47,10 @@ export function RemediationActions({ remediation }: { remediation: Remediation }
   if (!showApproval && !showApply && !showReRequest) return null;
 
   async function guard(fn: () => Promise<unknown>) {
+    // `pending` disables the buttons only after the next render; a second click in that gap would send the
+    // decision twice.
+    if (inFlight.current) return;
+    inFlight.current = true;
     setFailed(undefined);
     try {
       await fn();
@@ -53,6 +58,8 @@ export function RemediationActions({ remediation }: { remediation: Remediation }
       // Surfaced, never swallowed. A control that silently did nothing would
       // leave the reader believing their cloud had changed.
       setFailed(e instanceof Error ? e.message : String(e));
+    } finally {
+      inFlight.current = false;
     }
   }
 

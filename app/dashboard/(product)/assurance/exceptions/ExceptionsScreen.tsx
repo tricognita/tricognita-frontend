@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Section, VStack } from "@/lib/ui";
-import { ExceptionsList } from "@/lib/product";
+import { ExceptionsList, ResourceNamesNotice } from "@/lib/product";
 import { activeExceptions, pastExceptions } from "@/lib/domain";
 import { useControls, useExceptions, useResources } from "@/lib/data";
 import { canDo } from "@/lib/rbac";
@@ -25,6 +25,7 @@ export function ExceptionsScreen() {
 
   return (
     <VStack gap="xl">
+      <ResourceNamesNotice query={resources} />
       <Section
         eyebrow="Active"
         title="Accepted risk"

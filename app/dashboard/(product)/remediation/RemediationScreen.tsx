@@ -12,7 +12,7 @@ import {
   Skeleton,
   VStack,
 } from "@/lib/ui";
-import { RemediationQueueView } from "@/lib/product";
+import { RemediationQueueView, ResourceNamesNotice } from "@/lib/product";
 import {
   remediationQueue,
   remediationsNeedingAction,
@@ -76,6 +76,8 @@ export function RemediationScreen() {
           ) : null
         }
       />
+
+      <ResourceNamesNotice query={resources} />
 
       <QueryBoundary
         query={remediations}

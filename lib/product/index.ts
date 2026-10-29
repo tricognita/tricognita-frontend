@@ -25,6 +25,7 @@ export { RemediationCard } from "./RemediationCard";
 export { RemediationQueueView } from "./RemediationQueueView";
 export { ControlFilters } from "./ControlFilters";
 export { ControlResultList } from "./ControlResultList";
+export { ResourceNamesNotice } from "./ResourceNamesNotice";
 export { ControlHistory } from "./ControlHistory";
 export { AttentionList } from "./AttentionList";
 export { VerificationSummary } from "./VerificationSummary";

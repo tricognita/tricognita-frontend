@@ -5,7 +5,7 @@ import { useCallback, useState } from "react";
 import { dataSource, isFixtureData } from "./source";
 import { roleMayCallApi } from "@/lib/api-authz";
 import { useSession } from "@/lib/use-session";
-import { isNotImplemented } from "./types";
+import { isNotImplemented, type ControlResultsPage } from "./types";
 import type {
   AlertRoute,
   AssuranceRecord,
@@ -95,7 +95,7 @@ export const useControls = (): Query<Control[]> =>
 export const useControl = (controlId: string): Query<Control | null> =>
   useQuery(`control:${controlId}`, () => dataSource.getControl(controlId));
 
-export const useControlResults = (controlId: string): Query<ControlResult[]> =>
+export const useControlResults = (controlId: string): Query<ControlResultsPage> =>
   useQuery(`control-results:${controlId}`, () => dataSource.getControlResults(controlId));
 
 export const useControlHistory = (controlId: string): Query<ControlResult[]> =>
@@ -157,6 +157,22 @@ export const useRemediationOffers = (controlId?: string): Query<RemediationOffer
  * depends on, so a fix that did not work shows as NOT_EFFECTIVE rather than
  * leaving a stale success on screen.
  */
+type Mutate = ReturnType<typeof useSWRConfig>["mutate"];
+
+/** Matches every key of one family, e.g. all `control-results:{id}` entries, which a bare string never does. */
+const family = (prefix: string) => (key: unknown) => typeof key === "string" && key.startsWith(prefix);
+
+// Exported for the unit test: SWR matches a string key exactly, so "control-results" alone refreshed nothing.
+export const REMEDIATION_KEYS = ["remediations", "controls", "verification-runs", "evidence", "assurance-record", "drift", "resources"];
+export const REMEDIATION_KEY_FAMILIES = ["control:", "control-results:", "control-history:", "remediation-offers"];
+
+export async function revalidateAfterRemediation(mutate: Mutate): Promise<void> {
+  await Promise.all([
+    ...REMEDIATION_KEYS.map((k) => mutate(k)),
+    ...REMEDIATION_KEY_FAMILIES.map((p) => mutate(family(p))),
+  ]);
+}
+
 export interface RemediationMutations {
   request: (input: RemediationRequestInput) => Promise<string>;
   approve: (id: string) => Promise<void>;
@@ -174,15 +190,7 @@ export function useRemediationMutations(): RemediationMutations {
   // Revalidate everything a remediation can move: the queue itself, the control
   // results it was meant to fix, and the verification runs and evidence that
   // prove it. A fix changes the product's whole account of the account.
-  const revalidate = useCallback(async () => {
-    await Promise.all([
-      mutate("remediations"),
-      mutate("control-results"),
-      mutate("controls"),
-      mutate("verification-runs"),
-      mutate("evidence"),
-    ]);
-  }, [mutate]);
+  const revalidate = useCallback(() => revalidateAfterRemediation(mutate), [mutate]);
 
   const run = useCallback(
     async <T,>(fn: () => Promise<T>): Promise<T> => {
@@ -195,6 +203,9 @@ export function useRemediationMutations(): RemediationMutations {
       } catch (e) {
         const err = e instanceof Error ? e : new Error(String(e));
         setError(err);
+        // A refused step (another approver already decided it) leaves this
+        // screen stale, so the server's current account is fetched either way.
+        await revalidate();
         // Rethrown, not swallowed: a caller that ignores a failed mutation
         // would render as though it had worked.
         throw err;

@@ -260,7 +260,8 @@ function CreateKey({ onCreated }: { onCreated: () => void }) {
   );
 }
 
-export function ApiKeysScreen() {
+/** apiBaseUrl is the published API host from server configuration; null when it is not configured. */
+export function ApiKeysScreen({ apiBaseUrl }: { apiBaseUrl: string | null }) {
   const { role, isLoading: sessionLoading } = useSession();
   const keys = useSWR("admin:api-keys", fetchApiKeys, { revalidateOnFocus: false, shouldRetryOnError: false });
 
@@ -312,6 +313,18 @@ export function ApiKeysScreen() {
 
       <Section eyebrow="Using a key" title="What a key can call" description="Send the key as Authorization: Bearer <key> (or X-API-Key). Only GET, up to 60 requests a minute per key." spacing="sm">
         <Card>
+          <p className="mb-3 text-[var(--text-xs)] text-[var(--fg-muted)]" data-testid="api-base-url">
+            {apiBaseUrl ? (
+              <>
+                API host: <code className="text-[var(--fg)]">{apiBaseUrl}</code>. Each path below is called on this host.
+              </>
+            ) : (
+              <>
+                The API host for this deployment is not configured, so no host is shown. Ask your Tricognita engineer for
+                it rather than guessing one.
+              </>
+            )}
+          </p>
           <ul className="flex flex-col gap-1 text-[var(--text-xs)] text-[var(--fg-muted)]">
             {ENDPOINTS.map(([path, scope, what]) => (
               <li key={path}>

@@ -64,16 +64,22 @@ export async function fetchResources(): Promise<Resource[]> {
   const controls = await fetchControls();
   const evaluated = controls.filter((c) => c.resourcesInScope > 0);
   const byID = new Map<string, Resource>();
-  const bodies = await Promise.all(
+  const settled = await Promise.allSettled(
     evaluated.map((c) =>
-      apiGet<ResultsBody>(
-        `/api/controls/${encodeURIComponent(c.id)}/results`,
-        "control results",
-      ).catch(() => ({ results: [], resources: [] }) as ResultsBody),
+      apiGet<ResultsBody>(`/api/controls/${encodeURIComponent(c.id)}/results`, "control results"),
     ),
   );
-  for (const body of bodies) {
-    for (const dto of body.resources ?? []) {
+  // A control whose results did not load would silently drop its resources, and every screen would show them
+  // by bare reference as if that were all the product knew. Incomplete is an error, not a shorter list.
+  const failed = settled.filter((s) => s.status === "rejected").length;
+  if (failed > 0) {
+    throw new Error(
+      `Resource names could not be loaded for ${failed} of ${evaluated.length} ${evaluated.length === 1 ? "control" : "controls"}.`,
+    );
+  }
+  for (const s of settled) {
+    if (s.status !== "fulfilled") continue;
+    for (const dto of s.value.resources ?? []) {
       if (!byID.has(dto.id)) byID.set(dto.id, toResource(dto));
     }
   }

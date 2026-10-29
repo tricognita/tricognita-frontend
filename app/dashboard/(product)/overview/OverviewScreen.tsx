@@ -17,6 +17,7 @@ import {
   AttentionList,
   DriftSummary,
   ProofLinks,
+  ResourceNamesNotice,
   VerificationSummary,
 } from "@/lib/product";
 import { attentionItems, lastCompletedRun, nextVerificationAt } from "@/lib/domain";
@@ -174,6 +175,8 @@ export function OverviewScreen() {
           ) : null
         }
       />
+
+      <ResourceNamesNotice query={resources} />
 
       <Section
         eyebrow="Current state"

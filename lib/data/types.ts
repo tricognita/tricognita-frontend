@@ -36,7 +36,8 @@ export interface DataSource {
 
   getControls(): Promise<Control[]>;
   getControl(controlId: string): Promise<Control | null>;
-  getControlResults(controlId: string): Promise<ControlResult[]>;
+  /** The current result per resource, with the resources those results name, from one response. */
+  getControlResults(controlId: string): Promise<ControlResultsPage>;
   /** Every recorded result for one control, across runs — the control's history. */
   getControlHistory(controlId: string): Promise<ControlResult[]>;
 
@@ -84,6 +85,11 @@ export interface DataSource {
 
   /** The customer's own organisation record. Settings reads it; nothing writes it. */
   getOrganisation(): Promise<Organisation>;
+}
+
+export interface ControlResultsPage {
+  results: ControlResult[];
+  resources: Resource[];
 }
 
 /** Thrown by the API source for capabilities the backend does not serve yet. */

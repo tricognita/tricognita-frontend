@@ -35,8 +35,11 @@ export const fixtureSource: DataSource = {
 
   getControls: () => resolve(FIXTURE_CONTROLS),
   getControl: (id) => resolve(FIXTURE_CONTROLS.find((c) => c.id === id) ?? null),
-  getControlResults: (id) =>
-    resolve(FIXTURE_RESULTS.filter((r) => r.controlId === id && r.runId === LATEST_RUN_ID)),
+  getControlResults: (id) => {
+    const results = FIXTURE_RESULTS.filter((r) => r.controlId === id && r.runId === LATEST_RUN_ID);
+    const named = new Set(results.map((r) => r.resourceId));
+    return resolve({ results, resources: FIXTURE_RESOURCES.filter((r) => named.has(r.id)) });
+  },
   getControlHistory: (id) => resolve(FIXTURE_RESULTS.filter((r) => r.controlId === id)),
 
   getFindings: () => resolve(FIXTURE_FINDINGS),

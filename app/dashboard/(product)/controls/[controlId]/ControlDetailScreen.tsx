@@ -42,7 +42,6 @@ import {
   useFindings,
   useRemediationOffers,
   useRemediations,
-  useResources,
   useVerificationRuns,
 } from "@/lib/data";
 import { canDo } from "@/lib/rbac";
@@ -73,7 +72,9 @@ export function ControlDetailScreen({ controlId }: { controlId: string }) {
   const exceptions = useExceptions();
   const evidence = useEvidence();
   const findings = useFindings();
-  const resources = useResources();
+  // The resources come from the same response as this control's results, never from the account-wide list,
+  // so a row can only be unnamed if the backend itself did not name it.
+  const resources = results.data?.resources ?? [];
   const offers = useRemediationOffers(controlId);
   const [requestOpen, setRequestOpen] = useState(false);
   const accounts = useCloudAccounts();
@@ -286,8 +287,8 @@ export function ControlDetailScreen({ controlId }: { controlId: string }) {
           <ErrorState title="Results could not be loaded" detail={results.error.message} />
         ) : (
           <ControlResultList
-            results={results.data ?? []}
-            resources={resources.data ?? []}
+            results={results.data?.results ?? []}
+            resources={resources}
             accounts={accounts.data ?? []}
             renderActions={
               canDo(role, "runVerification")
@@ -301,8 +302,8 @@ export function ControlDetailScreen({ controlId }: { controlId: string }) {
       <ManualRemediationSection
         controlId={c.id}
         expectedState={c.expectedState}
-        results={results.data ?? []}
-        resources={resources.data ?? []}
+        results={results.data?.results ?? []}
+        resources={resources}
       />
 
       <Section

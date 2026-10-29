@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, EmptyState, ErrorState, PageHeader, Skeleton, UnavailableState, VStack } from "@/lib/ui";
-import { FindingFilters, FindingsTable } from "@/lib/product";
+import { FindingFilters, FindingsTable, ResourceNamesNotice } from "@/lib/product";
 import { filterFindings, isFindingOpen, sortFindingsByAttention } from "@/lib/domain";
 import { useControls, useFindings, useResources } from "@/lib/data";
 import { useFindingFilters } from "./useFindingFilters";
@@ -67,6 +67,8 @@ export function FindingsScreen() {
           ) : null
         }
       />
+
+      <ResourceNamesNotice query={resources} />
 
       {findings.unavailable ? (
         <UnavailableState willShow="Every resource currently failing a control, with its severity and the steps to fix it." />
