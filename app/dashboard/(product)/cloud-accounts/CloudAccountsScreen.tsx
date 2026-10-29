@@ -68,7 +68,7 @@ function AccountRow({
       const t = await testConnection(account.id);
       return t.ok
         ? { ok: true, text: `The connection works${t.identity ? ` (${t.identity})` : ""}.` }
-        : { ok: false, text: `The provider refused the connection: ${t.error ?? "no reason given"}` };
+        : { ok: false, text: `Connection test failed: ${t.error ?? "no reason given"}` };
     });
   const verify = () =>
     run("Verifying", async () => {

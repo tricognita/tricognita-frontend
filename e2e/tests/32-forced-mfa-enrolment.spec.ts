@@ -61,12 +61,17 @@ test.describe.serial("tenant ADMIN: administrator reset -> sessions void -> forc
     await login(admin, PERSONAS.adminA.email, PERSONA_PW);
     const r = await post(admin, "/api/auth/admin-reset-mfa", { userId, confirm: email });
     expect(r.status, JSON.stringify(r.body)).toBe(200);
-    // Data path: the Go API refuses the old session's tokens even though its cookie is still unexpired.
-    const data = await before.get("/api/controls");
-    expect([401, 403], `pre-reset session on a data route -> ${data.status()}`).toContain(data.status());
+    // /me first: it says "session_revoked" whichever layer answers. The edge caches the account's liveness for 2 s
+    // (lib/session-live.ts); inside that window the middleware passes and the /me route's own fresh lookup refuses,
+    // after it the middleware refuses. Either way the answer clears the cookies. (Asking a data route first made the
+    // reason depend on that window: a refused data call had already cleared the cookie, so /me had nothing to name.)
     const me = await get(before, "/api/auth/me");
     expect(me.status).toBe(401);
-    expect(me.body.reason).toBe("session_revoked");
+    expect(me.body.reason, JSON.stringify(me.body)).toBe("session_revoked");
+    // The old cookie then reaches no data. The Go API's own refusal of the pre-reset token is proven
+    // deterministically, bypassing the edge, in 32b-revocation-layers.spec.ts.
+    const data = await before.get("/api/controls");
+    expect([401, 403], `pre-reset session on a data route -> ${data.status()}`).toContain(data.status());
   });
 
   test("password alone now yields an ENROLMENT-ONLY session: no data, no admin, no other API", async () => {
@@ -195,7 +200,7 @@ test.describe.serial("platform ADMIN: break-glass CLI -> sessions void -> forced
     const p = await newClient();
     expect((await post(p, "/api/auth/login", { email, password: NEW_PW })).body.mfa_required).toBe(true);
     const ok = await login(p, email, NEW_PW, secret);
-    expect(ok.status).toBe(200);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
     expect((await get(p, "/api/admin/platform")).status).toBe(200);
   });
 

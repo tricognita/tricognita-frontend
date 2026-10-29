@@ -149,7 +149,7 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
         id,
         detail: t.ok
           ? `Connected as ${t.identity ?? "the configured identity"}${t.accountId ? ` (${t.accountId})` : ""}.`
-          : `The provider refused the connection: ${t.error ?? "no reason given"}`,
+          : `Connection test failed: ${t.error ?? "no reason given"}`,
       });
       onChanged();
     } catch (e) {
