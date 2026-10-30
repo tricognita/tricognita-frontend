@@ -63,23 +63,33 @@ async function fetchProfile(email: string): Promise<LiveProfile | null> {
   return { role: String(d.role ?? ""), sessionsValidAfter: Number(d.sessions_valid_after ?? 0) || 0 };
 }
 
+/**
+ * fresh: decide from a lookup started by this request, never from the cache or a lookup already in flight (which may
+ * have begun before a demotion or reset committed). The result still refreshes the cache for ordinary requests.
+ */
 export async function sessionLiveness(
   session: SessionFacts,
   lookup: (email: string) => Promise<LiveProfile | null> = fetchProfile,
   now: number = Date.now(),
+  opts: { fresh?: boolean } = {},
 ): Promise<Liveness> {
   const k = session.email.toLowerCase();
   const hit = cache.get(k);
-  if (hit && now - hit.at < TTL_MS) return decideLive(session, hit.profile);
-  let p = inflight.get(k);
+  if (!opts.fresh && hit && now - hit.at < TTL_MS) return decideLive(session, hit.profile);
+  let p = opts.fresh ? undefined : inflight.get(k);
   if (!p) {
-    p = lookup(session.email).finally(() => inflight.delete(k));
-    inflight.set(k, p);
+    const own: Promise<LiveProfile | null> = lookup(session.email).finally(() => {
+      if (inflight.get(k) === own) inflight.delete(k);
+    });
+    p = own;
+    inflight.set(k, own);
   }
   try {
     const profile = await p;
     if (cache.size >= MAX_ENTRIES) cache.clear();
-    cache.set(k, { at: now, profile });
+    // A slow lookup that began before a newer one must not overwrite the newer answer with older state.
+    const prev = cache.get(k);
+    if (!prev || prev.at <= now) cache.set(k, { at: now, profile });
     return decideLive(session, profile);
   } catch {
     return "unavailable"; // never cached: the next request asks again

@@ -17,7 +17,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { verifySession, verifySessionOutcome, isRoleAllowed, sessionCookieName } from "@/lib/auth";
-import { apiRequiredRoles, roleMayCallApi, isPlatformOnlyApi } from "@/lib/api-authz";
+import { apiRequiredRoles, roleMayCallApi, isPlatformOnlyApi, requiresFreshLiveness } from "@/lib/api-authz";
 import { PLATFORM_TENANT } from "@/lib/tenant-assign";
 import { isPlatformOnlyPage } from "@/lib/dashboard-authz";
 import { legacyDecision, legacyDemoEnabled, UNAVAILABLE_PATH } from "@/lib/legacy-gate";
@@ -108,7 +108,11 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
     // account's old cookie kept working there until it expired. Sign-out is exempt so a dead session can still clear
     // its cookies. A Go outage is 503 (not a sign-out), like /api/auth/me.
     if (process.env.IDENTITY_SOURCE === "postgres" && pathname !== "/api/auth/logout") {
-      const live = await sessionLiveness({ email: session.email, role: session.role, iat: session.iat });
+      // Mutations and administrative surfaces are decided on a lookup made for this request: the short cache would
+      // let a just-demoted or MFA-reset administrator's old cookie keep acting until it expired.
+      const live = await sessionLiveness({ email: session.email, role: session.role, iat: session.iat }, undefined, Date.now(), {
+        fresh: requiresFreshLiveness(pathname, req.method),
+      });
       if (live === "revoked") {
         return sec(new NextResponse(JSON.stringify({ error: "session_revoked", reason: "session_revoked" }), {
           status: 401,

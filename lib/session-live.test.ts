@@ -13,6 +13,45 @@ test("decideLive: revoked when the account is gone, the cut-off is later, or the
   assert.equal(decideLive(s, { role: "VIEWER", sessionsValidAfter: 0 }), "revoked");
 });
 
+test("fresh: a cached 'live' verdict is not reused, so a demotion is seen at once", async () => {
+  let role = "ADMIN";
+  let n = 0;
+  const look = async () => { n++; return { role, sessionsValidAfter: 0 }; };
+  assert.equal(await sessionLiveness(s, look, 70_000), "live"); // primes the cache
+  role = "VIEWER"; // demoted
+  assert.equal(await sessionLiveness(s, look, 70_100), "live", "an ordinary request inside the TTL still uses the cache");
+  assert.equal(await sessionLiveness(s, look, 70_100, { fresh: true }), "revoked");
+  assert.equal(n, 2);
+});
+
+test("fresh: does not join a lookup that was already in flight before the change", async () => {
+  let release!: () => void;
+  const stale = new Promise<void>((r) => { release = r; });
+  let call = 0;
+  const look = async () => {
+    call++;
+    if (call === 1) { await stale; return { role: "ADMIN", sessionsValidAfter: 0 }; } // started before the demotion
+    return { role: "VIEWER", sessionsValidAfter: 0 };
+  };
+  const early = sessionLiveness(s, look, 80_000);
+  const fresh = sessionLiveness(s, look, 80_001, { fresh: true });
+  assert.equal(await fresh, "revoked");
+  release();
+  assert.equal(await early, "live");
+  assert.equal(call, 2);
+  // The early (older) answer finished last but did not replace the newer one in the cache.
+  assert.equal(await sessionLiveness(s, look, 80_500), "revoked");
+  assert.equal(call, 2);
+});
+
+test("fresh: an unavailable lookup fails closed and is not cached", async () => {
+  let n = 0;
+  const look = async () => { n++; if (n === 2) throw new Error("down"); return { role: "ADMIN", sessionsValidAfter: 0 }; };
+  assert.equal(await sessionLiveness(s, look, 90_000), "live");
+  assert.equal(await sessionLiveness(s, look, 90_100, { fresh: true }), "unavailable");
+  assert.equal(await sessionLiveness(s, look, 90_200, { fresh: true }), "live");
+});
+
 test("a lookup failure is 'unavailable' and is not cached", async () => {
   let n = 0;
   const flaky = async () => { n++; if (n === 1) throw new Error("down"); return { role: "ADMIN", sessionsValidAfter: 0 }; };

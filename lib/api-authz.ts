@@ -280,6 +280,18 @@ export function apiRequiredRoles(path: string, method = "GET"): Role[] | "any" |
 }
 
 /**
+ * Whether the edge must re-read the account's live state for this request instead of trusting its short liveness
+ * cache: every mutation, and every read of an ADMIN or ADMIN/SECOPS surface. Those BFF routes act on Go with the
+ * service key and trust the cookie's role, so a cached "live" verdict let a just-demoted or MFA-reset administrator's
+ * old cookie list users, invite an ADMIN, promote another user and reset passwords for up to the cache TTL. Ordinary
+ * reads keep the cache: the Go data routes refuse a voided session themselves (the token's `sat`).
+ */
+export function requiresFreshLiveness(path: string, method = "GET"): boolean {
+  if (!isSafeMethod(method)) return true;
+  return ADMIN_API.some(p => covers(path, p)) || ADMIN_SECOPS_API.some(p => covers(path, p));
+}
+
+/**
  * The full decision for a signed-in role: the route policy, and for DESIGNER
  * its own allowlist on top (DESIGNER is never granted a route just because it
  * is open to "any" role). middleware.ts enforces this; the edge and the Go API
