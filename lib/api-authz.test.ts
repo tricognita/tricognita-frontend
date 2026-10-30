@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { apiRequiredRoles, roleMayCallApi } from "./api-authz";
+import { apiRequiredRoles, requiresFreshLiveness, roleMayCallApi } from "./api-authz";
 
 // The UI uses roleMayCallApi to avoid issuing requests the edge would refuse
 // (an AUDITOR's remediation reads were a 403 on every page). It must agree with
@@ -31,4 +31,27 @@ test("no role and unclassified paths fail closed", () => {
   assert.equal(roleMayCallApi(null, "/api/remediation"), false);
   assert.equal(roleMayCallApi(undefined, "/api/controls"), false);
   assert.equal(roleMayCallApi("ADMIN", "/api/definitely-not-a-classified-route"), false);
+});
+
+test("alert delivery status is readable by any signed-in tenant role; redrive is ADMIN only", () => {
+  const roles = ["ADMIN", "SECOPS", "AUDITOR", "VIEWER", "CLIENT", "SOC_LEAD", "DEVSECOPS",
+    "CLOUD_ENGINEER", "RED_TEAMER", "FINOPS_ANALYST"];
+  assert.equal(apiRequiredRoles("/api/alert-deliveries"), "any");
+  assert.equal(apiRequiredRoles("/api/alert-deliveries", "GET"), "any");
+  const redrive = "/api/alert-deliveries/6f1e7c3a-0b6d-4c1f-9d55-1a2b3c4d5e6f/redrive";
+  assert.deepEqual(apiRequiredRoles(redrive, "POST"), ["ADMIN"]);
+  for (const role of roles) {
+    assert.equal(roleMayCallApi(role, "/api/alert-deliveries"), true, `read ${role}`);
+    assert.equal(roleMayCallApi(role, redrive, "POST"), role === "ADMIN", `redrive ${role}`);
+  }
+  // A designer account has no allow-list entry for either; nobody unauthenticated gets in.
+  assert.equal(roleMayCallApi("DESIGNER", "/api/alert-deliveries"), false);
+  assert.equal(roleMayCallApi("DESIGNER", redrive, "POST"), false);
+  assert.equal(roleMayCallApi(null, "/api/alert-deliveries"), false);
+});
+
+test("every alert-delivery mutation forces a fresh liveness lookup; the read keeps the cache", () => {
+  const redrive = "/api/alert-deliveries/6f1e7c3a-0b6d-4c1f-9d55-1a2b3c4d5e6f/redrive";
+  assert.equal(requiresFreshLiveness(redrive, "POST"), true);
+  assert.equal(requiresFreshLiveness("/api/alert-deliveries", "GET"), false);
 });

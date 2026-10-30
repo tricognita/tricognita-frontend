@@ -195,6 +195,7 @@ export const AUTHENTICATED_API = [
   // for per-route tightening in a later milestone)
   "/api/age/graph",
   "/api/alert-routes",
+  "/api/alert-deliveries", // delivery status of the tenant's alerts (Go tier AUTO); redrive is a MUTATION_POLICY entry
   "/api/api-keys",
   "/api/export",
 ];
@@ -208,6 +209,9 @@ export const AUTHENTICATED_API = [
 export const MUTATION_POLICY: Array<{ prefix: string; roles: Role[] }> = [
   { prefix: "/api/alert-routes", roles: ["ADMIN", "SECOPS"] },
   { prefix: "/api/api-keys",     roles: ["ADMIN"] },
+  // Sending an undelivered alert again may duplicate it at the destination: an administrator's decision (the Go API
+  // also needs MFA). Reading delivery status stays with the read policy.
+  { prefix: "/api/alert-deliveries", roles: ["ADMIN"] },
   // Generating a report writes a permanent record. The operator tier the Go API requires is exactly
   // these roles (the same set that may run a verification); reading and downloading is wider (exportReports).
   { prefix: "/api/reports",      roles: ["ADMIN", "SECOPS", "SOC_LEAD", "DEVSECOPS", "CLOUD_ENGINEER"] },
