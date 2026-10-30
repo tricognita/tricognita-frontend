@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import useSWR from "swr";
 import {
   AuthorizingState,
@@ -218,6 +219,13 @@ export function AlertRoutesScreen() {
         spacing="sm"
       >
         <VStack gap="sm">
+          <p className="text-[var(--text-xs)] text-[var(--fg-muted)]">
+            To see whether alerts reached these destinations, or to send a failed one again, open{" "}
+            <Link href="/dashboard/alert-deliveries" className="underline">
+              Alert delivery
+            </Link>
+            .
+          </p>
           {routes.isLoading ? (
             <Skeleton className="h-24 w-full" />
           ) : routes.error ? (

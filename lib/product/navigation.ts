@@ -117,6 +117,7 @@ export const PRODUCT_NAV: NavSection[] = [
         capability: "requestRemediation",
       },
       { label: "Cloud accounts", href: `${PRODUCT_BASE}/cloud-accounts`, icon: Cloud, capability: "viewCloudResources" },
+      { label: "Alert delivery", href: `${PRODUCT_BASE}/alert-deliveries`, icon: Bell, capability: "viewControls" },
     ],
   },
   {
