@@ -14,6 +14,8 @@
 /api/admin/webhook-drain	GET=ADMIN	POST=ADMIN	PLATFORM
 /api/admin/webhooks	GET=ADMIN	POST=ADMIN	PLATFORM
 /api/age/graph	GET=any	POST=any
+/api/alert-deliveries	GET=any	POST=ADMIN
+/api/alert-deliveries/x/redrive	GET=any	POST=ADMIN
 /api/alert-routes	GET=any	POST=ADMIN|SECOPS
 /api/alert-routes/x	GET=any	POST=ADMIN|SECOPS
 /api/api-keys	GET=any	POST=ADMIN
