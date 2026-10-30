@@ -37,6 +37,8 @@ export async function GET(
       sub: session.email,
       tenantId: session.tenantId,
       role: session.role,
+      sat: session.iat,
+      mfa: session.mfa === true,
     });
 
     try {

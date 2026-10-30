@@ -27,7 +27,7 @@ async function handleProxy(req: NextRequest, path?: string[]) {
   const segments = upstreamSegments(path);
   if (segments === null) return invalidPathParam();
 
-  const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role });
+  const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role, sat: session.iat, mfa: session.mfa === true });
   const endpoint = segments.join("/");
   const fullPath = `/api/guard/${endpoint}`;
   const targetUrl = `${GO_API}${fullPath}`;

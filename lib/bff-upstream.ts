@@ -26,6 +26,9 @@ export interface UpstreamSession {
   email: string;
   tenantId: string;
   role: string;
+  /** Issue time and second-factor flag of the verified session: the token carries them so Go can check the cut-off. */
+  iat?: number;
+  mfa?: boolean;
 }
 
 export interface UpstreamDeps {
@@ -46,7 +49,7 @@ export const defaultUpstreamDeps: UpstreamDeps = {
   secret: secretOrError,
   async mintToken(session) {
     const { getJitToken } = await import("@/lib/jit-token");
-    return getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role as never });
+    return getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role as never, sat: session.iat, mfa: session.mfa === true });
   },
   fetch: (...args) => fetch(...args),
   goApi: GO_API,
@@ -127,7 +130,16 @@ export async function callUpstream(
   // would call a different upstream endpoint than the one the edge authorised. See lib/upstream-path.ts.
   if (!isSafeUpstreamPath(call.path)) return invalidPathParam();
 
-  const token = await deps.mintToken(session);
+  let token: string;
+  try {
+    token = await deps.mintToken(session);
+  } catch (e) {
+    const { isJitSessionUnavailable } = await import("@/lib/jit-token");
+    if (isJitSessionUnavailable(e)) {
+      return Response.json({ error: "session_check_unavailable" }, { status: 503, headers: { "Retry-After": "5" } });
+    }
+    throw e;
+  }
   const headers: Record<string, string> = {
     Authorization: `Bearer ${token}`,
     "X-Initiated-By": session.email,

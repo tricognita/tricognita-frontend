@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { verifySession, sessionCookieName, type Role } from "@/lib/auth";
 import { secretOrError, GO_API } from "@/lib/jit-secret";
-import { getJitToken } from "@/lib/jit-token";
+import { getJitToken, isJitSessionUnavailable } from "@/lib/jit-token";
 
 /**
  * lib/bff-log — structured logging + correlation IDs for BFF route handlers.
@@ -276,11 +276,22 @@ export function authedRoute(
         logRoute(ctx, "error", "jit_not_configured");
         return ctx.respond(check);
       }
-      const token = await getJitToken({
-        sub: session.email,
-        tenantId: session.tenantId,
-        role: session.role,
-      });
+      let token: string;
+      try {
+        token = await getJitToken({
+          sub: session.email,
+          tenantId: session.tenantId,
+          role: session.role,
+          sat: session.iat,
+          mfa: session.mfa === true,
+        });
+      } catch (e) {
+        if (isJitSessionUnavailable(e)) {
+          logRoute(ctx, "error", "jit_session_unavailable");
+          return ctx.errorJson({ error: "session_check_unavailable" }, 503);
+        }
+        throw e;
+      }
       return ctx.respond(
         await handler({ ctx, session: session as MinSession, token, req }),
       );

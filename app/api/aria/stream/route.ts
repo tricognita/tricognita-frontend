@@ -12,7 +12,7 @@ export async function GET(): Promise<Response> {
   if (!session) return Response.json({ error: "authentication_required" }, { status: 401 });
   const check = secretOrError();
   if (check instanceof Response) return check;
-  const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role });
+  const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role, sat: session.iat, mfa: session.mfa === true });
   try {
     const res = await fetch(`${GO_API}/api/aria/stream`, {
       headers: { Authorization: `Bearer ${token}`, Accept: "text/event-stream" },

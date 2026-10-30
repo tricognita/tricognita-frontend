@@ -41,6 +41,8 @@ export async function GET(
       sub: session.email,
       tenantId: session.tenantId,
       role: session.role,
+      sat: session.iat,
+      mfa: session.mfa === true,
     });
 
     const qs = new URL(req.url).searchParams.toString();

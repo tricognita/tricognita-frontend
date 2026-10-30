@@ -91,19 +91,51 @@ async function sessionFor(sub: string): Promise<{ mfa: boolean; iat: number }> {
   }
 }
 
+/**
+ * Thrown when a token is asked for a user whose session this request cannot vouch for (no session, a different
+ * subject, or the session re-read failed). A user token without its session's issue time (sat) cannot be checked
+ * against the account's cut-off, so none is minted: callers answer 503/401 instead (fail closed). The Go API also
+ * refuses a real user's token without sat.
+ */
+export class JitSessionUnavailableError extends Error {
+  constructor() {
+    super("jit_session_unavailable");
+    this.name = "JitSessionUnavailableError";
+  }
+}
+
+export function isJitSessionUnavailable(err: unknown): err is JitSessionUnavailableError {
+  return err instanceof Error && err.name === "JitSessionUnavailableError";
+}
+
+/**
+ * A service token speaks for a fixed non-user principal (the health probe), never for a person. It carries no sat
+ * and Go treats it as a service principal because no users row exists for its subject. Only these subjects qualify.
+ */
+const SERVICE_SUBJECTS = new Set(["health-probe"]);
+
 export async function getJitToken(optionsOrSub?: string | JITOptions): Promise<string> {
-  const options: JITOptions = typeof optionsOrSub === 'string' 
-    ? { sub: optionsOrSub } 
+  const options: JITOptions = typeof optionsOrSub === 'string'
+    ? { sub: optionsOrSub }
     : (optionsOrSub || { sub: "fallback-" + randomBytes(8).toString("base64url") });
-  
+
+  let secret: string | undefined;
   try {
-    const fallbackSecret = getRequiredEnv("SENTINEL_JIT_SECRET");
-    if (fallbackSecret.length >= 32) {
-      const sess = options.mfa === undefined || options.sat === undefined ? await sessionFor(options.sub) : { mfa: false, iat: 0 };
-      return issueHMACToken(fallbackSecret, options, options.mfa ?? sess.mfa, options.sat ?? sess.iat);
+    secret = getRequiredEnv("SENTINEL_JIT_SECRET");
+  } catch {
+    secret = undefined;
+  }
+  if (secret && secret.length >= 32) {
+    if (SERVICE_SUBJECTS.has(options.sub)) {
+      return issueHMACToken(secret, options, options.mfa ?? false, 0);
     }
-  } catch (err) {
-    // Ignore and try OIDC
+    if (options.sat !== undefined && options.sat > 0) {
+      return issueHMACToken(secret, options, options.mfa ?? false, options.sat);
+    }
+    const sess = await sessionFor(options.sub);
+    // Errors here propagate: falling through to another credential would hide a failed session check.
+    if (!(sess.iat > 0)) throw new JitSessionUnavailableError();
+    return issueHMACToken(secret, options, options.mfa ?? sess.mfa, sess.iat);
   }
 
   try {

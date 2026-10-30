@@ -76,7 +76,16 @@ export async function goFetchAuthorized(path: string, init?: RequestInit): Promi
     return Response.json({ error: "unauthenticated", message: "Valid session required." }, { status: 401 });
   }
 
-  const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role });
+  let token: string;
+  try {
+    token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role, sat: session.iat, mfa: session.mfa === true });
+  } catch (e) {
+    const { isJitSessionUnavailable } = await import("@/lib/jit-token");
+    if (isJitSessionUnavailable(e)) {
+      return Response.json({ error: "session_check_unavailable" }, { status: 503, headers: { "Retry-After": "5" } });
+    }
+    throw e;
+  }
   const headers = new Headers(init?.headers);
   headers.set("Authorization", `Bearer ${token}`);
   headers.set("X-Initiated-By", session.email);

@@ -36,6 +36,8 @@ export async function GET(req: Request): Promise<Response> {
       sub: session.email,
       tenantId: session.tenantId,
       role: session.role,
+      sat: session.iat,
+      mfa: session.mfa === true,
     });
 
     const incoming = new URL(req.url).searchParams;

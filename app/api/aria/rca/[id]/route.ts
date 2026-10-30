@@ -19,7 +19,7 @@ export async function GET(
   const { id } = await params;
   const seg = upstreamSegment(id);
   if (seg === null) return invalidPathParam();
-  const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role });
+  const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role, sat: session.iat, mfa: session.mfa === true });
   try {
     const res = await fetch(`${GO_API}/api/aria/rca/${seg}`, {
       headers: { Authorization: `Bearer ${token}` },
