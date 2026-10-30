@@ -34,7 +34,10 @@ export default async function globalSetup() {
     r = await login(c, PLATFORM_EMAIL, PERSONA_PW);
     if (r.status !== 200) throw new Error(`platform admin cannot sign in after the forced change (${r.status})`);
   }
-  if (!state.platformMfaSecret) {
+  // Decide from the account, not the state file: a secret saved for an earlier (since rebuilt) database is stale, and
+  // trusting it skipped enrolment, so the platform session never carried the MFA claim.
+  const me = await get(c, "/api/auth/me");
+  if (!state.platformMfaSecret || me.body.mfaEnabled !== true) {
     state.platformMfaSecret = await enrolMfa(c);
     writeState(state);
   }

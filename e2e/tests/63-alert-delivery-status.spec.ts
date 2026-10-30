@@ -218,6 +218,9 @@ test("an uncertain alert warns about a duplicate and needs the checkbox before i
 });
 
 test("the server refuses an uncertain redrive without the duplicate confirmation, and a delivered one outright", async () => {
+  // The earlier tests spent this admin's redrive budget (burst 5, then one per 6 s; a 429 is the limiter working).
+  // This test and the next make 4 limited calls, so wait for 4 tokens rather than loosening the limit.
+  await new Promise((r) => setTimeout(r, 26_000));
   const noConfirm = await post(admin, `/api/alert-deliveries/${seeds.uncertain2.id}/redrive`, { reason: "Trying without confirming", confirmDuplicateRisk: false });
   expect(noConfirm.status, JSON.stringify(noConfirm.body)).toBe(409);
   expect(noConfirm.body.error).toBe("duplicate_risk_confirmation_required");

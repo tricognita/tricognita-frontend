@@ -91,6 +91,7 @@ export const PRODUCT_PREFIXES: readonly string[] = [
   "/dashboard/admin/users",
   "/dashboard/admin/settings",
   "/dashboard/admin/alert-routes",
+  "/dashboard/alert-deliveries",
   "/dashboard/admin/api-keys",
   "/dashboard/beta-unavailable",
 ];

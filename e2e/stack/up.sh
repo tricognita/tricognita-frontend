@@ -45,10 +45,19 @@ if ! "$PGB/pg_isready" -h 127.0.0.1 -p "$PGP" >/dev/null 2>&1; then
   fi
   "$PGB/pg_ctl" -D "$S/pgdata" -o "-p $PGP -c listen_addresses=127.0.0.1 -c unix_socket_directories=$SOCK" -l "$S/pg.log" -w start >/dev/null
 fi
+# The disposable database is provisioned once per migration set. A database built before the Go repo gained a newer
+# migration is rebuilt: reusing it silently ran the suite against an older schema (042 was missing for a run).
+NEWEST_MIGRATION=$(ls "$E2E_GO_REPO/api/db/migrations" | grep -E '^[0-9]{3}_.*\.sql$' | sort | tail -1)
+if [ "$(cat "$S/provisioned-through" 2>/dev/null)" != "$NEWEST_MIGRATION" ]; then
+  PGPASSWORD=$(cat "$S/pgpw") psql -h 127.0.0.1 -p "$PGP" -U postgres -d postgres -qc 'drop database if exists tri with (force)'
+fi
 if ! PGPASSWORD=$(cat "$S/pgpw") psql -h 127.0.0.1 -p "$PGP" -U postgres -d tri -c 'select 1' >/dev/null 2>&1; then
   PGPASSWORD=$(cat "$S/pgpw") psql -h 127.0.0.1 -p "$PGP" -U postgres -d postgres -qc 'create database tri'
+  rm -f "$S/provisioned-through"
   RUNTIME_ROLE_PASSWORD=$(cat "$S/apppw") "$E2E_GO_REPO/scripts/ci/provision-db.sh" "$E2E_DB_SUPER_URL" >"$S/provision.log" 2>&1 || { tail -5 "$S/provision.log" >&2; exit 1; }
+  echo "$NEWEST_MIGRATION" > "$S/provisioned-through"
 fi
+echo "db provisioned through $(cat "$S/provisioned-through")"
 (cd "$E2E_GO_REPO/api" && go build -o "$S/tri-api" .)
 pkill -f "$S/tri-api" 2>/dev/null || true
 GOENV=(RLS_ENFORCE=true REDIS_FAIL_OPEN=true DATABASE_URL="$E2E_DB_APP_URL" ADMIN_API_KEY="$ADMIN_API_KEY"
