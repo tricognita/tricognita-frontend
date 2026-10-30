@@ -23,3 +23,27 @@ test("ordinary reads keep the short cache (Go refuses a voided session on data r
     assert.equal(requiresFreshLiveness(p, "GET"), false, p);
   }
 });
+
+test("service-key and BFF-local reads that Go's sat check cannot protect are checked fresh", () => {
+  for (const p of ["/api/auth/mfa", "/api/notifications", "/api/usage", "/api/feedback"]) {
+    assert.equal(requiresFreshLiveness(p, "GET"), true, p);
+  }
+});
+
+test("platform-only surfaces are checked fresh even where they are classified for any role", () => {
+  for (const p of ["/api/system-health", "/api/system-health/e2e", "/api/email-logs", "/api/export", "/api/datasets/export", "/api/organizations"]) {
+    assert.equal(requiresFreshLiveness(p, "GET"), true, p);
+  }
+});
+
+test("a path that only shares leading characters with a fresh read is not swept in", () => {
+  for (const p of ["/api/usage-other", "/api/feedbackx", "/api/auth/mfa-x", "/api/notificationsx"]) {
+    assert.equal(requiresFreshLiveness(p, "GET"), false, p);
+  }
+});
+
+test("self-reads stay on the short cache: they return the caller's own record only", () => {
+  for (const p of ["/api/auth/me", "/api/auth/account", "/api/scan/status", "/api/onboarding/status"]) {
+    assert.equal(requiresFreshLiveness(p, "GET"), false, p);
+  }
+});

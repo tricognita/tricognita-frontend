@@ -288,8 +288,24 @@ export function apiRequiredRoles(path: string, method = "GET"): Role[] | "any" |
  */
 export function requiresFreshLiveness(path: string, method = "GET"): boolean {
   if (!isSafeMethod(method)) return true;
-  return ADMIN_API.some(p => covers(path, p)) || ADMIN_SECOPS_API.some(p => covers(path, p));
+  return ADMIN_API.some(p => covers(path, p))
+    || ADMIN_SECOPS_API.some(p => covers(path, p))
+    || isPlatformOnlyApi(path)
+    || FRESH_READ_API.some(p => covers(path, p));
 }
+
+/**
+ * Reads that Go's `sat` check does NOT protect (they are served from the service key or from BFF-local stores, never
+ * through a per-request JIT) and that a voided session must not get, so they are decided on a fresh lookup too:
+ *   /api/auth/mfa      GET starts an enrolment: it replaces the account's pending TOTP secret in Go (service key) and
+ *                      returns the new secret, so it is a state change behind a safe method.
+ *   /api/notifications the in-app event feed (ADMIN and tenant keys in Redis); what it returns depends on the role claim.
+ *   /api/usage         tenant plan, usage counters and history (Redis + the service-key plan lookup).
+ *   /api/feedback      the tenant's feedback inbox: other users' messages and emails.
+ * Platform-only surfaces (isPlatformOnlyApi) are fresh as well: some are classified "any role" because a handler
+ * enforces the role, which the cached verdict cannot see. Self-reads (/api/auth/me, /api/auth/account) stay cached.
+ */
+export const FRESH_READ_API = ["/api/auth/mfa", "/api/notifications", "/api/usage", "/api/feedback"];
 
 /**
  * The full decision for a signed-in role: the route policy, and for DESIGNER
