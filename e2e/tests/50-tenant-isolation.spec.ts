@@ -93,6 +93,13 @@ test.describe("A6 tenant isolation", () => {
     const expired = mintJit({ sub: PERSONAS.adminA.email, tenant: "e2e-acme", role: "ADMIN", ttlSeconds: -120 });
     expect((await (await goClient(expired)).get("/api/controls")).status()).toBe(401);
     const unknownTenant = mintJit({ sub: PERSONAS.adminA.email, tenant: "no-such-tenant", role: "ADMIN" });
+    // A real user's token without the issue time of its session cannot be checked against the account's cut-off: void.
+    const noSat = mintJit({ sub: PERSONAS.adminA.email, tenant: "e2e-acme", role: "ADMIN", sat: 0 });
+    {
+      const r = await (await goClient(noSat)).get("/api/controls");
+      expect(r.status(), "a user token without sat").toBe(401);
+      expect(((await r.json().catch(() => ({}))) as { error?: string }).error).toBe("session_revoked");
+    }
     const ut = await (await goClient(unknownTenant)).get("/api/controls/TC-DATA-02/results");
     expect(ut.status(), "a tenant that does not exist gets no data").not.toBe(200);
   });
