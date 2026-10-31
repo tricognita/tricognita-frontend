@@ -32,6 +32,8 @@ export SESSION_SECRET=$(rnd 32)
 export INTERNAL_SERVICE_KEY=$(rnd 24)
 export ADMIN_API_KEY=$(rnd 24)
 export IDENTITY_MFA_KEYS="t1:$(head -c 32 /dev/urandom | base64)"
+# Credential sealing key: exactly 32 random bytes, base64 (the API refuses any other format and then refuses credential writes).
+export CREDENTIAL_MASTER_KEY="$(head -c 32 /dev/urandom | base64)"
 export E2E_PLATFORM_EMAIL=platform.admin@e2e.test
 export E2E_PLATFORM_BOOT_PW=$(rnd 10)Aa1
 ENV
@@ -61,7 +63,7 @@ echo "db provisioned through $(cat "$S/provisioned-through")"
 pkill -f "$S/tri-api" 2>/dev/null || true
 GOENV=(RLS_ENFORCE=true REDIS_FAIL_OPEN=true DATABASE_URL="$E2E_DB_APP_URL" ADMIN_API_KEY="$ADMIN_API_KEY"
   INTERNAL_SERVICE_KEY="$INTERNAL_SERVICE_KEY" SENTINEL_JIT_SECRET="$SENTINEL_JIT_SECRET"
-  IDENTITY_MFA_KEYS="$IDENTITY_MFA_KEYS" MIGRATE_ON_BOOT=false PORT="$APIP"
+  IDENTITY_MFA_KEYS="$IDENTITY_MFA_KEYS" CREDENTIAL_MASTER_KEY="$CREDENTIAL_MASTER_KEY" MIGRATE_ON_BOOT=false PORT="$APIP"
   IP_RATE_LIMIT_RPS=1000 IP_RATE_LIMIT_BURST=5000)
 # first run: create the platform ADMIN (explicit audited command; refuses if one exists)
 if [ "$(PGPASSWORD=$(cat "$S/pgpw") psql -h 127.0.0.1 -p "$PGP" -U postgres -d tri -tAc "select count(*) from users where role='ADMIN'")" = "0" ]; then

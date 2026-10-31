@@ -10,7 +10,7 @@ case "${1:-}" in
   start)
     nohup env RLS_ENFORCE=true REDIS_FAIL_OPEN=true DATABASE_URL="$E2E_DB_APP_URL" ADMIN_API_KEY="$ADMIN_API_KEY" \
       INTERNAL_SERVICE_KEY="$INTERNAL_SERVICE_KEY" SENTINEL_JIT_SECRET="$SENTINEL_JIT_SECRET" \
-      IDENTITY_MFA_KEYS="$IDENTITY_MFA_KEYS" MIGRATE_ON_BOOT=false PORT="$APIP" \
+      IDENTITY_MFA_KEYS="$IDENTITY_MFA_KEYS" CREDENTIAL_MASTER_KEY="$CREDENTIAL_MASTER_KEY" MIGRATE_ON_BOOT=false PORT="$APIP" \
       IP_RATE_LIMIT_RPS=1000 IP_RATE_LIMIT_BURST=5000 "$S/tri-api" >>"$S/api.log" 2>&1 &
     for i in $(seq 40); do curl -sf -m 2 "$E2E_API_URL/healthz" >/dev/null && { echo started; exit 0; }; sleep 1; done
     echo "api did not start" >&2; exit 1 ;;
