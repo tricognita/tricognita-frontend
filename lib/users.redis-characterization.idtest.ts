@@ -22,7 +22,6 @@ before(async () => {
   process.env.UPSTASH_REDIS_REST_TOKEN = fake.token;
   process.env.DEMO_ADMIN_PASSWORD = "bootstrap-password-for-tests-only";
   process.env.DEMO_ADMIN_EMAIL = "admin@test.invalid";
-  process.env.BOOTSTRAP_RESET_TOKEN = "z".repeat(40);
   process.env.SENTINEL_API_URL = "http://127.0.0.1:1";
   process.env.SESSION_SECRET = "x".repeat(40);
   process.env.SENTINEL_JIT_SECRET = "y".repeat(40);
@@ -58,7 +57,7 @@ test("D2 a login touch rewrites the whole blob and undoes a concurrent deactivat
   fake.data.clear(); fake.latencyMs = 0;
   const a = await instance(); const b = await instance();
   const u = await a.inviteUser({ email: "victim@test.invalid", name: "V", role: "VIEWER" });
-  await a.forceUpdatePassword("victim@test.invalid", "a-long-enough-password");   // active
+  await a.setStatus(u.id, "active");   // active
   fake.latencyMs = 40;
   await Promise.all([
     b.setStatus(u.id, "deactivated"),        // admin deactivates the account

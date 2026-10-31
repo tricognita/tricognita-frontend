@@ -56,7 +56,6 @@
 /api/auth/account	GET=any	POST=any
 /api/auth/admin-reset-mfa	GET=ADMIN	POST=ADMIN
 /api/auth/admin-reset-password	GET=ADMIN	POST=ADMIN
-/api/auth/bootstrap-reset	GET=public	POST=public
 /api/auth/login	GET=public	POST=public
 /api/auth/logout	GET=public	POST=public
 /api/auth/me	GET=any	POST=any

@@ -8,7 +8,6 @@ import { webcrypto } from "node:crypto";
 import { Redis } from "@upstash/redis";
 import { type Role } from "./auth";
 import { type UserRole, getRoleMetadata, mockUsers } from "./role-utils";
-import { getRequiredEnv } from "./env";
 import * as go from "./users-go";
 
 export type UserStatus = "active" | "invite" | "deactivated";
@@ -218,21 +217,36 @@ function withLock<T>(fn: () => Promise<T>): Promise<T> {
 
 let seeded = false;
 
+/**
+ * demoSeedAllowed: the legacy file/Redis store may create a DEMO administrator only on an explicit, non-production
+ * opt-in. Never in production (NODE_ENV or VERCEL_ENV), never under IDENTITY_SOURCE=postgres (the Go API owns
+ * identity; its first admin is the operator-only `api -bootstrap-admin`), never without DEMO_SEED_ENABLED=true.
+ */
+export function demoSeedAllowed(env: Record<string, string | undefined> = process.env): boolean {
+  if (env.IDENTITY_SOURCE === "postgres") return false;
+  if (env.NODE_ENV === "production" || env.VERCEL_ENV === "production") return false;
+  return env.DEMO_SEED_ENABLED === "true";
+}
+
 async function ensureSeed(): Promise<void> {
   if (seeded) return;
+  if (!demoSeedAllowed()) { seeded = true; return; }
   // Serialize the entire seed read+write so cold-start concurrency can't
   // double-seed. Re-check the flag inside the lock.
   await withLock(async () => {
     if (seeded) return;
     const users = await readAll();
-    // Single source of truth: env. No fallbacks, no hardcoded overrides.
-    const bootstrapPass = getRequiredEnv("DEMO_ADMIN_PASSWORD");
+    const seedPass = process.env.DEMO_ADMIN_PASSWORD ?? "";
     const adminEmail = (process.env.DEMO_ADMIN_EMAIL ?? "admin@example.tricognita.com").toLowerCase();
+    if (seedPass.length < 12) {
+      console.warn("[auth] DEMO_SEED_ENABLED but DEMO_ADMIN_PASSWORD is unset or shorter than 12 characters; not seeding");
+      seeded = true;
+      return;
+    }
 
-    const admin = users.find((u) => u.email === adminEmail);
-    const now = new Date().toISOString();
-
-    if (!admin) {
+    // Create only. An existing account (any password, any state) is never modified.
+    if (!users.some((u) => u.email === adminEmail)) {
+      const now = new Date().toISOString();
       const salt = randomSalt();
       users.push({
         id: randomId(),
@@ -243,7 +257,7 @@ async function ensureSeed(): Promise<void> {
         tenantId: "tricognita-global",
         status: "active",
         salt,
-        passwordHash: await pbkdf2(bootstrapPass, salt),
+        passwordHash: await pbkdf2(seedPass, salt),
         mfaSecret: null,
         mfaEnabled: false,
         lastLoginAt: null,
@@ -251,17 +265,7 @@ async function ensureSeed(): Promise<void> {
         mustReset: true,
       });
       await writeAll(users);
-      console.info("[auth] Bootstrap admin synced (created from env)");
-    } else if (admin.mustReset) {
-      // Pre-rotation: keep hash deterministically aligned with current env on
-      // every cold start. Once the admin completes the forced reset
-      // (mustReset=false), env stops being authoritative for that account.
-      const salt = randomSalt();
-      admin.salt = salt;
-      admin.passwordHash = await pbkdf2(bootstrapPass, salt);
-      admin.status = "active";
-      await writeAll(users);
-      console.info("[auth] Admin password rotated from ENV (pre-reset bootstrap)");
+      console.info("[auth] Demo admin created (non-production opt-in)");
     }
 
     seeded = true;
@@ -481,48 +485,6 @@ export async function registerUser(input: {
     users.push(user);
     await writeAll(users);
     return user;
-  });
-}
-
-// Force-update a user's password by email. Used by the bootstrap reset endpoint.
-// Does NOT require the user to be seeded first.
-export async function forceUpdatePassword(email: string, newPassword: string): Promise<boolean> {
-  if (isPostgresIdentity()) return go.forceUpdatePassword(email, newPassword);
-  return withLock(async () => {
-    const users = await readAll();
-    const u = users.find((x) => x.email === email.trim().toLowerCase());
-    if (!u) {
-      // User doesn't exist yet — seed them now as admin
-      const salt = randomSalt();
-      const passwordHash = await pbkdf2(newPassword, salt);
-      const now = new Date().toISOString();
-      users.push({
-        id: randomId(),
-        email: email.trim().toLowerCase(),
-        name: process.env.DEMO_ADMIN_NAME ?? "Platform Admin",
-        role: "ADMIN",
-        plan: "enterprise" as UserPlan,
-        tenantId: "tricognita-global",
-        status: "active",
-        salt,
-        passwordHash,
-        mfaSecret: null,
-        mfaEnabled: false,
-        lastLoginAt: null,
-        createdAt: now,
-        mustReset: false, // Reset completed via bootstrap
-      });
-      await writeAll(users);
-      seeded = true;
-      return true;
-    }
-    const salt = randomSalt();
-    u.salt = salt;
-    u.passwordHash = await pbkdf2(newPassword, salt);
-    u.status = "active";
-    u.mustReset = false; // Reset completed
-    await writeAll(users);
-    return true;
   });
 }
 

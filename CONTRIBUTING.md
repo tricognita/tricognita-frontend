@@ -32,7 +32,8 @@ npm install
 cp .env.example .env.local
 # Edit .env.local — every placeholder must be replaced.
 # At minimum: SENTINEL_JIT_SECRET (≥32 bytes), SESSION_SECRET (≥32 bytes),
-# DEMO_ADMIN_EMAIL, DEMO_ADMIN_PASSWORD (≥12 chars).
+# SENTINEL_API_URL. Optional local demo login (legacy store only): DEMO_SEED_ENABLED=true,
+# DEMO_ADMIN_EMAIL, DEMO_ADMIN_PASSWORD (≥12 chars); never honoured in production.
 
 # 4. Start the dev server
 npm run dev

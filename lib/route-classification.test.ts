@@ -35,7 +35,7 @@ test("every real route is classified exactly as the reviewed table says", () => 
 test("only the reviewed set of routes is public, and none of them is platform-only", () => {
   const pub = routeFiles(API).map(pathOf).filter((p) => apiRequiredRoles(p, "GET") === "public").sort();
   assert.deepEqual(pub, [
-    "/api/auth/bootstrap-reset", "/api/auth/login", "/api/auth/logout", "/api/auth/refresh", "/api/auth/register",
+    "/api/auth/login", "/api/auth/logout", "/api/auth/refresh", "/api/auth/register",
     "/api/contact", "/api/healthz", "/api/leads", "/api/marketing/contact",
   ]);
   for (const p of pub) assert.equal(isPlatformOnlyApi(p), false, p);

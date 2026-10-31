@@ -7,9 +7,7 @@ import "server-only";
 const REQUIRED_SERVER_ENV = [
   "SENTINEL_JIT_SECRET",
   "SESSION_SECRET",
-  "BOOTSTRAP_RESET_TOKEN",
   "SENTINEL_API_URL",
-  "DEMO_ADMIN_PASSWORD",
 ];
 
 // Min length for HMAC-class secrets. Anything below this is unsafe for
@@ -18,8 +16,6 @@ const REQUIRED_SERVER_ENV = [
 const SECRET_MIN_LENGTHS: Record<string, number> = {
   SENTINEL_JIT_SECRET: 32,
   SESSION_SECRET: 32,
-  BOOTSTRAP_RESET_TOKEN: 24,
-  DEMO_ADMIN_PASSWORD: 12,
 };
 
 // Recommended-but-not-required vars. Their absence is logged at warn

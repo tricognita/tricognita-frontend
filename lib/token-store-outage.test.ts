@@ -84,19 +84,26 @@ async function timed<T>(f: () => Promise<T>): Promise<{ v: T; ms: number }> {
 
 // ── policy switch ────────────────────────────────────────────────────────────
 
-test("policy: fail closed in production unless explicitly 'false'; open elsewhere unless 'true'", () => {
-  const prod = (v?: string) => revocationFailClosed({ NODE_ENV: "production", REVOCATION_FAIL_CLOSED: v });
-  const dev = (v?: string) => revocationFailClosed({ NODE_ENV: "development", REVOCATION_FAIL_CLOSED: v });
-  assert.equal(prod("true"), true);
-  assert.equal(prod(undefined), true, "unset in production must be closed");
-  assert.equal(prod("TRUE"), true, "a wrong-case value must not open the gate in production");
-  assert.equal(prod("1"), true);
-  assert.equal(prod("flase"), true, "a typo must not open the gate in production");
-  assert.equal(prod("false"), false, "only the explicit exact 'false' opens it");
-  assert.equal(dev("true"), true);
-  assert.equal(dev(undefined), false);
-  assert.equal(dev("TRUE"), false);
-  assert.equal(revocationFailClosed({ REVOCATION_FAIL_CLOSED: undefined }), false); // test / unknown environment
+test("policy: fails CLOSED by default in every environment; only the exact string 'false' opens it", () => {
+  assert.equal(revocationFailClosed({}), true, "unset is closed");
+  assert.equal(revocationFailClosed({ REVOCATION_FAIL_CLOSED: undefined }), true);
+  assert.equal(revocationFailClosed({ REVOCATION_FAIL_CLOSED: "" }), true);
+  for (const v of ["true", "TRUE", "1", "flase", "False", " false"]) assert.equal(revocationFailClosed({ REVOCATION_FAIL_CLOSED: v }), true, v);
+  assert.equal(revocationFailClosed({ REVOCATION_FAIL_CLOSED: "false" }), false, "only the exact 'false' opens it");
+});
+
+test("default policy with the real process env: unset closes, 'false' opens (store unavailable)", async () => {
+  mode = "ok";
+  const keep = process.env.REVOCATION_FAIL_CLOSED, keepU = process.env.UPSTASH_REDIS_REST_URL;
+  try {
+    delete process.env.REVOCATION_FAIL_CLOSED; delete process.env.UPSTASH_REDIS_REST_URL; delete process.env.KV_REST_API_URL;
+    assert.equal(await checkJtiRevocation("x"), "unavailable", "no store + unset => refused");
+    process.env.REVOCATION_FAIL_CLOSED = "false";
+    assert.equal(await checkJtiRevocation("x"), "clear", "explicit false => open");
+  } finally {
+    if (keep === undefined) delete process.env.REVOCATION_FAIL_CLOSED; else process.env.REVOCATION_FAIL_CLOSED = keep;
+    if (keepU !== undefined) process.env.UPSTASH_REDIS_REST_URL = keepU;
+  }
 });
 
 test("timeout setting: whole numbers 100..10000, anything else is the default", () => {

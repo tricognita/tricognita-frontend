@@ -29,7 +29,6 @@ export E2E_DB_SUPER_URL='postgres://postgres:$(cat "$S/pgpw")@127.0.0.1:$PGP/tri
 export E2E_DB_APP_URL='postgres://tricognita_app:$(cat "$S/apppw")@127.0.0.1:$PGP/tri?sslmode=disable'
 export SENTINEL_JIT_SECRET=$(rnd 32)
 export SESSION_SECRET=$(rnd 32)
-export BOOTSTRAP_RESET_TOKEN=$(rnd 16)
 export INTERNAL_SERVICE_KEY=$(rnd 24)
 export ADMIN_API_KEY=$(rnd 24)
 export IDENTITY_MFA_KEYS="t1:$(head -c 32 /dev/urandom | base64)"
@@ -75,11 +74,12 @@ echo "api up $E2E_API_URL"
 pkill -f "next dev -p $WEBP" 2>/dev/null || true
 cd "$FE"
 nohup env SENTINEL_JIT_SECRET="$SENTINEL_JIT_SECRET" SESSION_SECRET="$SESSION_SECRET" \
-  BOOTSTRAP_RESET_TOKEN="$BOOTSTRAP_RESET_TOKEN" SENTINEL_API_URL="$E2E_API_URL" \
+  SENTINEL_API_URL="$E2E_API_URL" \
   INTERNAL_SERVICE_KEY="$INTERNAL_SERVICE_KEY" IDENTITY_SOURCE=postgres NEXT_PUBLIC_DATA_SOURCE=api \
-  DEMO_ADMIN_PASSWORD="$(rnd 12)" CSRF_DEV_ORIGINS="$E2E_BASE_URL" NEXT_PUBLIC_DEMO_MODE=false \
+  CSRF_DEV_ORIGINS="$E2E_BASE_URL" NEXT_PUBLIC_DEMO_MODE=false \
   BFF_EDGE_SECRET="${E2E_EDGE_SECRET:-e2e-edge-secret-not-a-real-secret}" \
-  ${E2E_REDIS_REST_URL:+UPSTASH_REDIS_REST_URL="$E2E_REDIS_REST_URL" UPSTASH_REDIS_REST_TOKEN="$E2E_REDIS_REST_TOKEN" REVOCATION_FAIL_CLOSED=true} \
+  ${E2E_REDIS_REST_URL:+UPSTASH_REDIS_REST_URL="$E2E_REDIS_REST_URL" UPSTASH_REDIS_REST_TOKEN="$E2E_REDIS_REST_TOKEN"} \
+  REVOCATION_FAIL_CLOSED="$([ -n "${E2E_REDIS_REST_URL:-}" ] && echo true || echo false)" \
   npx next dev -p "$WEBP" -H 127.0.0.1 >"$S/web.log" 2>&1 &
 for i in $(seq 90); do curl -s -m 3 -o /dev/null "$E2E_BASE_URL/login" && break; sleep 1; done
 curl -s -m 20 -o /dev/null -w 'web /login -> %{http_code}\n' "$E2E_BASE_URL/login"

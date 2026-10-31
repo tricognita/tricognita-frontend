@@ -1,5 +1,5 @@
 // MFA must reach the Go API only as a signed JIT claim derived from a verified session.
-// Run: SENTINEL_JIT_SECRET=$(printf "x%.0s" {1..40}) SESSION_SECRET=$(printf "y%.0s" {1..40}) BOOTSTRAP_RESET_TOKEN=$(printf "z%.0s" {1..40}) SENTINEL_API_URL=http://localhost:1 DEMO_ADMIN_PASSWORD=synthetic-test-pass node --conditions=react-server --import tsx test-jit-mfa.ts
+// Run: SENTINEL_JIT_SECRET=$(printf "x%.0s" {1..40}) SESSION_SECRET=$(printf "y%.0s" {1..40}) SENTINEL_API_URL=http://localhost:1 node --conditions=react-server --import tsx test-jit-mfa.ts
 import { getJitToken } from "./lib/jit-token";
 import { signSession, verifySession, signRefreshToken, verifyRefreshToken } from "./lib/auth";
 

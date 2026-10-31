@@ -196,14 +196,6 @@ export async function resetUserPassword(email: string, nextPw: string): Promise<
   throw new IdentityUnavailableError(`password reset ${status}`);
 }
 
-/** Break-glass reset of an EXISTING account. It never creates one (see api -bootstrap-admin). */
-export async function forceUpdatePassword(email: string, newPassword: string): Promise<boolean> {
-  const { status } = await call("POST", "user/password", { mode: "bootstrap", email, next: newPassword });
-  if (status === 200) return true;
-  if (status === 404 || status === 409) return false;
-  throw new IdentityUnavailableError(`bootstrap reset ${status}`);
-}
-
 export async function registerUser(): Promise<User> {
   throw new Error("registration_unavailable");
 }

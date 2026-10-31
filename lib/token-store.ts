@@ -100,17 +100,12 @@ export async function revokeJti(jti: string, remainingTtlSeconds: number): Promi
 /**
  * revocationFailClosed reports whether a token whose revocation status cannot be checked is REFUSED.
  *
- * Founder decision 2026-10-27: production fails closed. REVOCATION_FAIL_CLOSED=true is the explicit setting, and an
- * unset variable in NODE_ENV=production now also means closed, so forgetting it cannot silently open the gate.
- * Only the exact string "false" opens it in production (a deliberate, visible choice); outside production an unset
- * variable stays open so local development without Redis keeps working. Strict parse: "TRUE", "1" and typos are
- * not "true" (in production they are treated as closed too, never as open). See HARDENING_REGISTER H3.
+ * Fails CLOSED by default, in every environment, matching the Go API (`os.Getenv("REVOCATION_FAIL_CLOSED") != "false"`):
+ * only the exact string "false" opens the gate (a deliberate, visible choice, e.g. local development without Redis).
+ * Unset, "true", "TRUE", "1" and typos are all closed. See HARDENING_REGISTER H3.
  */
-export function revocationFailClosed(env: { REVOCATION_FAIL_CLOSED?: string; NODE_ENV?: string } = process.env): boolean {
-  const v = env.REVOCATION_FAIL_CLOSED;
-  if (v === "true") return true;
-  if (v === "false") return false;
-  return env.NODE_ENV === "production";
+export function revocationFailClosed(env: Record<string, string | undefined> = process.env): boolean {
+  return env.REVOCATION_FAIL_CLOSED !== "false";
 }
 
 /**

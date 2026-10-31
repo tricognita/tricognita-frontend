@@ -1,5 +1,5 @@
 // A failed, missing or unconfigured dependency must never produce a successful security result.
-// Run: SENTINEL_JIT_SECRET=$(printf "x%.0s" {1..40}) SESSION_SECRET=$(printf "y%.0s" {1..40}) BOOTSTRAP_RESET_TOKEN=$(printf "z%.0s" {1..40}) SENTINEL_API_URL=http://localhost:1 DEMO_ADMIN_PASSWORD=synthetic-test-pass node --conditions=react-server --import tsx test-no-fabricated-success.ts
+// Run: SENTINEL_JIT_SECRET=$(printf "x%.0s" {1..40}) SESSION_SECRET=$(printf "y%.0s" {1..40}) SENTINEL_API_URL=http://localhost:1 node --conditions=react-server --import tsx test-no-fabricated-success.ts
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {

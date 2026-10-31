@@ -14,7 +14,6 @@ before(async () => {
   fake = await startFakeUpstash();
   env.DEMO_ADMIN_PASSWORD = "bootstrap-password-for-tests-only";
   env.DEMO_ADMIN_EMAIL = "admin@test.invalid";
-  env.BOOTSTRAP_RESET_TOKEN = "z".repeat(40);
   env.SENTINEL_API_URL = "http://127.0.0.1:1";
   env.SESSION_SECRET = "x".repeat(40);
   env.SENTINEL_JIT_SECRET = "y".repeat(40);
@@ -69,9 +68,10 @@ test("production without Redis fails closed (no in-memory user table)", async ()
 
 test("in-memory is allowed only with no Redis and not production", async () => {
   env.USERS_STORE = "memory"; // keep the test off the .data/ file store
+  env.DEMO_SEED_ENABLED = "true"; // the demo admin exists only on the explicit non-production opt-in
   try {
     const b = await instance(false, "test");
     const list = await b.listUsers();
     assert.ok(list.some((u) => u.email === "admin@test.invalid"));
-  } finally { delete env.USERS_STORE; }
+  } finally { delete env.USERS_STORE; delete env.DEMO_SEED_ENABLED; }
 });

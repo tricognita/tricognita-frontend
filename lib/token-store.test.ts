@@ -6,6 +6,8 @@ delete process.env.UPSTASH_REDIS_REST_URL;
 delete process.env.UPSTASH_REDIS_REST_TOKEN;
 delete process.env.KV_REST_API_URL;
 delete process.env.KV_REST_API_TOKEN;
+// These cases exercise the in-process list with no shared store, so they opt OUT of the (default) fail-closed policy.
+process.env.REVOCATION_FAIL_CLOSED = "false";
 
 test("a revoked token is rejected, an untouched one is not (no Redis configured)", async () => {
   const { revokeJti, isJtiRevoked, _resetLocalRevocations } = await import("./token-store");

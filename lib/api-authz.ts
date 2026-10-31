@@ -22,7 +22,6 @@ export const PUBLIC_API = [
   "/api/auth/login",
   "/api/auth/register",
   "/api/auth/logout",
-  "/api/auth/bootstrap-reset",
   // Refresh runs when the 15-minute access cookie has EXPIRED (it is gone from the browser), so it cannot
   // require a session cookie at the edge. The route authenticates itself: signed refresh token, present in
   // the Redis store (rotation / replay detection), account re-read from Go. The cookie is path-scoped and

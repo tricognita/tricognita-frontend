@@ -1,5 +1,5 @@
 // A Go 403 `direct_access_denied` is an outage, not a permissions answer; real 403s stay 403.
-// Run: SENTINEL_JIT_SECRET=$(printf "x%.0s" {1..40}) SESSION_SECRET=$(printf "y%.0s" {1..40}) BOOTSTRAP_RESET_TOKEN=$(printf "z%.0s" {1..40}) SENTINEL_API_URL=http://localhost:1 DEMO_ADMIN_PASSWORD=synthetic-test-pass node --conditions=react-server --import tsx test-origin-rejection.ts
+// Run: SENTINEL_JIT_SECRET=$(printf "x%.0s" {1..40}) SESSION_SECRET=$(printf "y%.0s" {1..40}) SENTINEL_API_URL=http://localhost:1 node --conditions=react-server --import tsx test-origin-rejection.ts
 import { withRequestContext } from "./lib/bff-log";
 
 let failed = 0;
