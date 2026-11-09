@@ -73,6 +73,10 @@ if [ -n "${E2E_REDIS_REST_URL:-}" ]; then
   # from 127.0.0.1, so its production defaults throttle the whole suite (run 2: cascading 429s from spec 50 on). Raised
   # here for the disposable stack only, like IP_RATE_LIMIT_RPS above. No E2E test asserts a Go 429 (BFF limiters only).
   GOENV+=(RL_IP_LIMIT=100000 RL_READ_LIMIT=100000 RL_WRITE_LIMIT=100000)
+  # Go's anomaly lock (anomaly.go: 5 auth failures/min per client IP -> 15-minute lock) is live once Go has Redis.
+  # Production has a proxy layer in front of Go; here the loopback is the trusted proxy so a direct test caller can
+  # present its own address (e2e/support/go.ts) and its deliberate failures do not lock out the BFF (127.0.0.1).
+  GOENV+=(TRUSTED_PROXY_CIDRS=127.0.0.1/32)
 fi
 # first run: create the platform ADMIN (explicit audited command; refuses if one exists)
 if [ "$(PGPASSWORD=$(cat "$S/pgpw") psql -h 127.0.0.1 -p "$PGP" -U postgres -d tri -tAc "select count(*) from users where role='ADMIN'")" = "0" ]; then
