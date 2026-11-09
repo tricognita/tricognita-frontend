@@ -96,7 +96,7 @@
 /api/k8s/audit	GET=roles(7)	POST=roles(7)
 /api/leads	GET=public	POST=public
 /api/marketing/contact	GET=public	POST=public
-/api/marketing/leads	GET=ADMIN|SECOPS	POST=ADMIN|SECOPS
+/api/marketing/leads	GET=ADMIN|SECOPS	POST=ADMIN|SECOPS	PLATFORM
 /api/notifications	GET=any	POST=any
 /api/onboarding/status	GET=any	POST=any
 /api/organizations	GET=ADMIN	POST=ADMIN	PLATFORM

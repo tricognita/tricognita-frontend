@@ -80,10 +80,11 @@ interface PlatformSnapshot {
   };
   redis: { reachable: boolean; error?: string };
   tenants: TenantSummary[];
+  tenantInventory?: "available" | "unsupported" | "unavailable";
   quotas: { scan: QuotaSnap[]; remediate: QuotaSnap[] };
   recentEvents: AdminEvent[];
   aggregates: {
-    tenantCount: number;
+    tenantCount: number | null;
     scanQuotaInUseTenants: number;
     remediationQuotaInUseTenants: number;
   };
@@ -204,11 +205,15 @@ function PlatformView() {
                   <span>Tenants</span>
                 </HStack>
               }
-              value={data.aggregates.tenantCount}
+              value={data.aggregates.tenantCount ?? "—"}
               intent="neutral"
               hint={
-                data.aggregates.tenantCount === 0
-                  ? "Inventory endpoint unreachable or no orgs registered"
+                data.aggregates.tenantCount === null
+                  ? data.tenantInventory === "unsupported"
+                    ? "Not available: the backend has no tenant inventory endpoint"
+                    : "Not available: the tenant inventory could not be read"
+                  : data.aggregates.tenantCount === 0
+                  ? "No organisations registered"
                   : `Across ${
                       new Set(data.tenants.map((t) => t.plan)).size
                     } plan tiers`

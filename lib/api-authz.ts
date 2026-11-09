@@ -121,7 +121,7 @@ export const SECOPS_API = [
 // every tenant's outgoing mail) and /api/export (a single report file read from the server's disk, not scoped to a
 // tenant). Their handlers were role-only checks, so a customer's ADMIN or SECOPS could reach them. All three are used
 // only by legacy dashboard components that the beta gate already hides.
-export const PLATFORM_ONLY_API = ["/api/admin/", "/api/organizations", "/api/datasets", "/api/system-health", "/api/email-logs", "/api/export"];
+export const PLATFORM_ONLY_API = ["/api/admin/", "/api/organizations", "/api/datasets", "/api/system-health", "/api/email-logs", "/api/export", "/api/marketing/leads"];
 
 export function isPlatformOnlyApi(path: string): boolean {
   return PLATFORM_ONLY_API.some((p) => path === p.replace(/\/$/, "") || covers(path, p));
