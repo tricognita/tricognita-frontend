@@ -31,7 +31,7 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role, sat: session.iat, mfa: session.mfa === true });
+  const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role, sat: session.sat, jti: session.jti, mfa: session.mfa === true });
 
   // ── Batch form: { specs: RemediationSpec[] } — fan out to single-spec routing ─
   if (spec && Array.isArray((spec as { specs?: unknown }).specs)) {

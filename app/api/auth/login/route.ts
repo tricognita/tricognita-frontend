@@ -184,8 +184,11 @@ export async function POST(req: Request): Promise<Response> {
 
     // Bind access token to the client's User-Agent fingerprint
     const userAgent    = req.headers.get("user-agent") ?? "";
-    const accessToken  = await signSession(user.email, user.role, user.tenantId, userAgent, user.mustReset, mfaVerified, mfaEnrolRequired, sessionsValidAfter);
-    const refreshToken = await signRefreshToken(user.email, user.role, user.tenantId, mfaVerified, sessionsValidAfter);
+    // The session lineage's authentication time (Go contract §2): sat = max(now, sessions_valid_after), computed
+    // once so both tokens carry the same value; every refresh copies it unchanged.
+    const sat = Math.max(Math.floor(Date.now() / 1000), sessionsValidAfter);
+    const accessToken  = await signSession(user.email, user.role, user.tenantId, userAgent, user.mustReset, mfaVerified, mfaEnrolRequired, sessionsValidAfter, Infinity, sat);
+    const refreshToken = await signRefreshToken(user.email, user.role, user.tenantId, mfaVerified, sessionsValidAfter, undefined, sat);
 
     // Persist refresh token in Redis for server-side rotation + revocation. Under the fail-closed policy
     // (production) a sign-in whose refresh token cannot be registered is refused, with no cookies: the session

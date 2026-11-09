@@ -26,9 +26,13 @@ export interface UpstreamSession {
   email: string;
   tenantId: string;
   role: string;
-  /** Issue time and second-factor flag of the verified session: the token carries them so Go can check the cut-off. */
+  /** Issue time and second-factor flag of the verified session. */
   iat?: number;
   mfa?: boolean;
+  /** The lineage's authentication time and the session's jti: the JIT token carries both so Go can apply the
+   *  account cut-off (sat) and BFF logout revocation (jti:rev:<jti>). */
+  sat?: number;
+  jti?: string;
 }
 
 export interface UpstreamDeps {
@@ -49,7 +53,7 @@ export const defaultUpstreamDeps: UpstreamDeps = {
   secret: secretOrError,
   async mintToken(session) {
     const { getJitToken } = await import("@/lib/jit-token");
-    return getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role as never, sat: session.iat, mfa: session.mfa === true });
+    return getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role as never, sat: session.sat, jti: session.jti, mfa: session.mfa === true });
   },
   fetch: (...args) => fetch(...args),
   goApi: GO_API,

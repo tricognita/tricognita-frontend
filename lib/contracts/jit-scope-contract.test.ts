@@ -61,7 +61,9 @@ import { apiRequiredRoles } from "../api-authz";
 
 // These tests are about the role → tier mapping. A user token is minted only for a verified session, whose issue
 // time it carries (lib/jit-token.ts), so each call passes one.
-const SESSION_IAT = 1_800_000_000;
+// A past second (sat must not be in the future: Go and the minter refuse sat > now + 60).
+const SESSION_IAT = 1_700_000_000;
+const SESSION_JTI = "0123456789abcdef0123456789abcdef";
 
 // Dynamic (not static) import: must run after the module-cache seed above,
 // and top-level await isn't available under this file's CJS transform, so
@@ -132,7 +134,7 @@ test("every role api-authz.ts admits to a route can actually reach it downstream
 
 test("AUDITOR's minted token carries a tier that includes audit:read", async () => {
   const getJitToken = await loadGetJitToken();
-  const token = await getJitToken({ sub: "auditor@example.com", role: "AUDITOR", tenantId: "t", sat: SESSION_IAT });
+  const token = await getJitToken({ sub: "auditor@example.com", role: "AUDITOR", tenantId: "t", sat: SESSION_IAT, jti: SESSION_JTI });
   const tier = decodeTier(token);
   assert.equal(tier, "AUTO");
   assert.ok(GO_TIER_SCOPES[tier as GoTier].has("audit:read"));
@@ -148,14 +150,14 @@ test("VIEWER's minted token carries a tier that includes audit:read, matching th
     "VIEWER is no longer listed for /api/evidence in api-authz.ts — this test's premise is stale",
   );
   const getJitToken = await loadGetJitToken();
-  const token = await getJitToken({ sub: "viewer@example.com", role: "VIEWER", tenantId: "t", sat: SESSION_IAT });
+  const token = await getJitToken({ sub: "viewer@example.com", role: "VIEWER", tenantId: "t", sat: SESSION_IAT, jti: SESSION_JTI });
   assert.equal(decodeTier(token), "AUTO");
 });
 
 test("SECOPS and ADMIN are unaffected — still OPERATOR", async () => {
   const getJitToken = await loadGetJitToken();
   for (const role of ["SECOPS", "ADMIN"] as const) {
-    const token = await getJitToken({ sub: `${role}@example.com`, role, tenantId: "t", sat: SESSION_IAT });
+    const token = await getJitToken({ sub: `${role}@example.com`, role, tenantId: "t", sat: SESSION_IAT, jti: SESSION_JTI });
     assert.equal(decodeTier(token), "OPERATOR");
   }
 });
@@ -177,6 +179,7 @@ test("a forged tier/scope field on the options object cannot change the minted t
     tier: "CISO",
     scope: "admin:all",
     sat: SESSION_IAT,
+    jti: SESSION_JTI,
   } as any;
   const getJitToken = await loadGetJitToken();
   const token = await getJitToken(forged);
@@ -189,6 +192,6 @@ test("a forged tier/scope field on the options object cannot change the minted t
 
 test("an unknown/unlisted role falls back to the safest tier", async () => {
   const getJitToken = await loadGetJitToken();
-  const token = await getJitToken({ sub: "u@example.com", role: "NOT_A_REAL_ROLE", tenantId: "t", sat: SESSION_IAT });
+  const token = await getJitToken({ sub: "u@example.com", role: "NOT_A_REAL_ROLE", tenantId: "t", sat: SESSION_IAT, jti: SESSION_JTI });
   assert.equal(decodeTier(token), "AUTO");
 });

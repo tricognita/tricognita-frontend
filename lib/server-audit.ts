@@ -23,7 +23,7 @@ export async function recordServerAuditEvent(
       console.error(`[server-audit] ${type}: JIT secret not configured; event not recorded`);
       return false;
     }
-    const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role as never, sat: session.iat, mfa: session.mfa === true });
+    const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role as never, sat: session.sat, jti: session.jti, mfa: session.mfa === true });
     const result = await persistClientAuditEvent(
       { type, resource: "session", metadata },
       token,

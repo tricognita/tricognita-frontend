@@ -490,8 +490,8 @@ export async function registerUser(input: {
 
 // Self-service account deletion — removes a user record entirely.
 // Callers must ensure the user is not the last admin before calling.
-export async function deleteUser(id: string): Promise<boolean> {
-  if (isPostgresIdentity()) return go.deleteUser(id);
+export async function deleteUser(id: string, actor?: string): Promise<boolean> {
+  if (isPostgresIdentity()) return go.deleteUser(id, actor);
   return withLock(async () => {
     const users = await readAll();
     const idx   = users.findIndex((u) => u.id === id);

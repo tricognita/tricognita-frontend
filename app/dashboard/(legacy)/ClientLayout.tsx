@@ -283,7 +283,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     // Emit audit BEFORE the logout fetch — the audit POST needs the session
     // cookie to authenticate. After logout the cookie is gone.
     await emitAuditEvent({ type: "auth.logout" }).catch(() => {});
-    await fetch("/api/auth/logout", { method: "POST" });
+    const res = await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+    if (!res || !res.ok) {
+      // The session could not be revoked server-side; it is still valid. Say so instead of pretending.
+      window.alert("Could not sign you out. You are still signed in; try again.");
+      return;
+    }
     // Belt-and-suspenders: TenantBoundary will also clear on isAuthenticated→false,
     // but this happens before the redirect so the next-mounted /login page never
     // sees stale tenant data in any edge case.

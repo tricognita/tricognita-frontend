@@ -14,7 +14,7 @@ export async function GET(req: Request): Promise<Response> {
 
   const check = secretOrError();
   if (check instanceof Response) return check;
-  const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role, sat: session.iat, mfa: session.mfa === true });
+  const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role, sat: session.sat, jti: session.jti, mfa: session.mfa === true });
 
   const url = new URL(req.url);
   const qs = url.searchParams.toString();

@@ -50,7 +50,7 @@ export async function POST(
       sub: session.email,
       tenantId: session.tenantId,
       role: session.role,
-      sat: session.iat,
+      sat: session.sat, jti: session.jti,
       mfa: session.mfa === true,
     });
 

@@ -167,8 +167,8 @@ export const updateModules = (id: string, modules: string[]) => update(id, { mod
 export const setStatus = (id: string, status: UserStatus) => update(id, { status });
 
 /** Self-service account removal is a deactivation: the runtime role cannot DELETE users, and the audit trail keeps its subject. */
-export async function deleteUser(id: string): Promise<boolean> {
-  return (await update(id, { status: "deactivated" })) !== null;
+export async function deleteUser(id: string, actor?: string): Promise<boolean> {
+  return (await update(id, { status: "deactivated", ...(actor ? { actor } : {}) })) !== null;
 }
 
 export async function adminResetPassword(id: string, tempPassword: string): Promise<User | null> {

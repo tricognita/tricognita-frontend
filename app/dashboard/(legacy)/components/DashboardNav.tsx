@@ -63,7 +63,12 @@ export function DashboardNav() {
 
   async function signOut(e: React.MouseEvent) {
     e.preventDefault();
-    await fetch("/api/auth/logout", { method: "POST" });
+    const res = await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+    if (!res || !res.ok) {
+      // The session could not be revoked server-side; it is still valid. Say so instead of pretending.
+      window.alert("Could not sign you out. You are still signed in; try again.");
+      return;
+    }
     router.push("/login");
     router.refresh();
   }

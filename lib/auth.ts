@@ -1,5 +1,7 @@
 import { getRequiredEnv } from "./env";
 import { REFRESH_TTL_SECONDS, cappedExpiry } from "./session-lifetime";
+import { validSat } from "./session-sat";
+export { validSat };
 // Edge-compatible HMAC session cookies. Signs with SENTINEL_JIT_SECRET.
 // Token format: base64url(payload).base64url(hmac)
 // payload: { email, role, exp, iat, jti, uat }
@@ -90,7 +92,14 @@ export interface Session {
   tenantId: string;
   exp: number;
   iat: number;   // issued-at (unix seconds)
-  jti: string;   // unique token ID for replay prevention
+  jti: string;   // unique token ID; also the Go-side revocation handle (jti:rev:<jti>)
+  /**
+   * Session authentication time (unix seconds): when this session lineage signed in, never later than the
+   * account's Go cut-off at that moment (sat = max(now, sessions_valid_after)). Copied UNCHANGED through every
+   * refresh and into every JIT token (claim `sat`), so Go can void the whole lineage after a password write,
+   * MFA reset, role change or deactivation. See docs/02_Company/Backend/AUTH_CONTRACT_BFF_GO.md §2.
+   */
+  sat: number;
   uat: string;   // first 16 hex chars of SHA-256(userAgent) — client binding
   mustReset?: boolean;
   /** true only when a second factor was verified at login; copied into the signed JIT `mfa` claim. */
@@ -120,9 +129,12 @@ async function uaFingerprint(userAgent: string): Promise<string> {
 }
 
 // signSession: email + role + tenantId + UA fingerprint → signed token
-export async function signSession(email: string, role: Role, tenantId: string, userAgent = "", mustReset = false, mfa = false, mfaEnrol = false, notBefore = 0, maxExp = Infinity): Promise<string> {
+// sat: the lineage's authentication time. Omit it at sign-in (it becomes this token's iat); a refresh or a
+// re-issue passes the existing session's sat so the lineage keeps its original authentication time.
+export async function signSession(email: string, role: Role, tenantId: string, userAgent = "", mustReset = false, mfa = false, mfaEnrol = false, notBefore = 0, maxExp = Infinity, sat?: number): Promise<string> {
   const secret = getSecret();
   const now = Math.floor(Date.now() / 1000);
+  const iat = Math.max(now, notBefore);
   const payload: Session = {
     email,
     role,
@@ -132,8 +144,9 @@ export async function signSession(email: string, role: Role, tenantId: string, u
     exp: Math.min(now + SESSION_TTL_SECONDS, maxExp),
     // Never earlier than the user's last MFA reset (rounded up to a whole second by Go): a sign-in in
     // the very second after a reset is born valid instead of being voided by it.
-    iat: Math.max(now, notBefore),
+    iat,
     jti: randomJti(),
+    sat: sat ?? iat,
     uat: await uaFingerprint(userAgent),
     mustReset,
     ...(mfa ? { mfa: true } : {}),
@@ -149,9 +162,10 @@ export async function signSession(email: string, role: Role, tenantId: string, u
 export async function verifySession(
   token: string | undefined,
   currentUA = "",
-  checkRevocation = true  // set false only in refresh flow to avoid double Redis call
+  checkRevocation = true,  // set false only in refresh flow to avoid double Redis call
+  requireSat = true,       // false ONLY for sign-out, so a cookie issued before sat existed can still be revoked
 ): Promise<Session | null> {
-  return (await verifySessionOutcome(token, currentUA, checkRevocation)).session;
+  return (await verifySessionOutcome(token, currentUA, checkRevocation, requireSat)).session;
 }
 
 /**
@@ -168,6 +182,7 @@ export async function verifySessionOutcome(
   token: string | undefined,
   currentUA = "",
   checkRevocation = true,
+  requireSat = true,
 ): Promise<SessionOutcome> {
   const invalid: SessionOutcome = { session: null, reason: "invalid" };
   if (!token) return invalid;
@@ -185,6 +200,9 @@ export async function verifySessionOutcome(
     if (!payload.email || !payload.role || !payload.tenantId || !payload.exp || !payload.jti) return invalid;
     if (!ROLES.includes(payload.role as Role)) return invalid;
     if (payload.exp < Math.floor(Date.now() / 1000)) return invalid;
+    // The Go token contract needs the lineage's authentication time. A cookie without a sane one (issued before
+    // sat existed, or malformed) is not a session: the client refreshes, and the refresh carries sat forward.
+    if (payload.sat !== undefined ? !validSat(payload.sat, payload.iat) : requireSat) return invalid;
     // JTI revocation: check Redis blacklist — invalidates stolen cookies immediately
     if (checkRevocation) {
       const { checkJtiRevocation } = await import("@/lib/token-store");
@@ -259,14 +277,20 @@ export interface RefreshPayload {
    * Optional only in the type: tokens issued before this policy lack it and are refused at refresh.
    */
   at?:   number;
+  /**
+   * The lineage's session authentication time for the Go contract (see Session.sat). Set at sign-in, copied
+   * unchanged on every rotation. Tokens issued before it existed are read with sat = at (verifyRefreshToken).
+   */
+  sat?:  number;
 }
 
 /**
  * authTime: the ORIGINAL authentication time. Omit it at sign-in (it becomes now); a rotation passes the old
  * token's `at`. An authTime that has already used up the absolute lifetime cannot be signed: callers check
  * checkAbsoluteLifetime first, this is the second lock.
+ * sat: omit at sign-in (it becomes this token's iat, i.e. max(now, notBefore)); a rotation passes the old sat.
  */
-export async function signRefreshToken(email: string, role: Role, tenantId: string, mfa = false, notBefore = 0, authTime?: number): Promise<string> {
+export async function signRefreshToken(email: string, role: Role, tenantId: string, mfa = false, notBefore = 0, authTime?: number, sat?: number): Promise<string> {
   const secret = getSecret();
   const real = Math.floor(Date.now() / 1000);
   const now = Math.max(real, notBefore);
@@ -279,6 +303,7 @@ export async function signRefreshToken(email: string, role: Role, tenantId: stri
     iat: now,
     exp,
     at,
+    sat: sat ?? now,
     ...(mfa ? { mfa: true } : {}),
   };
   const payloadB64 = base64url(enc(JSON.stringify(payload)));
@@ -302,6 +327,10 @@ export async function verifyRefreshToken(token: string | undefined): Promise<Ref
     if (!payload.email || !payload.role || !payload.tenantId || !payload.exp || !payload.jti) return null;
     if (!ROLES.includes(payload.role as Role)) return null;
     if (payload.exp < Math.floor(Date.now() / 1000)) return null;
+    // Tokens issued before `sat` existed: the original authentication time `at` is the lineage's sat.
+    if (payload.sat === undefined && payload.at !== undefined) payload.sat = payload.at;
+    // Present but unusable (malformed, milliseconds, in the future): not a refresh token.
+    if (payload.sat !== undefined && !validSat(payload.sat, payload.iat)) return null;
     return payload as RefreshPayload;
   } catch {
     return null;

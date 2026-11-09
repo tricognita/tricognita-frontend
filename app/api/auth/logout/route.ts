@@ -26,7 +26,9 @@ export async function POST(req: Request): Promise<Response> {
 
   // Revoke the access token JTI immediately — stolen cookies stop working now
   if (accessToken) {
-    const session = await verifySession(accessToken, "", false); // skip revocation check — we're revoking it
+    // Skip the revocation check (we are revoking it) and accept a cookie issued before sat existed: sign-out
+    // must be able to revoke every signature-valid, unexpired session.
+    const session = await verifySession(accessToken, "", false, false);
     if (session) {
       await recordServerAuditEvent({ email: session.email, tenantId: session.tenantId, role: session.role }, "auth.logout", { ip });
     }
@@ -64,9 +66,19 @@ export async function POST(req: Request): Promise<Response> {
     }
   }
 
+  // Contract §4: 200 only when both the session jti revocation (which Go reads) and the refresh-token deletion
+  // reached the shared store. Otherwise 503 {revoked:false} and the cookies are KEPT: the user is told sign-out
+  // failed and can retry, and the retry can still revoke the jti and delete the refresh token. Clearing them here
+  // would make the retry a no-op that reports success while a captured cookie or JIT token still works elsewhere.
+  if (!revokedEverywhere) {
+    return new Response(JSON.stringify({ ok: false, revoked: false, error: "revocation_unavailable" }), {
+      status: 503,
+      headers: { "Content-Type": "application/json", "Retry-After": "5", "Cache-Control": "no-store" },
+    });
+  }
   // One Set-Cookie header per cookie: a comma-joined value is parsed as a single cookie, so the
   // second (the refresh cookie) was never cleared.
   const headers = new Headers({ "Content-Type": "application/json" });
   for (const v of clearedAuthCookieValues()) headers.append("Set-Cookie", v);
-  return new Response(JSON.stringify({ ok: true, revoked: revokedEverywhere }), { status: 200, headers });
+  return new Response(JSON.stringify({ ok: true, revoked: true }), { status: 200, headers });
 }

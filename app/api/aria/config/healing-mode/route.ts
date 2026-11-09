@@ -13,7 +13,7 @@ export async function PUT(req: Request): Promise<Response> {
   const jar = await cookies();
   const session = await verifySession(jar.get(sessionCookieName())?.value);
   if (!session) return Response.json({ error: "authentication_required" }, { status: 401 });
-  const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role, sat: session.iat, mfa: session.mfa === true });
+  const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role, sat: session.sat, jti: session.jti, mfa: session.mfa === true });
   const changedBy = session?.email || "admin";
   let body: unknown;
   try { body = await req.json(); } catch {

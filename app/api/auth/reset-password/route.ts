@@ -63,7 +63,8 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   // Re-issue session cookie with mustReset: false
-  const newToken = await signSession(session.email, session.role, session.tenantId, req.headers.get("user-agent") || "", false, session.mfa === true);
+  // Same session lineage: keep its authentication time (sat).
+  const newToken = await signSession(session.email, session.role, session.tenantId, req.headers.get("user-agent") || "", false, session.mfa === true, false, 0, Infinity, session.sat);
   
   const res = Response.json({ ok: true, message: "Password updated successfully." });
   res.headers.append("Set-Cookie", `${sessionCookieName()}=${newToken}; ${sessionCookieOptions()}`);

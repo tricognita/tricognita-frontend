@@ -1,23 +1,8 @@
-import { createHmac, randomBytes } from "crypto";
 import { getRequiredEnv } from "./env";
 
 export type JITTier = "AUTO" | "OPERATOR" | "DUAL_CONTROL" | "CISO";
-const TOKEN_TTL_S = 900; // 15 min — matches Go tokenTTL in api/main.go:48
-
-function b64url(buf: Buffer | string): string {
-  const b = typeof buf === "string" ? Buffer.from(buf) : buf;
-  return b.toString("base64url");
-}
-
-export function issueJITToken(secret: string, tier: JITTier = "OPERATOR"): string {
-  const now = Math.floor(Date.now() / 1000);
-  const sub = "dashboard-" + randomBytes(8).toString("base64url");
-  const header = b64url('{"alg":"HS256","typ":"JIT"}');
-  const payload = b64url(JSON.stringify({ sub, tier, iat: now, exp: now + TOKEN_TTL_S }));
-  const body = `${header}.${payload}`;
-  const sig = b64url(createHmac("sha256", secret).update(body).digest());
-  return `${body}.${sig}`;
-}
+// issueJITToken was removed (contract F5): it had no callers, minted an untenanted OPERATOR token for a random
+// subject, and was a second minter beside lib/jit-token.ts getJitToken, which is now the only one.
 
 export function secretOrError(): { secret: string } | Response {
   try {
@@ -78,7 +63,7 @@ export async function goFetchAuthorized(path: string, init?: RequestInit): Promi
 
   let token: string;
   try {
-    token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role, sat: session.iat, mfa: session.mfa === true });
+    token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role, sat: session.sat, jti: session.jti, mfa: session.mfa === true });
   } catch (e) {
     const { isJitSessionUnavailable } = await import("@/lib/jit-token");
     if (isJitSessionUnavailable(e)) {

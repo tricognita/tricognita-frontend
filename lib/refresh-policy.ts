@@ -22,6 +22,8 @@ export interface RefreshProfile {
 
 export interface RefreshInput {
   iat: number;
+  /** The lineage's session authentication time (copied unchanged on every rotation). */
+  sat?: number;
   role: Role;
   tenantId: string;
   mfa?: boolean;
@@ -48,6 +50,11 @@ export async function decideRefresh(
   }
   if (!profile) return { kind: "revoked", reason: "account_gone" };
   if (sessionVoidedByReset(token.iat, profile.sessionsValidAfter)) return { kind: "revoked", reason: "session_voided_by_mfa_reset" };
+  // The Go contract compares the lineage's sat, not this token's iat, with the cut-off: a session that signed in
+  // before a password write, MFA reset, role change or deactivation must not be renewed into a token Go accepts.
+  if (token.sat === undefined || sessionVoidedByReset(token.sat, profile.sessionsValidAfter)) {
+    return { kind: "revoked", reason: "session_voided_by_mfa_reset" };
+  }
   const mfaEnrol = profile.mfaEnrolRequired === true;
   return {
     kind: "ok",

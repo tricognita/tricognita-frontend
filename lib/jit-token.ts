@@ -1,5 +1,6 @@
 import { createHmac, randomBytes } from "crypto";
 import { getRequiredEnv } from "./env";
+import { validSat } from "./session-sat";
 
 const TOKEN_TTL_S = 900;
 
@@ -15,9 +16,14 @@ interface JITOptions {
   scope?: string;
   /** Override. Normally derived from the caller's verified session cookie; never from a client header. */
   mfa?: boolean;
-  /** Override for the session issued-at (tests / service callers). Normally taken from the verified session cookie. */
+  /** The session lineage's authentication time (Session.sat). Normally taken from the verified session cookie. */
   sat?: number;
+  /** The session's jti: Go's revocation handle (jti:rev:<jti>). Required together with sat for a user token. */
+  jti?: string;
 }
+
+/** Go's accepted jti shape (parseJITClaims): 16-128 of [A-Za-z0-9_-]. */
+const JTI_RE = /^[A-Za-z0-9_-]{16,128}$/;
 
 // JIT tier hierarchy (must match api/main.go tier constants):
 //   AUTO          → unauthenticated automation (read-only synthetic)
@@ -52,7 +58,7 @@ function tierForRole(role: string | undefined): "AUTO" | "OPERATOR" | "DUAL_CONT
   }
 }
 
-function issueHMACToken(secret: string, options: JITOptions, mfa = false, sat = 0): string {
+function issueHMACToken(secret: string, options: JITOptions, mfa = false, sat = 0, jti = ""): string {
   const now = Math.floor(Date.now() / 1000);
   const tier = tierForRole(options.role);
   const payload = b64url(JSON.stringify({
@@ -65,6 +71,9 @@ function issueHMACToken(secret: string, options: JITOptions, mfa = false, sat = 
     // Issued-at of the session this token speaks for. The Go API refuses it when the user's MFA
     // was reset after that moment, so a reset takes effect on the next call, not at cookie expiry.
     ...(sat > 0 ? { sat } : {}),
+    // The session's jti, not a per-token id: a BFF logout writes jti:rev:<jti>, which Go reads, so a logout voids
+    // every JIT token already minted for that session (contract §2/§4).
+    ...(jti ? { jti } : {}),
     iat: now,
     exp: now + TOKEN_TTL_S
   }));
@@ -78,16 +87,16 @@ function issueHMACToken(secret: string, options: JITOptions, mfa = false, sat = 
 // that session belongs to the same subject the token is for. Anything else (no request context,
 // cron/background callers, a different subject) yields false, which the Go API treats as "not
 // MFA-verified" and refuses for MFA-mandated principals (fail closed).
-async function sessionFor(sub: string): Promise<{ mfa: boolean; iat: number }> {
+async function sessionFor(sub: string): Promise<{ mfa: boolean; sat: number; jti: string }> {
   try {
     const { cookies } = await import("next/headers");
     const { verifySession, sessionCookieName } = await import("./auth");
     const jar = await cookies();
     const session = await verifySession(jar.get(sessionCookieName())?.value);
-    if (!session || session.email.toLowerCase() !== sub.toLowerCase()) return { mfa: false, iat: 0 };
-    return { mfa: session.mfa === true, iat: typeof session.iat === "number" ? session.iat : 0 };
+    if (!session || session.email.toLowerCase() !== sub.toLowerCase()) return { mfa: false, sat: 0, jti: "" };
+    return { mfa: session.mfa === true, sat: session.sat, jti: session.jti };
   } catch {
-    return { mfa: false, iat: 0 };
+    return { mfa: false, sat: 0, jti: "" };
   }
 }
 
@@ -127,24 +136,22 @@ export async function getJitToken(optionsOrSub?: string | JITOptions): Promise<s
   }
   if (secret && secret.length >= 32) {
     if (SERVICE_SUBJECTS.has(options.sub)) {
-      return issueHMACToken(secret, options, options.mfa ?? false, 0);
+      return issueHMACToken(secret, options, options.mfa ?? false, 0, "");
     }
-    if (options.sat !== undefined && options.sat > 0) {
-      return issueHMACToken(secret, options, options.mfa ?? false, options.sat);
+    // A user token needs BOTH the lineage's sat and the session's jti (Go: missing either -> 401 session_revoked).
+    if (options.sat !== undefined || options.jti !== undefined) {
+      if (!validSat(options.sat, Math.floor(Date.now() / 1000)) || !JTI_RE.test(options.jti ?? "")) {
+        throw new JitSessionUnavailableError();
+      }
+      return issueHMACToken(secret, options, options.mfa ?? false, options.sat, options.jti);
     }
     const sess = await sessionFor(options.sub);
     // Errors here propagate: falling through to another credential would hide a failed session check.
-    if (!(sess.iat > 0)) throw new JitSessionUnavailableError();
-    return issueHMACToken(secret, options, options.mfa ?? sess.mfa, sess.iat);
+    if (!validSat(sess.sat, Math.floor(Date.now() / 1000)) || !JTI_RE.test(sess.jti)) throw new JitSessionUnavailableError();
+    return issueHMACToken(secret, options, options.mfa ?? sess.mfa, sess.sat, sess.jti);
   }
 
-  try {
-    const tok = getRequiredEnv("VERCEL_OIDC_TOKEN");
-    return tok;
-  } catch (err) {
-    if (process.env.NEXT_PHASE === "phase-production-build") {
-      return "BUILD_TIME_DUMMY_TOKEN";
-    }
-    throw new Error("JIT credentials missing (VERCEL_OIDC_TOKEN and SENTINEL_JIT_SECRET)");
-  }
+  // No usable HMAC secret. There is no other credential: the former VERCEL_OIDC_TOKEN fallback could only ever be
+  // refused by the Go API (it verifies HS256 JIT tokens only), so it is gone (contract F1). Fail closed.
+  throw new Error("JIT credentials missing (SENTINEL_JIT_SECRET unset or shorter than 32 bytes)");
 }

@@ -156,16 +156,23 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   // ── Step 5: Single-use rotation ──────────────────────────────────────────────
-  // Tokens carry the ORIGINAL authentication time and are capped at the deadline.
+  // Tokens carry the ORIGINAL authentication time and are capped at the deadline. The lineage's sat is copied
+  // unchanged into both tokens (and from the access token into every JIT token): re-stamping it here would let a
+  // session born before a Go cut-off be renewed into one that Go accepts.
+  const lineageSat = payload.sat;
+  if (lineageSat === undefined) {
+    await deleteRefreshToken(token).catch(() => {});
+    return refuse({ error: "session_revoked" }, 401, payload.email);
+  }
   let newRefreshToken: string;
   try {
-    newRefreshToken = await signRefreshToken(payload.email, role, tenantId, mfa, notBefore, payload.at);
+    newRefreshToken = await signRefreshToken(payload.email, role, tenantId, mfa, notBefore, payload.at, lineageSat);
   } catch {
     // The account's session cut-off (notBefore) is at or past this session's deadline: nothing can be issued.
     await deleteRefreshToken(token).catch(() => {});
     return refuse({ error: "session_lifetime_exceeded", reason: "absolute_lifetime_exceeded" }, 401, payload.email);
   }
-  const newAccessToken  = await signSession(payload.email, role, tenantId, ua, mustReset, mfa, mfaEnrol, notBefore, deadline);
+  const newAccessToken  = await signSession(payload.email, role, tenantId, ua, mustReset, mfa, mfaEnrol, notBefore, deadline, lineageSat);
 
   // Store the new token first: if Redis is down here nothing has been consumed and the caller can simply retry.
   try {
