@@ -1,7 +1,7 @@
 import { recordServerAuditEvent } from "@/lib/server-audit";
 import { type Role, signSession, signRefreshToken, sessionCookieName, sessionCookieOptions, refreshCookieName, refreshCookieOptions } from "@/lib/auth";
 import { verifyPassword, touchLogin } from "@/lib/users";
-import { verifyViaGo } from "@/lib/identity-client";
+import { verifyViaGo, isIdentityServiceUnavailable } from "@/lib/identity-client";
 import { checkLimit, recordFailure, clearOnSuccess } from "@/lib/rate-limit";
 import { resolveClientIp, UNATTRIBUTED } from "@/lib/client-ip";
 import { verifyMFAToken } from "@/lib/mfa";
@@ -246,7 +246,16 @@ export async function POST(req: Request): Promise<Response> {
         headers: authCookieHeaders(rid, accessToken, refreshToken),
       }
     );
-  } catch {
+  } catch (err) {
+    // The identity service could not answer (5xx, 429, timeout, unreachable): retryable, not an internal error.
+    // The upstream status is logged server-side only.
+    if (isIdentityServiceUnavailable(err)) {
+      console.error(`[auth/login] rid=${rid} identity service unavailable (upstream ${err.upstreamStatus || "no response"})`);
+      return new Response(
+        JSON.stringify({ error: "identity_unavailable", message: "Sign-in is temporarily unavailable. Try again shortly." }),
+        { status: 503, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "Retry-After": "5", "X-Request-ID": rid } }
+      );
+    }
     // NEVER expose internal error messages to the client — log server-side only
     console.error(`[auth/login] rid=${rid} internal error`);
     return new Response(

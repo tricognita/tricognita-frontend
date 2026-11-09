@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { verifySession, sessionCookieName } from "@/lib/auth";
-import { getJitToken } from "@/lib/jit-token";
+import { getJitToken, isJitSessionUnavailable } from "@/lib/jit-token";
 import { GO_API } from "@/lib/jit-secret";
 import { invalidPathParam, upstreamSegments } from "@/lib/upstream-path";
 
@@ -27,7 +27,14 @@ async function handleProxy(req: NextRequest, path?: string[]) {
   const segments = upstreamSegments(path);
   if (segments === null) return invalidPathParam();
 
-  const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role, sat: session.sat, jti: session.jti, mfa: session.mfa === true });
+  let token: string;
+  try {
+    token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role, sat: session.sat, jti: session.jti, mfa: session.mfa === true });
+  } catch (e) {
+    // Same mapping as lib/bff-upstream.ts: the session could not be vouched for (503, retryable), never a 500.
+    if (isJitSessionUnavailable(e)) return Response.json({ error: "session_check_unavailable" }, { status: 503, headers: { "Retry-After": "5" } });
+    throw e;
+  }
   const endpoint = segments.join("/");
   const fullPath = `/api/guard/${endpoint}`;
   const targetUrl = `${GO_API}${fullPath}`;

@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 import { cookies } from "next/headers";
 import { verifySession, sessionCookieName } from "@/lib/auth";
 import { secretOrError, GO_API } from "@/lib/jit-secret";
-import { getJitToken } from "@/lib/jit-token";
+import { getJitToken, isJitSessionUnavailable } from "@/lib/jit-token";
 import { relayAriaStream } from "@/lib/aria-stream";
 
 export async function GET(): Promise<Response> {
@@ -12,7 +12,14 @@ export async function GET(): Promise<Response> {
   if (!session) return Response.json({ error: "authentication_required" }, { status: 401 });
   const check = secretOrError();
   if (check instanceof Response) return check;
-  const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role, sat: session.sat, jti: session.jti, mfa: session.mfa === true });
+  let token: string;
+  try {
+    token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role, sat: session.sat, jti: session.jti, mfa: session.mfa === true });
+  } catch (e) {
+    // Same mapping as lib/bff-upstream.ts: the session could not be vouched for (503, retryable), never a 500.
+    if (isJitSessionUnavailable(e)) return Response.json({ error: "session_check_unavailable" }, { status: 503, headers: { "Retry-After": "5" } });
+    throw e;
+  }
   try {
     const res = await fetch(`${GO_API}/api/aria/stream`, {
       headers: { Authorization: `Bearer ${token}`, Accept: "text/event-stream" },

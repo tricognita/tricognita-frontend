@@ -69,6 +69,10 @@ GOENV=(RLS_ENFORCE=true REDIS_FAIL_OPEN=true DATABASE_URL="$E2E_DB_APP_URL" ADMI
 # this, Go has no revocation store and a captured token outlives sign-out (spec 32f catches that).
 if [ -n "${E2E_REDIS_REST_URL:-}" ]; then
   GOENV+=(UPSTASH_REDIS_REST_URL="$E2E_REDIS_REST_URL" UPSTASH_REDIS_REST_TOKEN="$E2E_REDIS_REST_TOKEN")
+  # With Redis, Go switches to its Redis fixed-window limiter (per minute, per IP). Every request in this harness comes
+  # from 127.0.0.1, so its production defaults throttle the whole suite (run 2: cascading 429s from spec 50 on). Raised
+  # here for the disposable stack only, like IP_RATE_LIMIT_RPS above. No E2E test asserts a Go 429 (BFF limiters only).
+  GOENV+=(RL_IP_LIMIT=100000 RL_READ_LIMIT=100000 RL_WRITE_LIMIT=100000)
 fi
 # first run: create the platform ADMIN (explicit audited command; refuses if one exists)
 if [ "$(PGPASSWORD=$(cat "$S/pgpw") psql -h 127.0.0.1 -p "$PGP" -U postgres -d tri -tAc "select count(*) from users where role='ADMIN'")" = "0" ]; then

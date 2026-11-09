@@ -1,0 +1,61 @@
+import { test, beforeEach, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+
+// lib/identity-client imports Next's `server-only` guard; neutralise it for this file only (as lib/jit-token-sat.test.ts).
+const nodeRequire = createRequire(join(process.cwd(), "package.json"));
+const serverOnly = nodeRequire.resolve("server-only");
+nodeRequire.cache[serverOnly] = { id: serverOnly, filename: serverOnly, loaded: true, exports: {}, children: [], paths: [] } as unknown as NodeModule;
+
+// Synthetic values only.
+process.env.SENTINEL_JIT_SECRET ??= "x".repeat(48);
+process.env.SESSION_SECRET ??= "s".repeat(48);
+process.env.BOOTSTRAP_RESET_TOKEN ??= "b".repeat(32);
+process.env.SENTINEL_API_URL ??= "http://127.0.0.1:1";
+process.env.DEMO_ADMIN_PASSWORD ??= "d".repeat(16);
+process.env.INTERNAL_SERVICE_KEY = "synthetic-internal-key-for-tests";
+
+const ic = nodeRequire("./lib/identity-client.ts") as typeof import("./identity-client");
+
+const realFetch = globalThis.fetch;
+function answer(status: number, body: unknown = {}) {
+  globalThis.fetch = (async () => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } })) as typeof fetch;
+}
+beforeEach(() => { globalThis.fetch = realFetch; });
+afterEach(() => { globalThis.fetch = realFetch; });
+
+// Regression: a Go 429/5xx during sign-in made /api/auth/login answer 500 internal_error (E2E run 2, 2026-11-09).
+test("verify: 429 and every 5xx are 'identity unavailable' (retryable), carrying the upstream status for logs", async () => {
+  for (const status of [429, 500, 502, 503, 504]) {
+    answer(status, { error: "x" });
+    await assert.rejects(ic.verifyViaGo("a@x.test", "pw"), (e) => ic.isIdentityServiceUnavailable(e) && e.upstreamStatus === status, String(status));
+  }
+});
+
+test("verify: a transport failure or timeout is 'identity unavailable', not an internal error", async () => {
+  globalThis.fetch = (async () => { throw new DOMException("timed out", "TimeoutError"); }) as typeof fetch;
+  await assert.rejects(ic.verifyViaGo("a@x.test", "pw"), (e) => ic.isIdentityServiceUnavailable(e) && e.upstreamStatus === 0);
+  globalThis.fetch = (async () => { throw new TypeError("fetch failed"); }) as typeof fetch;
+  await assert.rejects(ic.verifyViaGo("a@x.test", "pw"), (e) => ic.isIdentityServiceUnavailable(e));
+});
+
+test("verify: wrong credentials stay a refusal, and an unexpected 4xx stays an internal error (not masked as an outage)", async () => {
+  answer(401, { error: "invalid_credentials" });
+  assert.deepEqual(await ic.verifyViaGo("a@x.test", "pw"), { kind: "invalid_credentials" });
+  answer(401, { error: "invalid_mfa_code" });
+  assert.deepEqual(await ic.verifyViaGo("a@x.test", "pw", "123456"), { kind: "invalid_mfa_code" });
+  answer(400, { error: "bad_request" });
+  await assert.rejects(ic.verifyViaGo("a@x.test", "pw"), (e) => e instanceof Error && !ic.isIdentityServiceUnavailable(e));
+});
+
+test("profile: 404 is 'no such active account'; 429/5xx/transport failure are 'identity unavailable'", async () => {
+  answer(404, { error: "not_found" });
+  assert.equal(await ic.getProfileViaGo("a@x.test"), null);
+  for (const status of [429, 503]) {
+    answer(status);
+    await assert.rejects(ic.getProfileViaGo("a@x.test"), (e) => ic.isIdentityServiceUnavailable(e), String(status));
+  }
+  globalThis.fetch = (async () => { throw new TypeError("fetch failed"); }) as typeof fetch;
+  await assert.rejects(ic.getProfileViaGo("a@x.test"), (e) => ic.isIdentityServiceUnavailable(e));
+});

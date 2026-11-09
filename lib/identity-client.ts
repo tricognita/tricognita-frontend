@@ -3,6 +3,35 @@ import { GO_API } from "@/lib/jit-secret";
 import type { Role } from "@/lib/auth";
 
 /**
+ * The Go identity service could not give an answer (5xx, 429, network error, timeout). Never a sign-in, never a
+ * sign-out: callers answer 503 + Retry-After. `upstreamStatus` is for server-side logs only (0 = no HTTP answer).
+ */
+export class IdentityServiceUnavailableError extends Error {
+  constructor(readonly upstreamStatus: number, detail = "") {
+    super(`identity_service_unavailable: ${upstreamStatus || detail || "no response"}`);
+    this.name = "IdentityServiceUnavailableError";
+  }
+}
+
+export function isIdentityServiceUnavailable(err: unknown): err is IdentityServiceUnavailableError {
+  return err instanceof Error && err.name === "IdentityServiceUnavailableError";
+}
+
+/** fetch() for the identity service: a transport failure or timeout is "unavailable", not an internal error. */
+async function identityFetch(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (err) {
+    throw new IdentityServiceUnavailableError(0, err instanceof Error ? err.name : "fetch_failed");
+  }
+}
+
+/** 5xx and 429 mean the service is down or shedding load: retryable unavailability. */
+function isUnavailableStatus(status: number): boolean {
+  return status >= 500 || status === 429;
+}
+
+/**
  * lib/identity-client.ts — Milestone F / F1.4 (Option B).
  *
  * Verifies credentials against the Go Identity API instead of the legacy BFF
@@ -44,7 +73,7 @@ export async function verifyViaGo(email: string, password: string, mfaCode?: str
   const key = process.env.INTERNAL_SERVICE_KEY;
   if (!key) throw new Error("INTERNAL_SERVICE_KEY not configured");
 
-  const res = await fetch(`${GO_API}/api/internal/auth/verify`, {
+  const res = await identityFetch(`${GO_API}/api/internal/auth/verify`, {
     method: "POST",
     headers: { Authorization: `Internal ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({ email, password, ...(mfaCode ? { mfa_code: mfaCode } : {}) }),
@@ -60,7 +89,8 @@ export async function verifyViaGo(email: string, password: string, mfaCode?: str
     const d = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     return d.error === "invalid_mfa_code" ? { kind: "invalid_mfa_code" } : { kind: "invalid_credentials" };
   }
-  // 5xx, including 503 mfa_unavailable: never a login, never a guess.
+  // 5xx (including 503 mfa_unavailable) and 429: never a login, never a guess; retryable.
+  if (isUnavailableStatus(res.status)) throw new IdentityServiceUnavailableError(res.status);
   if (!res.ok) throw new Error(`identity verify upstream ${res.status}`);
 
   const d = (await res.json()) as Record<string, unknown>;
@@ -112,7 +142,7 @@ export async function getProfileViaGo(email: string): Promise<GoProfile | null> 
   const key = process.env.INTERNAL_SERVICE_KEY;
   if (!key) throw new Error("INTERNAL_SERVICE_KEY not configured");
 
-  const res = await fetch(
+  const res = await identityFetch(
     `${GO_API}/api/internal/auth/profile?email=${encodeURIComponent(email)}`,
     {
       method: "GET",
@@ -125,6 +155,7 @@ export async function getProfileViaGo(email: string): Promise<GoProfile | null> 
   );
 
   if (res.status === 404) return null;
+  if (isUnavailableStatus(res.status)) throw new IdentityServiceUnavailableError(res.status);
   if (!res.ok) throw new Error(`identity profile upstream ${res.status}`);
 
   const d = (await res.json()) as Record<string, unknown>;
