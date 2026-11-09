@@ -25,11 +25,11 @@ const b64 = (x: Buffer | string) => (typeof x === "string" ? Buffer.from(x) : x)
 const decode = (t: string): Json => JSON.parse(Buffer.from(t.split(".")[0], "base64url").toString());
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function mintRefresh(email: string, o: { at: number | null; iat?: number; exp?: number }): string {
+function mintRefresh(email: string, o: { at: number | null; iat?: number; exp?: number; sat?: number }): string {
   const iat = o.iat ?? nowSec();
   const payload = b64(JSON.stringify({
     email, role: "VIEWER", tenantId: PERSONAS.adminA.tenant, jti: randomBytes(16).toString("hex"),
-    iat, exp: o.exp ?? iat + 7 * DAY, ...(o.at === null ? {} : { at: o.at }),
+    iat, exp: o.exp ?? iat + 7 * DAY, ...(o.at === null ? {} : { at: o.at }), ...(o.sat === undefined ? {} : { sat: o.sat }),
   }));
   return `${payload}.${b64(createHmac("sha256", `${SECRET}:refresh`).update(payload).digest())}`;
 }
@@ -103,7 +103,10 @@ test("the last seconds: a rotation just inside the deadline works but is capped 
   const at = nowSec() - ABS + 15; // 15 seconds of the session left
   const deadline = at + ABS;
   const issuedAt = decode(await cookieValue(u.client, "trico_refresh")).iat; // never earlier than the account's session cut-off
-  const tok = mintRefresh(u.email, { at, iat: issuedAt, exp: deadline });
+  // sat: the lineage's authentication time for the Go cut-off. A real lineage never signs in before its account's
+  // cut-off (sat = max(sign-in, sessions_valid_after)); this fabricated one is aged by `at` only, so it carries the
+  // cut-off-compliant sat explicitly (without it, sat = at would precede this new account's cut-off and be voided).
+  const tok = mintRefresh(u.email, { at, iat: issuedAt, exp: deadline, sat: issuedAt });
   await register(tok, u.email);
   const c = await newClient();
   const r = await c.post("/api/auth/refresh", { headers: { Cookie: `trico_refresh=${tok}` }, data: {} });
@@ -112,6 +115,8 @@ test("the last seconds: a rotation just inside the deadline works but is capped 
   const accessTok = setCookies(r, "trico_session")!;
   const p = decode(refreshed);
   expect(p.at, "the original authentication time survives").toBe(at);
+  expect(p.sat, "the lineage's sat survives rotation unchanged (Go contract F3)").toBe(issuedAt);
+  expect(decode(accessTok).sat, "the new access token carries the same lineage sat").toBe(issuedAt);
   expect(p.exp, "the new refresh token ends at the deadline, not 7 days from now").toBe(deadline);
   expect(decode(accessTok).exp, "the access token cannot outlive the deadline").toBeLessThanOrEqual(deadline);
 

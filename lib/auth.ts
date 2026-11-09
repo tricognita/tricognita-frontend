@@ -327,10 +327,12 @@ export async function verifyRefreshToken(token: string | undefined): Promise<Ref
     if (!payload.email || !payload.role || !payload.tenantId || !payload.exp || !payload.jti) return null;
     if (!ROLES.includes(payload.role as Role)) return null;
     if (payload.exp < Math.floor(Date.now() / 1000)) return null;
-    // Tokens issued before `sat` existed: the original authentication time `at` is the lineage's sat.
-    if (payload.sat === undefined && payload.at !== undefined) payload.sat = payload.at;
     // Present but unusable (malformed, milliseconds, in the future): not a refresh token.
     if (payload.sat !== undefined && !validSat(payload.sat, payload.iat)) return null;
+    // Tokens issued before `sat` existed: the original authentication time `at` is the lineage's sat. Not validated
+    // here: a missing or future `at` is refused by the absolute-lifetime rule with its own reason, and a lineage whose
+    // `at` precedes the account's cut-off is refused by decideRefresh.
+    if (payload.sat === undefined && typeof payload.at === "number") payload.sat = payload.at;
     return payload as RefreshPayload;
   } catch {
     return null;

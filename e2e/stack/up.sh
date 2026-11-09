@@ -65,6 +65,11 @@ GOENV=(RLS_ENFORCE=true REDIS_FAIL_OPEN=true DATABASE_URL="$E2E_DB_APP_URL" ADMI
   INTERNAL_SERVICE_KEY="$INTERNAL_SERVICE_KEY" SENTINEL_JIT_SECRET="$SENTINEL_JIT_SECRET"
   IDENTITY_MFA_KEYS="$IDENTITY_MFA_KEYS" CREDENTIAL_MASTER_KEY="$CREDENTIAL_MASTER_KEY" MIGRATE_ON_BOOT=false PORT="$APIP"
   IP_RATE_LIMIT_RPS=1000 IP_RATE_LIMIT_BURST=5000)
+# Go and the BFF must share ONE Redis (contract §9.3): the BFF's sign-out writes jti:rev:<jti> and Go reads it. Without
+# this, Go has no revocation store and a captured token outlives sign-out (spec 32f catches that).
+if [ -n "${E2E_REDIS_REST_URL:-}" ]; then
+  GOENV+=(UPSTASH_REDIS_REST_URL="$E2E_REDIS_REST_URL" UPSTASH_REDIS_REST_TOKEN="$E2E_REDIS_REST_TOKEN")
+fi
 # first run: create the platform ADMIN (explicit audited command; refuses if one exists)
 if [ "$(PGPASSWORD=$(cat "$S/pgpw") psql -h 127.0.0.1 -p "$PGP" -U postgres -d tri -tAc "select count(*) from users where role='ADMIN'")" = "0" ]; then
   env "${GOENV[@]}" BOOTSTRAP_ADMIN_EMAIL="$E2E_PLATFORM_EMAIL" BOOTSTRAP_ADMIN_PASSWORD="$E2E_PLATFORM_BOOT_PW" "$S/tri-api" -bootstrap-admin >"$S/bootstrap.log" 2>&1 || { tail -3 "$S/bootstrap.log" >&2; exit 1; }
