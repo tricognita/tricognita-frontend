@@ -1,16 +1,67 @@
-# Frontend auth hardening and Go integration: handoff (2026-11-08/09)
+# Frontend auth hardening and Go integration: handoff (2026-11-08/09, updated 2026-11-11)
 
 | | |
 |---|---|
 | Repository | `NITHISH282620/tricognita-frontend` (**private**). The public `tricognita/tricognita-frontend` was not touched |
 | Branch | `claude/frontend-auth-hardening-2026-11-08` |
 | Base | `rc/private-beta-frontend-2026-11-08` @ `3b36b81ba481ff58f2abf3cf024d1548eabe18b2` |
-| Head | the commit adding this document (its parent `a9258520b3f07d4c29c6c3cbf01f8cd4df19f417` is the tree verified by E2E run 4; this document is the only later change). The full head SHA is in the PR |
-| Backend tested against | local merge of PR #71 (`4996d08a`) + PR #72 (`e736fc4f`) = `bfa12019` (local branch `local/go-71-plus-72-2026-11-08`; neither PR modified) |
+| **Current frontend release candidate** | `a7103c8d291e9a78a65ba6f82971c040a07b3692` (open-redirect fix) plus the documentation-only commit carrying this update. See §0 |
+| **Current backend release candidate** | `246dabfcaa156d2cf6f421fc98cfda0e8240c155`, branch `fix/staging-security-readiness-2026-11-11` on `tricognita/tricognita` (private); image `tricognita-api:rc-246dabfcaa15` = `sha256:57ceef7e3f9338c174a774c75b8bb09fca162382b3fb3c959fcdc3ae59dfb477`. See §0 |
+| Original head (2026-11-09) | `e7e5c45862efd93ef63962c5bb77fae343a2f154`, the commit that added this document; its parent `a9258520b3f07d4c29c6c3cbf01f8cd4df19f417` is the tree verified by E2E run 4 |
+| Backend tested against (2026-11-08/09, historical) | local merge of PR #71 (`4996d08a`) + PR #72 (`e736fc4f`) = `bfa12019` (local branch `local/go-71-plus-72-2026-11-08`; neither PR modified). Later runs used newer backends: §0 |
 | Production decision | **NO-GO** (section 9) |
 
 Nothing was deployed. No production Redis, database or secret was read or written. `tricognita:email:logs` and
 `tricognita:datasets:v1` are untouched.
+
+## 0. Update 2026-11-11: current release candidates and later verification
+
+Sections 1-10 below are the 2026-11-08/09 record and are kept as written; where a statement there is superseded, it
+carries a pointer here. Evidence files are under `artifacts/work-2026-10-19/evidence/D/` on the founder's machine.
+
+**Authenticated E2E history** (all: real Go API, disposable Postgres 16 + Redis shared with the BFF, 221 tests):
+
+| Date (UTC) | Frontend | Backend | Result | Evidence |
+|---|---|---|---|---|
+| 2026-11-09 07:16 ("run 4") | tree `a9258520` | `bfa12019` (local #71+#72 merge) | 221 passed, exit 0 | `run-auth-2026-11-08.e2e4.log` (first line records the tree) |
+| 2026-11-09 09:17 | `e7e5c45` | `7f339236` (`release/staging-api-2026-11-09`: #71 + #72 + #75) | 221 passed, exit 0 | `run-staging-rc-7f339236.e2e.log`. The log has no SHA header; the frontend SHA is inferred: `e7e5c45` was the branch head from 07:31 on 11-09 until `a7103c8` on 11-11 |
+| 2026-11-11 10:37 | `a7103c8` | `e445d1aa` | 221 passed, exit 0 | `run-sec-readiness-2026-11-11.e2e.log` (first line records both SHAs) |
+
+**No E2E run used backend `246dabfc` itself.** `246dabfc` differs from `e445d1aa` only in `Dockerfile` (the Go builder
+pin 1.26.10 -> 1.26.11, for GO-2026-6859); the E2E stack builds the API from source with go1.26.10. The application
+source tested on 11-11 is therefore identical to the candidate's, but the go1.26.11 binary was exercised by the Go
+suite, not by Playwright.
+
+**Backend candidate `246dabfc`** (`e445d1aa` + the toolchain bump), verified:
+- Migration 043: audit_logs strict tenant isolation (NULL/blank tenant rows no longer visible to every tenant; new
+  tenant-less rows refused for every role; existing rows not rewritten; slug `system` reserved).
+- `sentinel-api -migrate-only`: owner DDL applied by the release binary itself (same schema as the CI chain).
+- D4 (section 1) **closed**: `TestActualFrontendMinter_AgainstGo` runs the real minter built from this branch
+  (`FRONTEND_DIR` -> `scripts/ci/build-bff-minter.sh`) and is now a strict acceptance test: accepted for a Postgres user
+  with the session's `sat` + `jti`, and the minter refuses to mint without them.
+- Full Go suite on `246dabfc` with go1.26.11, PostgreSQL 18 (Neon's version), `-race`, real minter: exit 0, 1834
+  passed, 0 failed, 0 data races; 11 skipped (10 live AWS/Azure without credentials, 1 schema-impossible).
+  Evidence: `go-full-pg18-go12611-246dabfc.txt`.
+- Image built from exactly `246dabfc` (`git archive`), go1.26.11, revision embedded in the binary; provenance:
+  `release-provenance-246dabfc.txt`.
+- govulncheck on the backend: GO-2026-6859 (net/http, reachable) **fixed** by go1.26.11; GO-2026-6909 (SAML)
+  unchanged: unreachable (all SSO routes answer 501 before any SAML code), SAML must stay disabled (§7).
+
+**Frontend candidate `a7103c8`:**
+- Fixes a post-login **open redirect**: `?next=/%09/evil.com` (tab/newline is stripped by browsers) sent a freshly
+  signed-in user to another origin. `lib/safe-next.ts` + regression tests `lib/contracts/safe-next.test.ts`.
+- `tsc` exit 0; eslint 0 errors, 30 warnings (unchanged); unit 670 passed / 2 failed and identity 33 passed / 5
+  failed, the failures identical on the untouched baseline `3b36b81`; `next build` exit 0, 114/114 pages
+  (`build-fe-a7103c8.log`); gitleaks clean.
+- `npm audit --omit=dev` (2026-11-11): **2 low** (`fast-xml-parser` via `@aws-sdk/client-ses`, GHSA-474x-hrwr-fgx4,
+  quadratic CPU on XML returned by AWS SES; compatible fix available, not applied in this RC). This supersedes the
+  "0 vulnerabilities" result in §6. Dev tooling: 4 high, 9 moderate, 4 low.
+
+**Still NO-GO for production and for private testers** until: the staging Neon branch exists and is provisioned with
+`evidence/D/staging-db-provision.sh` v2 (pinned to `246dabfc` / `rc-246dabfcaa15`; the 2026-11-09 v1 instructions are
+superseded), the image is pushed and its digest verified, staging is deployed and smoke-tested, AWS/Azure are validated
+or explicitly excluded, and the founder-only checks in §9 are done. Stripe billing stays disabled (no event-id
+idempotency, no cancellation handling, unknown emails create user rows).
 
 ## 1. Backend contract: verified, and where code and docs disagree
 
@@ -24,7 +75,7 @@ implementing:
 | D1 | PR #72 does not contain PR #71's token enforcement (`sat` bounds, `jti` required) | #72 alone accepts user tokens without `jti` | tested against the local #71+#72 merge |
 | D2 | The contract doc analyses the monorepo frontend (PR #70), not this RC | This RC already sent `sat`, but as the cookie's own `iat`, re-stamped on every refresh; it never sent `jti`; it kept an OIDC fallback | fixed to the contract (section 2) |
 | D3 | #72's matrix says `sat = session.iat`; #71's doc says `sat = max(now, sessions_valid_after)` at sign-in, unchanged through refresh | `session.iat` defeats the cut-off after any refresh | implemented #71's definition (matches Go's check) |
-| D4 | `TestActualFrontendMinter_AgainstGo` (#71) calls `getJitToken` without session `sat`/`jti`; `scripts/ci/build-bff-minter.sh` copies only `jit-token.ts` + `env.ts` | It cannot run the fixed minter (which now refuses to mint without both, and imports `lib/session-sat.ts`) | **backend follow-up**; E2E spec 32f is the replacement proof |
+| D4 | `TestActualFrontendMinter_AgainstGo` (#71) calls `getJitToken` without session `sat`/`jti`; `scripts/ci/build-bff-minter.sh` copies only `jit-token.ts` + `env.ts` | It cannot run the fixed minter (which now refuses to mint without both, and imports `lib/session-sat.ts`) | **backend follow-up**; E2E spec 32f is the replacement proof. **Closed 2026-11-11 (§0)** |
 | D5 | Go's anomaly lock (`anomaly.go`) and Redis rate limiter only act when Go has Redis; earlier harnesses gave Go none | Neither was ever exercised end to end before this run | harness now shares Redis; spec 50b pins the lock's scope; see B6 |
 
 ## 2. Changes (commits on the branch)
@@ -78,7 +129,7 @@ cut-off is refused at refresh, as Go would refuse its tokens.
 | Redis outage, BFF side | spec 91 (hung and refused Redis: 503 within a bound, recovery) | PASS (run 4) |
 | Production | BFF and Go on the **same** Upstash, `REVOCATION_FAIL_CLOSED` on both | **NOT VERIFIED** (founder-only, section 9) |
 
-## 6. Verification (final source tree)
+## 6. Verification (final source tree as of 2026-11-09; later runs in §0)
 
 | Authenticated E2E (final) | Result |
 |---|---|
@@ -97,9 +148,9 @@ cut-off is refused at refresh, as Go would refuse its tokens.
 | Integration (Go side) | PR #72 static BFF contract tests against this frontend; Go SSO + route inventory tests; DB-backed BFF contract + Redis outage tests | PASS / PASS (10) / PASS (13) |
 | Production build | `next build` | PASS (exit 0, 114/114 static pages) |
 | Secret scan | gitleaks 8.30.1 on `3b36b81..HEAD` + this document | PASS (no leaks) |
-| Runtime dependency audit | `npm audit --omit=dev` | PASS: 0 vulnerabilities |
+| Runtime dependency audit | `npm audit --omit=dev` | PASS: 0 vulnerabilities (2026-11-09; 2 low on 2026-11-11, see §0) |
 | Dev/build dependency audit | `npm audit` | 15 (4 high, 9 moderate, 2 low), all dev tooling. A **non-forced** `npm audit fix` (lockfile only, within existing ranges, checked in a scratch copy) clears all 4 high -> 9 (8 moderate, 1 low); the remaining 9 need `eslint-config-next@15.5.29`, a semver-major downgrade, not acceptable for Next 16. **Not applied** in this RC (it would invalidate the verified dependency set); recommended as a separate, re-verified PR. A Dependabot branch `eslint-config-next-16.3.8` also exists on the mirror |
-| Go vulnerabilities | govulncheck v1.1.4 on the #71+#72 merge | 1 reachable-by-static-analysis (section 7); 3 in required modules, not called |
+| Go vulnerabilities | govulncheck v1.1.4 on the #71+#72 merge | 1 reachable-by-static-analysis (section 7); 3 in required modules, not called. On 2026-11-11 GO-2026-6859 (net/http) also appeared and is fixed in the current backend (§0) |
 
 ## 7. GO-2026-6909 (`github.com/crewjam/saml@v0.4.14`)
 
@@ -131,8 +182,8 @@ cut-off is refused at refresh, as Go would refuse its tokens.
    (fingerprints only), `_PREV` unset; no other token minters; staging login -> read -> logout -> replay check.
 2. **Deployment order**: this frontend must ship **before** the PR #71 Go build reaches an environment with
    `IDENTITY_SOURCE=postgres`; the reverse order answers 401 to every Postgres user.
-3. **Backend PRs**: #71 and #72 are separate drafts; this RC was verified only against their local merge. D4 (minter test
-   harness) is open. B3 (a subject with no users row is treated as a service principal) and B4 (replay headers are
+3. **Backend PRs**: #71 and #72 are separate drafts; this RC was first verified against their local merge (later backend candidates and runs: §0). D4 (minter test
+   harness) was open (closed 2026-11-11, §0). B3 (a subject with no users row is treated as a service principal) and B4 (replay headers are
    optional and unsent) are backend design decisions.
 4. **B6 (new, backend)**: Go's anomaly lock keys on client IP. All BFF->Go traffic shares Vercel's egress addresses, so
    5 authentication failures per minute from the BFF (e.g. a signing-secret mismatch during rotation) would lock
