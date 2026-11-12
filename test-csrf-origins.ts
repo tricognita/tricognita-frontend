@@ -8,7 +8,14 @@
  * lib/csrf-origins.ts directly — the exact logic middleware.ts's CSRF guard
  * is built from — never a mocked copy of it.
  */
-import { buildAllowedOrigins, isOriginAllowed, parseDevOrigins, PRODUCTION_ORIGINS } from "./lib/csrf-origins";
+import {
+  buildAllowedOrigins,
+  isOriginAllowed,
+  parseDevOrigins,
+  PRODUCTION_ORIGINS,
+  STAGING_ORIGIN,
+  stagingOrigins,
+} from "./lib/csrf-origins";
 
 let failures = 0;
 function check(name: string, cond: boolean) {
@@ -101,6 +108,47 @@ function check(name: string, cond: boolean) {
   check("wrong scheme rejected", !isOriginAllowed("https://localhost:3100", allowed));
   check("subdomain of an allowed host is not implicitly trusted", !isOriginAllowed("https://evil.tricognita.com", allowed));
   check("prefix match is not a match", !isOriginAllowed("https://tricognita.com.evil.com", allowed));
+}
+
+// ── staging origin: exact literal, explicit flag only, production list untouched ─
+{
+  const STG = "https://staging.tricognita.com";
+  const flagged = buildAllowedOrigins({ NODE_ENV: "production", TRICOGNITA_STAGING_ORIGIN: "true" });
+  check("staging: exact staging origin accepted when flag is true (production build)", isOriginAllowed(STG, flagged));
+  check("staging: production origins still accepted alongside", PRODUCTION_ORIGINS.every((o) => flagged.has(o)));
+  check("staging: allowlist is exactly production + 1", flagged.size === PRODUCTION_ORIGINS.length + 1);
+  check("staging: the exported constant is the literal staging origin", STAGING_ORIGIN === STG);
+
+  // negative: flag absent / any value other than the exact string "true"
+  check("staging: rejected with no flag (production)", !isOriginAllowed(STG, buildAllowedOrigins({ NODE_ENV: "production" })));
+  check("staging: rejected with no flag (bare env)", !isOriginAllowed(STG, buildAllowedOrigins({})));
+  for (const v of ["", "1", "TRUE", "True", " true", "true ", "yes", "false", "*"]) {
+    check(`staging: flag value ${JSON.stringify(v)} does not enable it`, !isOriginAllowed(STG, buildAllowedOrigins({ NODE_ENV: "production", TRICOGNITA_STAGING_ORIGIN: v })));
+  }
+  check("staging: stagingOrigins() is empty unless exactly true", stagingOrigins({ TRICOGNITA_STAGING_ORIGIN: "1" }).length === 0);
+
+  // negative: the flag enables ONE literal — no wildcard, no sibling, no lookalike
+  for (const o of [
+    "http://staging.tricognita.com",
+    "https://staging.tricognita.com:8443",
+    "https://staging.tricognita.com.evil.com",
+    "https://evil-staging.tricognita.com",
+    "https://api-staging.tricognita.com",
+    "https://a.staging.tricognita.com",
+    "https://preview.tricognita.com",
+    "https://evil.example.com",
+    "*",
+  ]) {
+    check(`staging flag on: ${o} still rejected`, !isOriginAllowed(o, flagged));
+  }
+
+  // the flag must not widen the production allowlist content, and CSRF_DEV_ORIGINS cannot add staging
+  const noFlag = buildAllowedOrigins({ NODE_ENV: "production" });
+  check("staging flag off: allowlist is exactly the production list", noFlag.size === PRODUCTION_ORIGINS.length && PRODUCTION_ORIGINS.every((o) => noFlag.has(o)));
+  const viaDev = buildAllowedOrigins({ NODE_ENV: "development", CSRF_DEV_ORIGINS: STG });
+  check("staging origin supplied via CSRF_DEV_ORIGINS is the dev path (not production)", isOriginAllowed(STG, viaDev));
+  const prodViaDev = buildAllowedOrigins({ NODE_ENV: "production", CSRF_DEV_ORIGINS: STG });
+  check("staging origin via CSRF_DEV_ORIGINS in production is ignored without the flag", !isOriginAllowed(STG, prodViaDev));
 }
 
 if (failures > 0) {

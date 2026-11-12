@@ -13,6 +13,15 @@ export const PRODUCTION_ORIGINS: readonly string[] = [
   "https://www.tricognita.com",
 ];
 
+// STAGING_ORIGIN is the one fixed origin of the separate staging deployment.
+// It is a literal, never derived from input: no wildcard, no parsing, no
+// operator-supplied value. It is trusted ONLY when the staging flag below is
+// exactly "true". Unlike CSRF_DEV_ORIGINS this is honoured under NODE_ENV=
+// production, because the staging Vercel project is itself a production build.
+// The production allowlist (PRODUCTION_ORIGINS) is never changed by it.
+export const STAGING_ORIGIN = "https://staging.tricognita.com";
+export const STAGING_ORIGIN_FLAG = "TRICOGNITA_STAGING_ORIGIN";
+
 /** The subset of process.env this module reads — a local type rather than
  * NodeJS.ProcessEnv itself, since ProcessEnv's index signature does not make
  * CSRF_DEV_ORIGINS a valid Pick key, and callers (including tests) should be
@@ -20,6 +29,16 @@ export const PRODUCTION_ORIGINS: readonly string[] = [
 export interface CsrfOriginEnv {
   NODE_ENV?: string;
   CSRF_DEV_ORIGINS?: string;
+  TRICOGNITA_STAGING_ORIGIN?: string;
+}
+
+/**
+ * stagingOrigins returns [STAGING_ORIGIN] only when TRICOGNITA_STAGING_ORIGIN
+ * is exactly the string "true" (not "1", not "TRUE", not " true"); otherwise
+ * nothing. It never returns anything but that one literal.
+ */
+export function stagingOrigins(env: CsrfOriginEnv): string[] {
+  return env.TRICOGNITA_STAGING_ORIGIN === "true" ? [STAGING_ORIGIN] : [];
 }
 
 /**
@@ -70,9 +89,10 @@ export function parseDevOrigins(env: CsrfOriginEnv): string[] {
 }
 
 /** buildAllowedOrigins is PRODUCTION_ORIGINS plus, outside production only,
- * whatever parseDevOrigins finds in CSRF_DEV_ORIGINS. */
+ * whatever parseDevOrigins finds in CSRF_DEV_ORIGINS, plus the single fixed
+ * staging origin when (and only when) the explicit staging flag is "true". */
 export function buildAllowedOrigins(env: CsrfOriginEnv = process.env): Set<string> {
-  return new Set([...PRODUCTION_ORIGINS, ...parseDevOrigins(env)]);
+  return new Set([...PRODUCTION_ORIGINS, ...parseDevOrigins(env), ...stagingOrigins(env)]);
 }
 
 /**
