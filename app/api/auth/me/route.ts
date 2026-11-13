@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
 import { verifySession, sessionCookieName } from "@/lib/auth";
 import { findByEmail } from "@/lib/users";
-import { getProfileViaGo } from "@/lib/identity-client";
+import { getProfileViaGo, identityFailureCategory, isIdentityServiceUnavailable } from "@/lib/identity-client";
+import { requestIdFor } from "@/lib/bff-log";
 import { sessionVoidedByReset } from "@/lib/mfa-enrol";
 import { clearedAuthCookieHeaders } from "@/lib/session-clear";
 import { revokeJti } from "@/lib/token-store";
@@ -9,7 +10,7 @@ import { revokeJti } from "@/lib/token-store";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(): Promise<Response> {
+export async function GET(req: Request): Promise<Response> {
   const jar = await cookies();
   const token = jar.get(sessionCookieName())?.value;
   const session = await verifySession(token);
@@ -26,12 +27,24 @@ export async function GET(): Promise<Response> {
     let profile;
     try {
       profile = await getProfileViaGo(session.email);
-    } catch {
+    } catch (err) {
       // The identity service (Go/Postgres) could not answer. That is an outage, NOT "you are signed out":
       // answering 401 here made every page tell a signed-in user they lacked access (or sent them to /login).
+      // One log line with a request id and a fixed failure category (never the upstream body, never the email), so
+      // an intermittent 503 can be traced to a timeout, a network failure or a Go 5xx after the fact.
+      const requestId = requestIdFor(req);
+      console.error(JSON.stringify({
+        ts: new Date().toISOString(),
+        level: "error",
+        msg: "identity_unavailable",
+        route: "/api/auth/me",
+        request_id: requestId,
+        category: identityFailureCategory(err),
+        upstream_status: isIdentityServiceUnavailable(err) ? err.upstreamStatus : null,
+      }));
       return Response.json(
-        { error: "identity_unavailable", message: "The identity service is not reachable right now. Your session is not affected; try again shortly." },
-        { status: 503, headers: { "Cache-Control": "no-store" } }
+        { error: "identity_unavailable", message: "The identity service is not reachable right now. Your session is not affected; try again shortly.", request_id: requestId },
+        { status: 503, headers: { "Cache-Control": "no-store", "X-Request-ID": requestId } }
       );
     }
     if (!profile) {

@@ -67,6 +67,11 @@ function generateRequestId(): string {
   return Math.random().toString(16).slice(2, 14);
 }
 
+/** The caller's X-Request-ID if it is short and safe, otherwise a fresh id (for routes not wrapped by withRequestContext). */
+export function requestIdFor(req: Request): string {
+  return pickRequestId(req);
+}
+
 function pickRequestId(req: Request): string {
   const incoming = req.headers.get(REQUEST_ID_HEADER);
   // Accept only short hex-ish ids; reject anything weird to avoid log injection.

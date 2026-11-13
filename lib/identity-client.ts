@@ -17,6 +17,22 @@ export function isIdentityServiceUnavailable(err: unknown): err is IdentityServi
   return err instanceof Error && err.name === "IdentityServiceUnavailableError";
 }
 
+/**
+ * Why an identity call failed, as a short fixed label for server-side logs (never shown to users, never containing
+ * the upstream body). Lets an operator tell a timeout from a network failure from a Go 5xx after the fact:
+ *   "timeout"              no answer within the deadline (AbortSignal.timeout)
+ *   "network"              no HTTP answer for another reason (DNS, TLS, connection reset, refused)
+ *   "upstream_<status>"    Go answered 5xx or 429
+ *   "internal"             anything else (e.g. missing configuration, an unexpected 4xx, a parse error)
+ */
+export function identityFailureCategory(err: unknown): string {
+  if (isIdentityServiceUnavailable(err)) {
+    if (err.upstreamStatus > 0) return `upstream_${err.upstreamStatus}`;
+    return /TimeoutError|AbortError/.test(err.message) ? "timeout" : "network";
+  }
+  return "internal";
+}
+
 /** fetch() for the identity service: a transport failure or timeout is "unavailable", not an internal error. */
 async function identityFetch(url: string, init: RequestInit): Promise<Response> {
   try {

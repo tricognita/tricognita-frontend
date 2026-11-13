@@ -59,3 +59,28 @@ test("profile: 404 is 'no such active account'; 429/5xx/transport failure are 'i
   globalThis.fetch = (async () => { throw new TypeError("fetch failed"); }) as typeof fetch;
   await assert.rejects(ic.getProfileViaGo("a@x.test"), (e) => ic.isIdentityServiceUnavailable(e));
 });
+
+// Diagnosability for /api/auth/me 503s (2026-11-12: one unexplained 503, logs expired before it could be traced).
+async function categoryOf(run: () => Promise<unknown>): Promise<string> {
+  try { await run(); } catch (e) { return ic.identityFailureCategory(e); }
+  return "no-error";
+}
+
+test("failure category: Go 5xx/429 carry their status", async () => {
+  for (const status of [429, 500, 503]) {
+    answer(status);
+    assert.equal(await categoryOf(() => ic.getProfileViaGo("a@x.test")), `upstream_${status}`);
+  }
+});
+
+test("failure category: a timeout is told apart from other transport failures", async () => {
+  globalThis.fetch = (async () => { throw new DOMException("The operation was aborted due to timeout", "TimeoutError"); }) as typeof fetch;
+  assert.equal(await categoryOf(() => ic.getProfileViaGo("a@x.test")), "timeout");
+  globalThis.fetch = (async () => { throw new TypeError("fetch failed"); }) as typeof fetch;
+  assert.equal(await categoryOf(() => ic.getProfileViaGo("a@x.test")), "network");
+});
+
+test("failure category: anything that is not identity unavailability is 'internal', never a status guess", () => {
+  assert.equal(ic.identityFailureCategory(new Error("INTERNAL_SERVICE_KEY not configured")), "internal");
+  assert.equal(ic.identityFailureCategory("not even an error"), "internal");
+});
