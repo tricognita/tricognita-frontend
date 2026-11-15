@@ -217,6 +217,12 @@ export const MUTATION_POLICY: Array<{ prefix: string; roles: Role[] }> = [
   // Switching an automated fix on for the organisation is an administrator's decision (the Go API also needs MFA).
   // Reading what is on or off is not here: it stays with the remediation read surface.
   { prefix: "/api/remediation/actions", roles: ["ADMIN"] },
+  // Connecting, editing or disconnecting a cloud account (stored credentials) is an administrator's decision
+  // (manageCloudAccounts). Testing an existing connection stays with the operator roles the read policy admits;
+  // the first matching entry wins, so the narrower /test prefix is listed before the general one. Found by the
+  // 2026-11-15 staging acceptance: a SECOPS POST /api/credentials reached the handler (400) instead of a 403.
+  { prefix: "/api/credentials/test", roles: ["ADMIN", "SECOPS", "SOC_LEAD", "DEVSECOPS", "RED_TEAMER", "FINOPS_ANALYST", "CLOUD_ENGINEER"] },
+  { prefix: "/api/credentials", roles: ["ADMIN"] },
 ];
 
 const SAFE_METHODS = new Set(["GET", "HEAD"]);

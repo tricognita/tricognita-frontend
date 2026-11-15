@@ -23,7 +23,7 @@ import { productRoleOf, PRODUCT_ROLE_LABEL } from "@/lib/domain";
  */
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { role, email, isLoading } = useSession();
+  const { role, email, isLoading, mfaEnabled } = useSession();
   const pathname = usePathname() ?? "";
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [signOutState, setSignOutState] = React.useState<"idle" | "working" | "failed">("idle");
@@ -114,6 +114,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </span>
               )}
               {!isLoading && productRole && <span>{PRODUCT_ROLE_LABEL[productRole]}</span>}
+              {/* The user's OWN sign-in security, one click from every page. The status is shown only when the server
+                  reported it (mfaEnabled is null while unknown); it is never guessed. */}
+              {!isLoading && email && (
+                <Link
+                  href={`${PRODUCT_BASE}/account/security`}
+                  aria-current={pathname === `${PRODUCT_BASE}/account/security` ? "page" : undefined}
+                  className="rounded-[var(--radius-tight)] border border-[var(--border-default)] px-2.5 py-1.5 text-[var(--text-xs)] text-[var(--fg-muted)] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)]"
+                >
+                  Account security
+                  {mfaEnabled === false && <span className="ml-1.5 text-[var(--status-warning)]">· two-step off</span>}
+                  {mfaEnabled === true && <span className="ml-1.5 text-[var(--status-success)]">· two-step on</span>}
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={() => void signOut()}

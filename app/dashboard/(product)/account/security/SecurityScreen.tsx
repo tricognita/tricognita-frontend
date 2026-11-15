@@ -204,6 +204,23 @@ export function SecurityScreen() {
             )}
           </VStack>
         </Card>
+
+        <Card>
+          <VStack gap="sm">
+            <h2 className="text-[var(--text-sm)] font-medium text-[var(--fg)]">About this setting</h2>
+            <p className="text-[var(--text-sm)] text-[var(--fg-muted)]">
+              This protects <strong className="text-[var(--fg)]">your Tricognita account</strong>: the code is asked for
+              when you sign in here. It is not the same as the identity controls under Controls (for example
+              &ldquo;Users have multi-factor authentication&rdquo;), which check the users of a connected cloud account,
+              not yours.
+            </p>
+            <p className="text-[var(--text-sm)] text-[var(--fg-muted)]">
+              Lost your phone? An administrator of your organisation can reset your two-step sign-in from the Users
+              page; you then sign in with your password and set it up again. Administrators cannot reset their own,
+              so keep the &ldquo;enter the key by hand&rdquo; value somewhere safe, such as a password manager.
+            </p>
+          </VStack>
+        </Card>
       </Section>
     </VStack>
   );

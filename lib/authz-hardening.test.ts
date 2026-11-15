@@ -113,7 +113,9 @@ test("only ADMIN may create or delete API keys", () => {
     }
   }
   // The reviewed set of mutating route families. Adding one is a decision, so it fails here until it is made on purpose.
-  assert.deepEqual(MUTATION_POLICY.map((p) => p.prefix).sort(), ["/api/alert-deliveries", "/api/alert-routes", "/api/api-keys", "/api/remediation/actions", "/api/reports"]);
+  // 2026-11-15 (founder decision: cloud-account credential administration is ADMIN only): /api/credentials added,
+  // with /api/credentials/test kept at the operator roles.
+  assert.deepEqual(MUTATION_POLICY.map((p) => p.prefix).sort(), ["/api/alert-deliveries", "/api/alert-routes", "/api/api-keys", "/api/credentials", "/api/credentials/test", "/api/remediation/actions", "/api/reports"]);
 });
 
 // ── 2a. Switching an automated fix on or off for the organisation ──────────
@@ -203,9 +205,14 @@ test("VIEWER, AUDITOR, CLIENT and DESIGNER cannot execute, approve, scan or reac
   for (const role of [...LOW, "DESIGNER"] as Role[]) {
     for (const [m, path] of DENIED_ACTIONS) assert.equal(roleMayCallApi(role, path, m), false, `${role} ${m} ${path}`);
   }
-  for (const [m, path] of DENIED_ACTIONS.filter(([, p]) => !p.includes("/aria/config"))) {
+  // SECOPS keeps the operational actions. Since 2026-11-15 (founder decision) connecting a cloud account is ADMIN only,
+  // matching manageCloudAccounts; SECOPS still reads credentials metadata and tests a connection.
+  const adminOnly = (m: string, p: string) => p.includes("/aria/config") || (m === "POST" && p === "/api/credentials");
+  for (const [m, path] of DENIED_ACTIONS.filter(([mm, p]) => !adminOnly(mm, p))) {
     assert.equal(roleMayCallApi("SECOPS", path, m), true, `SECOPS lost ${m} ${path}`);
   }
+  assert.equal(roleMayCallApi("SECOPS", "/api/credentials", "POST"), false, "SECOPS must not connect a cloud account");
+  assert.equal(roleMayCallApi("SECOPS", "/api/credentials/test/c-1", "POST"), true, "SECOPS lost the connection test");
 });
 
 // ── DESIGNER ───────────────────────────────────────────────────────────────

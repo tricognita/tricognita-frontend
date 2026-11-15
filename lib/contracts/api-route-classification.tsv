@@ -76,8 +76,8 @@
 /api/controls/x/history	GET=roles(10)	POST=roles(10)
 /api/controls/x/results	GET=roles(10)	POST=roles(10)
 /api/controls/x/verify	GET=roles(10)	POST=roles(10)
-/api/credentials	GET=roles(7)	POST=roles(7)
-/api/credentials/aws/external-id	GET=roles(7)	POST=roles(7)
+/api/credentials	GET=roles(7)	POST=ADMIN
+/api/credentials/aws/external-id	GET=roles(7)	POST=ADMIN
 /api/credentials/test	GET=roles(7)	POST=roles(7)
 /api/credentials/test/x	GET=roles(7)	POST=roles(7)
 /api/datasets	GET=ADMIN	POST=ADMIN	PLATFORM

@@ -39,10 +39,14 @@ import { ConnectAccountPanel } from "./ConnectAccountPanel";
 function AccountRow({
   account,
   mayManage,
+  mayVerify,
   onChanged,
 }: {
   account: CloudAccount;
+  /** Connection administration (re-check, disconnect): manageCloudAccounts, ADMIN only. */
   mayManage: boolean;
+  /** Starting a verification of the account: runVerification (operator roles, including SECOPS). */
+  mayVerify: boolean;
   onChanged: () => void;
 }) {
   const healthy = account.connection === "CONNECTED";
@@ -140,18 +144,24 @@ function AccountRow({
           </VStack>
         )}
 
-        {mayManage && (
+        {(mayManage || mayVerify) && (
           <VStack gap="xs">
             <HStack gap="sm" align="center" className="flex-wrap">
-              <Button size="sm" disabled={busy !== null} onClick={() => void verify()}>
-                Verify now
-              </Button>
-              <Button variant="secondary" size="sm" disabled={busy !== null} onClick={() => void recheck()}>
-                Re-check connection
-              </Button>
-              <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => setConfirming(true)}>
-                Disconnect
-              </Button>
+              {mayVerify && (
+                <Button size="sm" disabled={busy !== null} onClick={() => void verify()}>
+                  Verify now
+                </Button>
+              )}
+              {mayManage && (
+                <>
+                  <Button variant="secondary" size="sm" disabled={busy !== null} onClick={() => void recheck()}>
+                    Re-check connection
+                  </Button>
+                  <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => setConfirming(true)}>
+                    Disconnect
+                  </Button>
+                </>
+              )}
             </HStack>
             <div aria-live="polite" className="text-[var(--text-xs)]">
               {busy && <p className="text-[var(--fg-muted)]">{busy}…</p>}
@@ -201,6 +211,7 @@ export function CloudAccountsScreen() {
   }
 
   const mayManage = canDo(role, "manageCloudAccounts");
+  const mayVerify = canDo(role, "runVerification");
 
   return (
     <VStack gap="lg">
@@ -245,7 +256,7 @@ export function CloudAccountsScreen() {
               <ul className="flex flex-col gap-2">
                 {accountsByAttention(data).map((a) => (
                   <li key={a.id}>
-                    <AccountRow account={a} mayManage={mayManage} onChanged={accounts.refresh} />
+                    <AccountRow account={a} mayManage={mayManage} mayVerify={mayVerify} onChanged={accounts.refresh} />
                   </li>
                 ))}
               </ul>

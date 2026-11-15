@@ -50,6 +50,24 @@ test("alert delivery status is readable by any signed-in tenant role; redrive is
   assert.equal(roleMayCallApi(null, "/api/alert-deliveries"), false);
 });
 
+// Regression (staging acceptance 2026-11-15): SECOPS could POST /api/credentials past the edge.
+test("connecting, editing or disconnecting a cloud account is ADMIN only; reading and testing are not widened or narrowed", () => {
+  const operators = ["ADMIN", "SECOPS", "SOC_LEAD", "DEVSECOPS", "RED_TEAMER", "FINOPS_ANALYST", "CLOUD_ENGINEER"];
+  const others = ["AUDITOR", "VIEWER", "CLIENT"];
+  const id = "6f1e7c3a-0b6d-4c1f-9d55-1a2b3c4d5e6f";
+  for (const role of [...operators, ...others]) {
+    const admin = role === "ADMIN";
+    assert.equal(roleMayCallApi(role, "/api/credentials", "POST"), admin, `connect ${role}`);
+    assert.equal(roleMayCallApi(role, "/api/credentials", "DELETE"), admin, `disconnect ${role}`);
+    assert.equal(roleMayCallApi(role, `/api/credentials/${id}`, "DELETE"), admin, `disconnect by id ${role}`);
+    assert.equal(roleMayCallApi(role, `/api/credentials/${id}`, "PATCH"), admin, `edit ${role}`);
+    // Unchanged: the read and the connection test keep the operator read policy.
+    assert.equal(roleMayCallApi(role, "/api/credentials"), operators.includes(role), `read ${role}`);
+    assert.equal(roleMayCallApi(role, `/api/credentials/test/${id}`, "POST"), operators.includes(role), `test ${role}`);
+  }
+  assert.equal(requiresFreshLiveness("/api/credentials", "POST"), true);
+});
+
 test("every alert-delivery mutation forces a fresh liveness lookup; the read keeps the cache", () => {
   const redrive = "/api/alert-deliveries/6f1e7c3a-0b6d-4c1f-9d55-1a2b3c4d5e6f/redrive";
   assert.equal(requiresFreshLiveness(redrive, "POST"), true);
