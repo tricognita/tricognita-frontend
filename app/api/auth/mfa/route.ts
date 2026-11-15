@@ -5,6 +5,7 @@ import { generateMFASecret, verifyMFAToken } from "@/lib/mfa";
 import { cookies } from "next/headers";
 import { revokeJti, deleteRefreshToken } from "@/lib/token-store";
 import { clearedAuthCookieHeaders } from "@/lib/session-clear";
+import { withMfaCodeLimit } from "@/lib/mfa-attempts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -56,7 +57,18 @@ export async function POST(req: Request) {
       return Response.json({ error: "missing_fields" }, { status: 400 });
     }
     try {
-      const r = body.action === "enable" ? await mfaConfirm(session.email, body.code) : await mfaDisable(session.email, body.code);
+      const action = body.action;
+      const code = body.code;
+      // Same brute-force limit as the sign-in code check (lib/mfa-attempts.ts); a locked attempt never reaches Go.
+      const attempt = await withMfaCodeLimit(session.email, () =>
+        action === "enable" ? mfaConfirm(session.email, code) : mfaDisable(session.email, code));
+      if (attempt.limited) {
+        return Response.json(
+          { error: "rate_limited", retryAfterSeconds: attempt.retryAfterSeconds },
+          { status: 429, headers: { "Retry-After": String(attempt.retryAfterSeconds) } },
+        );
+      }
+      const r = attempt.result;
       if (r !== "ok") return Response.json({ error: "invalid_code" }, { status: 400 });
       // An enrolment-only session (after an MFA reset) was minted without a second factor, so it can
       // never carry the `mfa` claim the Go API now requires. End it: the user signs in again with a code.

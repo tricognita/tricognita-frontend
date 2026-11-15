@@ -33,6 +33,7 @@ const MESSAGES: Record<MfaFailure, string> = {
   already_enabled: "Two-step sign-in is already on for this account.",
   unavailable: "Two-step sign-in is temporarily unavailable. Nothing was changed. Try again shortly.",
   unauthenticated: "Your session has ended. Sign in again.",
+  rate_limited: "Too many codes were not accepted. Nothing was changed. Wait a few minutes, then try the current code.",
   error: "Something went wrong and nothing was changed.",
 };
 
@@ -146,14 +147,21 @@ export function SecurityScreen() {
             {mfaEnabled === false && setup && (
               <form onSubmit={(e) => submit(e, "confirm")} className="flex flex-col gap-3">
                 <ol className="list-decimal pl-5 text-[var(--text-sm)] text-[var(--fg-muted)] space-y-1">
-                  <li>Open an authenticator app and add an account by scanning this code.</li>
-                  <li>Enter the 6-digit code it shows to confirm.</li>
+                  <li>
+                    Open an authenticator app (Google Authenticator, Microsoft Authenticator or any standard TOTP app),
+                    tap <strong className="text-[var(--fg)]">+</strong> and scan this code.
+                  </li>
+                  <li>Enter the 6-digit code it shows to confirm. Nothing changes until a code is accepted.</li>
                 </ol>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={setup.qr} alt="QR code for your authenticator app" width={180} height={180} className="bg-white p-2 rounded" />
                 <details>
                   <summary className="cursor-pointer text-[var(--text-xs)] text-[var(--fg-muted)]">Can't scan? Enter the key by hand</summary>
                   <code className="block mt-1 break-all text-[var(--text-sm)] text-[var(--fg)]">{setup.secret}</code>
+                  <p className="mt-1 text-[var(--text-xs)] text-[var(--fg-muted)]">
+                    In the app choose &ldquo;Enter a setup key&rdquo;, give it a name such as Tricognita, paste this key
+                    and keep the type <strong className="text-[var(--fg)]">Time based</strong>.
+                  </p>
                 </details>
                 <label className="flex flex-col gap-1">
                   <span className={LABEL}>6-digit code</span>
