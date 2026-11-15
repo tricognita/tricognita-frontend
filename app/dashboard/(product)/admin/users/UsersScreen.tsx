@@ -191,7 +191,7 @@ function UserCard({ user, selfEmail, role, onChanged }: { user: UserRow; selfEma
           open={confirmingMfa}
           onClose={() => setConfirmingMfa(false)}
           title={`Reset MFA for ${user.name}`}
-          description={`This removes ${user.email}'s authenticator. They can sign in with their password alone until they enrol a new one. Only do this after confirming their identity out of band. The action is recorded in the audit trail under your name.`}
+          description={`This removes ${user.email}'s authenticator and signs them out everywhere. Their old authenticator entry stops working; they set up two-step sign-in again from Account security (administrators, and anyone in an organisation that requires it, must do so before using anything else). Until then they sign in with their password alone. Only do this after confirming their identity out of band. You cannot reset your own this way. The action is recorded in the audit trail under your name.`}
           confirmPhrase={user.email}
           confirmLabel="Remove authenticator"
           onConfirm={async () => {

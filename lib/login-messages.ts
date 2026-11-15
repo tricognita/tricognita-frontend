@@ -7,7 +7,8 @@ export function loginErrorMessage(code: unknown, retryAfter: string | null): str
     case "invalid_credentials":
       return "The email or password is incorrect.";
     case "invalid_mfa_code":
-      return "That authenticator code is not valid. Check the code and try again.";
+      // The server does not say whether a refused code was wrong, already used or expired (on purpose).
+      return "That code was not accepted. Codes change every 30 seconds and each can be used once: enter the current code from your authenticator app. If it keeps failing, check that your phone's time is set automatically.";
     case "rate_limited": {
       const secs = Number(retryAfter);
       return Number.isFinite(secs) && secs > 0

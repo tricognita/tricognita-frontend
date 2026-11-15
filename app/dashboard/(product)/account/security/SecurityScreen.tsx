@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { mutate } from "swr";
 import { AuthorizingState, Badge, Button, Card, ErrorState, Section, Skeleton, VStack } from "@/lib/ui";
 import { useSession } from "@/lib/use-session";
+import { normalizeOtpInput, isSubmittableCode } from "@/lib/otp-input";
 import {
   beginMfa,
   confirmMfa,
@@ -47,6 +48,27 @@ export function SecurityScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<MfaFailure | "bad_format" | null>(null);
   const [justEnabled, setJustEnabled] = useState(false);
+  const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
+
+  // Same input rules as sign-in (lib/otp-input.ts): digits only, separators dropped, pasted text refused whole.
+  function onCodeChange(raw: string) {
+    const r = normalizeOtpInput(raw);
+    if (r.ok) {
+      setCode(r.value);
+      if (error === "bad_format") setError(null);
+    } else {
+      setError("bad_format");
+    }
+  }
+
+  async function copyKey(secret: string) {
+    try {
+      await navigator.clipboard.writeText(secret);
+      setCopied("copied");
+    } catch {
+      setCopied("failed"); // the key stays visible for typing
+    }
+  }
 
   if (isLoading) return <AuthorizingState />;
   if (!isAuthenticated) {
@@ -65,13 +87,14 @@ export function SecurityScreen() {
     const QRCode = (await import("qrcode")).default;
     const qr = await QRCode.toDataURL(r.value.uri);
     setSetup({ ...r.value, qr });
+    setCopied("idle");
     setCode("");
     setBusy(false);
   }
 
   async function submit(e: React.FormEvent, action: "confirm" | "disable") {
     e.preventDefault();
-    if (!isWellFormedCode(code)) {
+    if (!isWellFormedCode(code) || !isSubmittableCode(code)) {
       setError("bad_format");
       return;
     }
@@ -160,6 +183,14 @@ export function SecurityScreen() {
                 <details>
                   <summary className="cursor-pointer text-[var(--text-xs)] text-[var(--fg-muted)]">Can't scan? Enter the key by hand</summary>
                   <code className="block mt-1 break-all text-[var(--text-sm)] text-[var(--fg)]">{setup.secret}</code>
+                  <div className="mt-1 flex items-center gap-2">
+                    <Button type="button" variant="ghost" size="sm" onClick={() => void copyKey(setup.secret)}>
+                      Copy key
+                    </Button>
+                    <span aria-live="polite" className="text-[var(--text-xs)] text-[var(--fg-muted)]">
+                      {copied === "copied" ? "Copied." : copied === "failed" ? "Copy is not available here; type the key instead." : ""}
+                    </span>
+                  </div>
                   <p className="mt-1 text-[var(--text-xs)] text-[var(--fg-muted)]">
                     In the app choose &ldquo;Enter a setup key&rdquo;, give it a name such as Tricognita, paste this key
                     and keep the type <strong className="text-[var(--fg)]">Time based</strong>.
@@ -171,9 +202,9 @@ export function SecurityScreen() {
                     className={INPUT}
                     inputMode="numeric"
                     autoComplete="one-time-code"
-                    maxLength={6}
+                    maxLength={7}
                     value={code}
-                    onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                    onChange={(e) => onCodeChange(e.target.value)}
                     aria-invalid={error === "invalid_code" || error === "bad_format"}
                   />
                 </label>
@@ -199,9 +230,9 @@ export function SecurityScreen() {
                     className={INPUT}
                     inputMode="numeric"
                     autoComplete="one-time-code"
-                    maxLength={6}
+                    maxLength={7}
                     value={code}
-                    onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                    onChange={(e) => onCodeChange(e.target.value)}
                     aria-invalid={error === "invalid_code" || error === "bad_format"}
                   />
                 </label>
