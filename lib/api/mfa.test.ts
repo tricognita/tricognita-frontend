@@ -15,7 +15,12 @@ test("begin returns the secret and uri, nothing else is trusted", async () => {
 test("every failure is a named failure, never a success", async () => {
   assert.deepEqual(await confirmMfa("123456", reply(400, { error: "invalid_code" })), { ok: false, reason: "invalid_code" });
   assert.deepEqual(await confirmMfa("123456", reply(409, { error: "mfa_already_enabled" })), { ok: false, reason: "already_enabled" });
-  assert.deepEqual(await confirmMfa("123456", reply(503, { error: "mfa_unavailable" })), { ok: false, reason: "unavailable" });
+  // A missing MFA key is told apart from an outage; both are failures and neither changes anything.
+  assert.deepEqual(await confirmMfa("123456", reply(503, { error: "mfa_unavailable" })), { ok: false, reason: "not_configured" });
+  assert.deepEqual(await beginMfa(reply(503, { error: "mfa_unavailable" })), { ok: false, reason: "not_configured" });
+  assert.deepEqual(await beginMfa(reply(503, { error: "identity_unavailable" })), { ok: false, reason: "unavailable" });
+  assert.deepEqual(await beginMfa(reply(502, "not json")), { ok: false, reason: "unavailable" });
+  assert.deepEqual(await confirmMfa("123456", reply(429, { error: "rate_limited" })), { ok: false, reason: "rate_limited" });
   assert.deepEqual(await confirmMfa("123456", reply(401, { error: "unauthenticated" })), { ok: false, reason: "unauthenticated" });
   assert.deepEqual(await disableMfa("123456", down), { ok: false, reason: "unavailable" });
   assert.deepEqual(await beginMfa(down), { ok: false, reason: "unavailable" });

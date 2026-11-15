@@ -17,10 +17,18 @@ import type { Role } from "@/lib/auth";
 import type { User, UserPlan, UserStatus } from "@/lib/users";
 
 export class IdentityUnavailableError extends Error {
-  constructor(detail: string) {
+  /** Go's stable error code for a 5xx, when it sent one (e.g. "mfa_unavailable": no IDENTITY_MFA_KEYS). Never a body. */
+  readonly goError?: string;
+  constructor(detail: string, goError?: string) {
     super(`identity_unavailable: ${detail}`);
     this.name = "IdentityUnavailableError";
+    if (goError && /^[a-z_]{1,40}$/.test(goError)) this.goError = goError;
   }
+}
+
+/** True when Go refused because the MFA encryption key is not configured (fail-closed; nothing was changed). */
+export function isMfaKeyUnavailable(err: unknown): boolean {
+  return isIdentityUnavailable(err) && (err as IdentityUnavailableError).goError === "mfa_unavailable";
 }
 
 /** Class identity can differ across bundles; the name is the contract. */
@@ -71,7 +79,12 @@ async function call(
   } catch (err) {
     throw new IdentityUnavailableError(err instanceof Error ? err.message : "request failed");
   }
-  if (res.status >= 500) throw new IdentityUnavailableError(`upstream ${res.status}`);
+  if (res.status >= 500) {
+    // Still an outage for every caller (fail closed); Go's error code is kept so the MFA route can say *why*.
+    let goError: string | undefined;
+    try { const b = (await res.json()) as { error?: unknown }; if (typeof b.error === "string") goError = b.error; } catch { /* no body */ }
+    throw new IdentityUnavailableError(`upstream ${res.status}`, goError);
+  }
   let data: Record<string, unknown> | null = null;
   try {
     data = (await res.json()) as Record<string, unknown>;

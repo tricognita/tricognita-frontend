@@ -1,6 +1,6 @@
 import { verifySession, sessionCookieName, refreshCookieName } from "@/lib/auth";
 import { enableMFA, disableMFA, findByEmail } from "@/lib/users";
-import { mfaBegin, mfaConfirm, mfaDisable, isIdentityUnavailable } from "@/lib/users-go";
+import { mfaBegin, mfaConfirm, mfaDisable, isIdentityUnavailable, isMfaKeyUnavailable } from "@/lib/users-go";
 import { generateMFASecret, verifyMFAToken } from "@/lib/mfa";
 import { cookies } from "next/headers";
 import { revokeJti, deleteRefreshToken } from "@/lib/token-store";
@@ -108,6 +108,10 @@ export async function POST(req: Request) {
 
 /** 503 when identity or MFA is unavailable (fail closed); otherwise the Go error code. */
 function mfaErrorResponse(err: unknown): Response {
+  // The MFA encryption key is not configured on the API: a configuration fault, not an identity outage.
+  if (isMfaKeyUnavailable(err)) {
+    return Response.json({ error: "mfa_unavailable" }, { status: 503 });
+  }
   if (isIdentityUnavailable(err)) {
     return Response.json({ error: "identity_unavailable" }, { status: 503 });
   }

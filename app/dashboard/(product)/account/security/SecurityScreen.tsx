@@ -33,6 +33,8 @@ const MESSAGES: Record<MfaFailure, string> = {
   already_enabled: "Two-step sign-in is already on for this account.",
   unavailable: "Two-step sign-in is temporarily unavailable. Nothing was changed. Try again shortly.",
   unauthenticated: "Your session has ended. Sign in again.",
+  not_configured:
+    "Two-step sign-in is not set up on this server yet, so it cannot be turned on. Nothing was changed. Your administrator has been told what to configure.",
   rate_limited: "Too many codes were not accepted. Nothing was changed. Wait a few minutes, then try the current code.",
   error: "Something went wrong and nothing was changed.",
 };

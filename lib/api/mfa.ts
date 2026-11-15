@@ -4,7 +4,8 @@
  * code as an invalid code, and the secret never leaves the setup step.
  */
 
-export type MfaFailure = "invalid_code" | "already_enabled" | "unavailable" | "unauthenticated" | "rate_limited" | "error";
+export type MfaFailure =
+  | "invalid_code" | "already_enabled" | "unavailable" | "not_configured" | "unauthenticated" | "rate_limited" | "error";
 export type MfaResult<T> = { ok: true; value: T } | { ok: false; reason: MfaFailure };
 
 export interface MfaSetup {
@@ -28,8 +29,8 @@ async function errorCode(res: Response): Promise<string> {
 async function failure(res: Response): Promise<{ ok: false; reason: MfaFailure }> {
   if (res.status === 401) return { ok: false, reason: "unauthenticated" };
   if (res.status === 429) return { ok: false, reason: "rate_limited" };
-  if (res.status >= 500) return { ok: false, reason: "unavailable" };
   const code = await errorCode(res);
+  if (res.status >= 500) return { ok: false, reason: code === "mfa_unavailable" ? "not_configured" : "unavailable" };
   if (code === "invalid_code") return { ok: false, reason: "invalid_code" };
   if (code === "mfa_already_enabled") return { ok: false, reason: "already_enabled" };
   return { ok: false, reason: "error" };
