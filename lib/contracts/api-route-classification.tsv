@@ -93,6 +93,7 @@
 /api/guard/x/y	GET=deny	POST=deny
 /api/healthz	GET=public	POST=public
 /api/iac/scan	GET=roles(7)	POST=roles(7)
+/api/integrations/company-os/leads	GET=public	POST=public
 /api/k8s/audit	GET=roles(7)	POST=roles(7)
 /api/leads	GET=public	POST=public
 /api/marketing/contact	GET=public	POST=public

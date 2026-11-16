@@ -192,6 +192,35 @@ export async function readLeads(limit = 200): Promise<LeadEntry[]> {
   }
 }
 
+/** Number of enquiries the inbox keeps; older ones are trimmed. */
+export const LEAD_INBOX_CAP = INBOX_CAP;
+
+/**
+ * readLeadsForExport — every enquiry still held by the inbox, in no particular order.
+ *
+ * Unlike readLeads (admin UI, best-effort) this NEVER turns a store failure into an empty list: it returns null when
+ * the store is not configured or cannot be read, so the Company OS export can answer 503 instead of "no new leads".
+ * An entry that is listed but unreadable also makes the whole read fail (null) rather than being skipped silently,
+ * because a skipped enquiry would be acknowledged by the cursor and lost.
+ */
+export async function readLeadsForExport(): Promise<LeadEntry[] | null> {
+  const redis = getRedis();
+  if (!redis) return null;
+  try {
+    const ids = (await redis.lrange(INBOX_KEY, 0, INBOX_CAP - 1)) as string[];
+    if (ids.length === 0) return [];
+    const raw = await redis.mget<(string | object | null)[]>(...ids.map(entryKey));
+    const out: LeadEntry[] = [];
+    for (const r of raw) {
+      if (!r) continue; // trimmed or expired between the two reads: not an error, the list is a moving window
+      out.push(typeof r === "string" ? JSON.parse(r) : (r as LeadEntry));
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * updateLeadStatus — founder triage action. Returns the updated entry
  * or null if the id is unknown.

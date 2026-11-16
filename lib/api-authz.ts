@@ -31,6 +31,9 @@ export const PUBLIC_API = [
   "/api/contact",
   "/api/healthz",
   "/api/leads",                 // marketing-site lead capture (rate-limited)
+  // Company OS lead pull (contract lead-pull v1). No session of any kind: the handler verifies the HMAC in
+  // X-CompanyOS-Auth (pull secret, 300 s window, constant-time) and answers 401 otherwise. Read-only GET.
+  "/api/integrations/company-os/leads",
 ];
 
 // API paths requiring ADMIN.

@@ -36,7 +36,7 @@ test("only the reviewed set of routes is public, and none of them is platform-on
   const pub = routeFiles(API).map(pathOf).filter((p) => apiRequiredRoles(p, "GET") === "public").sort();
   assert.deepEqual(pub, [
     "/api/auth/login", "/api/auth/logout", "/api/auth/refresh", "/api/auth/register",
-    "/api/contact", "/api/healthz", "/api/leads", "/api/marketing/contact",
+    "/api/contact", "/api/healthz", "/api/integrations/company-os/leads", "/api/leads", "/api/marketing/contact",
   ]);
   for (const p of pub) assert.equal(isPlatformOnlyApi(p), false, p);
 });
