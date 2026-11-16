@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import { submitLead, LEAD_KINDS, type LeadKind } from "@/lib/leads";
 import { LEAD_CONFIRMATION } from "@/lib/lead-kinds";
+import { checkLimit, recordFailure, clientIpFromHeaders } from "@/lib/rate-limit";
+import { honeypotTripped, leadRateKey } from "@/lib/lead-guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -62,6 +64,19 @@ function looksLikeEmail(s: string): boolean {
 
 export async function POST(req: NextRequest): Promise<Response> {
   const body = (await req.json().catch(() => ({}))) as RawBody;
+
+  // Bots that fill the hidden field get a generic success; nothing is stored.
+  if (honeypotTripped(body)) return Response.json({ ok: true, status: "stored" }, { status: 201 });
+
+  const rlKey = leadRateKey("leads", clientIpFromHeaders(req));
+  const limit = await checkLimit(rlKey);
+  if (!limit.allowed) {
+    return Response.json(
+      { error: "rate_limited", message: "Too many requests. Please try again shortly." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
+  await recordFailure(rlKey);
 
   // Validate kind against the closed allow-list.
   const kind = body.kind as LeadKind | undefined;

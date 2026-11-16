@@ -68,8 +68,9 @@ export function ContactForm({ prefill }: { prefill: ContactPrefill }) {
       const res = await fetch("/api/leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          leadPayload({
+        body: JSON.stringify({
+          hp_url: get("hp_url"),
+          ...leadPayload({
             intent,
             topic: (topic || undefined) as ContactTopic | undefined,
             serviceId: serviceId || undefined,
@@ -83,7 +84,7 @@ export function ContactForm({ prefill }: { prefill: ContactPrefill }) {
             driver: get("driver"),
             message: get("message"),
           }),
-        ),
+        }),
       });
       if (!res.ok) throw new Error(String(res.status));
       setState({ kind: "sent", name: get("name").split(" ")[0] ?? "", email: get("email") });
@@ -113,6 +114,11 @@ export function ContactForm({ prefill }: { prefill: ContactPrefill }) {
   return (
     <form onSubmit={onSubmit} className="space-y-5" aria-describedby={state.kind === "error" ? ids.error : undefined}>
       {prefill.source && <input type="hidden" name="source" value={prefill.source} />}
+      {/* Honeypot: hidden from people and assistive tech; bots that fill every input trip it. */}
+      <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}>
+        <label htmlFor="hp_url">Leave this field empty</label>
+        <input id="hp_url" name="hp_url" type="text" tabIndex={-1} autoComplete="off" defaultValue="" />
+      </div>
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <label className="block space-y-1.5 sm:col-span-2">
           <span className="text-sm font-medium text-fg">What do you need?</span>
