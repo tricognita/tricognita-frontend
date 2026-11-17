@@ -89,7 +89,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         <div className="flex-1 min-w-0 flex flex-col">
-          <header className="sticky top-0 z-[var(--z-nav)] flex items-center gap-3 border-b border-[var(--border-subtle)] bg-[var(--surface-base)]/95 backdrop-blur px-4 py-3">
+          <header className="sticky top-0 z-[var(--z-nav)] flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--border-subtle)] bg-[var(--surface-base)]/95 backdrop-blur px-4 py-3">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
@@ -102,7 +102,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span className="lg:hidden font-[var(--font-display)] text-[var(--text-sm)] tracking-[0.14em] uppercase">
               Tricognita
             </span>
-            <div className="ml-auto flex items-center gap-3 text-[11px] text-[var(--fg-subtle)]">
+            <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2 text-[11px] text-[var(--fg-subtle)]">
               {signOutState === "failed" && (
                 <span role="alert" className="text-[var(--fg)]">
                   Could not sign you out. You are still signed in; try again.
