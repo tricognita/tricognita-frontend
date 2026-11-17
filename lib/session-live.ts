@@ -1,5 +1,6 @@
 import { sessionVoidedByReset } from "@/lib/mfa-enrol";
 import { resolveGoApi } from "@/lib/go-api-url";
+import { withOriginAuth } from "@/lib/origin-auth";
 
 /**
  * lib/session-live.ts: is a verified session cookie still the account's CURRENT session?
@@ -51,11 +52,15 @@ export function _resetSessionLiveCache(): void {
 async function fetchProfile(email: string): Promise<LiveProfile | null> {
   const key = process.env.INTERNAL_SERVICE_KEY;
   if (!key) throw new Error("INTERNAL_SERVICE_KEY not configured");
-  const res = await fetch(`${resolveGoApi()}/api/internal/auth/profile?email=${encodeURIComponent(email)}`, {
+  const goApi = resolveGoApi();
+  const url = `${goApi}/api/internal/auth/profile?email=${encodeURIComponent(email)}`;
+  // Edge runtime: carry the origin header explicitly as well as via instrumentation.ts, so a Fly-side
+  // CLOUDFLARE_SHARED_SECRET never blocks the session-liveness check.
+  const res = await fetch(url, withOriginAuth(url, {
     method: "GET",
     headers: { Authorization: `Internal ${key}` },
     signal: AbortSignal.timeout(8_000),
-  });
+  }, goApi));
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`identity profile upstream ${res.status}`);
   const d = (await res.json()) as Record<string, unknown>;
