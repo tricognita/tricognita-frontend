@@ -34,3 +34,13 @@ export function canSeeTenant(sessionTenantId: string, userTenantId: string | und
   if (sessionTenantId === PLATFORM_TENANT) return true;
   return (userTenantId ?? PLATFORM_TENANT) === sessionTenantId;
 }
+
+/**
+ * Platform-level (cross-tenant) admin surfaces: commercial overview, pilot health, incident and feedback inboxes.
+ * Role ADMIN alone is NOT enough: a customer organisation's own ADMIN is tenant-scoped and must never read
+ * other tenants' ids, plans or usage. Mirrors the PLATFORM_TENANT gate on /api/admin/platform/tenants,
+ * /api/email-logs, /api/export and /api/system-health.
+ */
+export function isPlatformAdmin(session: { role?: string; tenantId?: string } | null | undefined): boolean {
+  return !!session && session.role === "ADMIN" && session.tenantId === PLATFORM_TENANT;
+}
