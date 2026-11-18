@@ -73,3 +73,17 @@ test("every alert-delivery mutation forces a fresh liveness lookup; the read kee
   assert.equal(requiresFreshLiveness(redrive, "POST"), true);
   assert.equal(requiresFreshLiveness("/api/alert-deliveries", "GET"), false);
 });
+
+// B: /api/scan is platform-operator only (Go requires CISO, which the BFF never mints).
+test("/api/scan: only ADMIN may call it, and only from the platform tenant; customer roles never", async () => {
+  const { isPlatformOnlyApi } = await import("./api-authz");
+  const roles = ["ADMIN", "SECOPS", "AUDITOR", "VIEWER", "CLIENT", "SOC_LEAD", "DEVSECOPS",
+    "CLOUD_ENGINEER", "RED_TEAMER", "FINOPS_ANALYST", "DESIGNER", "NOPE"];
+  for (const path of ["/api/scan", "/api/scan/status"]) {
+    assert.equal(isPlatformOnlyApi(path), true, `${path} platform-only`);
+    for (const role of roles) assert.equal(roleMayCallApi(role, path), role === "ADMIN", `${role} ${path}`);
+  }
+  // tenant-scoped scanning is unaffected
+  assert.equal(isPlatformOnlyApi("/api/cloud/scan"), false);
+  assert.equal(roleMayCallApi("SECOPS", "/api/cloud/scan"), apiRequiredRoles("/api/cloud/scan") === null || (apiRequiredRoles("/api/cloud/scan") as string[]).includes("SECOPS"));
+});

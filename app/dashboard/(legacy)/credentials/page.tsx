@@ -19,12 +19,17 @@ interface Credential {
   account_id: string;
   role_arn: string;
   regions: string[];
-  status: "active" | "error" | "untested";
+  status: "verified" | "failed" | "revoked" | "configured" | "untested" | "active" | "error";
   last_scan_at: string | null;
   created_at: string;
 }
 
 const STATUS_CHIP: Record<string, string> = {
+  verified: "bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/40",
+  failed:   "bg-red-500/15 text-red-400 ring-1 ring-red-500/40",
+  revoked:  "bg-zinc-700/40 text-zinc-500 ring-1 ring-zinc-600/40 line-through",
+  configured: "bg-zinc-700/40 text-zinc-400 ring-1 ring-zinc-600/40",
+  // legacy vocabulary, kept so an older API still renders
   active:   "bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/40",
   error:    "bg-red-500/15 text-red-400 ring-1 ring-red-500/40",
   untested: "bg-zinc-700/40 text-zinc-400 ring-1 ring-zinc-600/40",

@@ -56,20 +56,42 @@ interface GoUserRecord {
 
 const TIMEOUT_MS = 30_000;
 
+/**
+ * F1: the Go identity API binds every call to a tenant. Session-bound calls carry the signed JIT token of the
+ * caller's own session (tenant and role from the verified cookie, never from request input); the Go API refuses
+ * anything outside that tenant unless the session is a platform ADMIN. The service key alone authorizes nothing.
+ * Pre-session calls (login bookkeeping, forced password change) say so with `authn` and send no token; Go accepts
+ * that class only for the single-account operations it defines.
+ */
+async function actingHeaders(authn: boolean): Promise<Record<string, string>> {
+  if (authn) return { "X-Identity-Purpose": "authn" };
+  const { cookies } = await import("next/headers");
+  const { verifySession, sessionCookieName } = await import("@/lib/auth");
+  const { getJitToken } = await import("@/lib/jit-token");
+  const jar = await cookies();
+  const session = await verifySession(jar.get(sessionCookieName())?.value);
+  if (!session) throw new IdentityUnavailableError("no session to act for");
+  const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role });
+  return { "X-Acting-Token": token, "X-Acting-Tenant": session.tenantId };
+}
+
 /** Result of a call: HTTP status and parsed JSON body (null if none). 5xx and transport errors throw. */
 async function call(
   method: "GET" | "POST",
   path: string,
   body?: unknown,
+  opts: { authn?: boolean } = {},
 ): Promise<{ status: number; data: Record<string, unknown> | null }> {
   const key = process.env.INTERNAL_SERVICE_KEY;
   if (!key) throw new IdentityUnavailableError("INTERNAL_SERVICE_KEY not configured");
+  const acting = await actingHeaders(opts.authn === true);
   let res: Response;
   try {
     res = await fetch(`${GO_API}/api/internal/identity/${path}`, {
       method,
       headers: {
         Authorization: `Internal ${key}`,
+        ...acting,
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -142,7 +164,7 @@ export async function findById(id: string): Promise<User | null> {
 }
 
 export async function touchLogin(email: string): Promise<void> {
-  const { status } = await call("POST", "user/login", { email });
+  const { status } = await call("POST", "user/login", { email }, { authn: true });
   if (status !== 200 && status !== 404) throw new IdentityUnavailableError(`login record ${status}`);
 }
 

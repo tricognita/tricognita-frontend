@@ -110,8 +110,8 @@
 /api/remediation/x/x	GET=roles(7)	POST=roles(7)
 /api/reports	GET=roles(10)	POST=roles(5)
 /api/reports/x/download	GET=roles(10)	POST=roles(5)
-/api/scan	GET=roles(7)	POST=roles(7)
-/api/scan/status	GET=roles(7)	POST=roles(7)
+/api/scan	GET=ADMIN	POST=ADMIN	PLATFORM
+/api/scan/status	GET=ADMIN	POST=ADMIN	PLATFORM
 /api/system-health	GET=any	POST=any	PLATFORM
 /api/system-health/e2e	GET=any	POST=any	PLATFORM
 /api/telemetry	GET=any	POST=any

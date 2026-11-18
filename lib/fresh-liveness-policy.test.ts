@@ -43,7 +43,7 @@ test("a path that only shares leading characters with a fresh read is not swept 
 });
 
 test("self-reads stay on the short cache: they return the caller's own record only", () => {
-  for (const p of ["/api/auth/me", "/api/auth/account", "/api/scan/status", "/api/onboarding/status"]) {
+  for (const p of ["/api/auth/me", "/api/auth/account", "/api/onboarding/status"]) {
     assert.equal(requiresFreshLiveness(p, "GET"), false, p);
   }
 });
