@@ -7,7 +7,8 @@
  * - Every other admin can only invite into their own tenant.
  * - Tenant ids are lowercase slugs so they are safe in URLs, JWT claims and SQL keys.
  */
-export const PLATFORM_TENANT = "tricognita-global";
+import { PLATFORM_TENANT } from "./platform-tenant";
+export { PLATFORM_TENANT };
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 

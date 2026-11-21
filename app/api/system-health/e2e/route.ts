@@ -1,6 +1,5 @@
 import { cookies } from "next/headers";
-import { verifySession, sessionCookieName } from "@/lib/auth";
-import { PLATFORM_TENANT } from "@/lib/tenant-assign";
+import { verifySession, sessionCookieName } from "@/lib/auth";import { PLATFORM_TENANT } from "@/lib/tenant-assign";
 import { GO_API } from "@/lib/jit-secret";
 import { getJitToken } from "@/lib/jit-token";
 
@@ -187,7 +186,7 @@ async function runFullSystemCheck(
     timed("Go control plane reachable", checkGoHealth),
     timed("Redis / KV reachable", checkRedis),
     timed("Authorized backend call (ARIA status)", () =>
-      checkGoAuthorized(email, "tricognita-global")
+      checkGoAuthorized(email, PLATFORM_TENANT)
     ),
   ]);
   return buildResult(email, role, steps);
@@ -202,7 +201,7 @@ async function runInternalSystemCheck(
     timed("Session validated", () => checkSession(email, role)),
     timed("Go control plane reachable", checkGoHealth),
     timed("Authorized backend call (ARIA status)", () =>
-      checkGoAuthorized(email, "tricognita-global")
+      checkGoAuthorized(email, PLATFORM_TENANT)
     ),
   ]);
   return buildResult(email, role, steps);
@@ -264,7 +263,7 @@ export async function GET(req: Request): Promise<Response> {
   }
 
   // Determine tenant ID: use session tenantId if available, fall back to role-based default
-  const tenantId = (session as { tenantId?: string }).tenantId ?? "tricognita-global";
+  const tenantId = (session as { tenantId?: string }).tenantId ?? PLATFORM_TENANT;
 
   let flow: RoleFlowResult;
   if (mode === "full") {

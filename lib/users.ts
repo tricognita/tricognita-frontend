@@ -4,6 +4,7 @@ import "server-only";
 
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { PLATFORM_TENANT } from "./platform-tenant";
 import { webcrypto } from "node:crypto";
 import { Redis } from "@upstash/redis";
 import { type Role } from "./auth";
@@ -254,7 +255,7 @@ async function ensureSeed(): Promise<void> {
         name: process.env.DEMO_ADMIN_NAME ?? "Platform Admin",
         role: "ADMIN",
         plan: "enterprise" as UserPlan,
-        tenantId: "tricognita-global",
+        tenantId: PLATFORM_TENANT,
         status: "active",
         salt,
         passwordHash: await pbkdf2(seedPass, salt),
@@ -294,7 +295,7 @@ export async function verifyPassword(email: string, password: string): Promise<U
   const hash = await pbkdf2(password, user.salt);
   if (!constantTimeEqual(hash, user.passwordHash)) return null;
   // Backfill tenantId on legacy records so signSession produces a valid JWT
-  if (!user.tenantId) user.tenantId = "tricognita-global";
+  if (!user.tenantId) user.tenantId = PLATFORM_TENANT;
   return user;
 }
 
@@ -339,7 +340,7 @@ export async function inviteUser(input: {
       name: input.name.trim(),
       role: input.role,
       plan: input.plan ?? "free",
-      tenantId: input.tenantId ?? "tricognita-global",
+      tenantId: input.tenantId ?? PLATFORM_TENANT,
       status: "invite",
       salt: null,
       passwordHash: null,
@@ -472,7 +473,7 @@ export async function registerUser(input: {
       name:         input.name.trim(),
       role:         "VIEWER",
       plan:         "free",
-      tenantId:     "tricognita-global",
+      tenantId:     PLATFORM_TENANT,
       status:       "active",
       salt,
       passwordHash,
