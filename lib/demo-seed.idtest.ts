@@ -2,6 +2,7 @@
  * The legacy store's demo administrator: opt-in, non-production only, create-only.
  * Run: node --conditions react-server --import tsx --test lib/demo-seed.idtest.ts
  */
+import { freshImport } from "./test-fresh-module";
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { startFakeUpstash, type FakeUpstash } from "./testing/fake-upstash";
@@ -28,7 +29,7 @@ async function instance(over: Record<string, string | undefined>) {
   for (const k of ["DEMO_SEED_ENABLED", "VERCEL_ENV", "IDENTITY_SOURCE", "DEMO_ADMIN_PASSWORD"]) delete env[k];
   env.NODE_ENV = "development";
   for (const [k, v] of Object.entries(over)) { if (v === undefined) delete env[k]; else env[k] = v; }
-  return (await import(`./users?demoseed=${n}`)) as typeof import("./users");
+  return freshImport<typeof import("./users")>("users", "demoseed", n);
 }
 const stored = () => (JSON.parse(fake.data.get(KEY) ?? "[]") as Array<{ email: string }>);
 const PW1 = "first-demo-password-1";

@@ -8,6 +8,7 @@
  *
  * Run: node --conditions react-server --import tsx --test lib/users.redis-characterization.idtest.ts
  */
+import { freshImport } from "./test-fresh-module";
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { startFakeUpstash, type FakeUpstash } from "./testing/fake-upstash";
@@ -33,7 +34,7 @@ after(async () => { await fake.close(); });
 let n = 0;
 async function instance() {
   n++;
-  return (await import(`./users?instance=${n}`)) as typeof import("./users");
+  return freshImport<typeof import("./users")>("users", "instance", n);
 }
 const stored = () => JSON.parse(fake.data.get(KEY) ?? "[]") as Array<{ email: string; role: string; status: string; mfaSecret: string | null }>;
 

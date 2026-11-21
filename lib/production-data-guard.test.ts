@@ -14,7 +14,9 @@ function load(mod: string, settings: Record<string, string>, expr: string) {
   for (const k of SWITCHES) delete base[k];
   return spawnSync(
     process.execPath,
-    ["--conditions", "react-server", "--import", "tsx", "-e", `import(${JSON.stringify(mod)}).then((m)=>{console.log(${expr})})`],
+    ["--conditions", "react-server", "--import", "tsx", "-e", // Node >= 22.18 strips TypeScript natively and loads the .ts file as CommonJS, so its named exports arrive
+    // under `default`; Node 20 + tsx exposes them directly. Normalise so the test is runtime-independent.
+    `import(${JSON.stringify(mod)}).then((ns)=>{const m=(ns.default&&typeof ns.default==="object")?{...ns.default,...ns}:ns;console.log(${expr})})`],
     { env: { ...base, ...settings }, encoding: "utf8", cwd: process.cwd() },
   );
 }

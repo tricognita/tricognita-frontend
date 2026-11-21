@@ -4,6 +4,7 @@
  */
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
+import { freshImport } from "./test-fresh-module";
 import { startFakeUpstash, type FakeUpstash } from "./testing/fake-upstash";
 
 let fake: FakeUpstash;
@@ -27,7 +28,7 @@ async function instance(redis: boolean, nodeEnv: string) {
   env.NODE_ENV = nodeEnv;
   if (redis) { env.UPSTASH_REDIS_REST_URL = fake.url; env.UPSTASH_REDIS_REST_TOKEN = fake.token; }
   else { delete env.UPSTASH_REDIS_REST_URL; delete env.UPSTASH_REDIS_REST_TOKEN; delete env.KV_REST_API_URL; delete env.KV_REST_API_TOKEN; }
-  return (await import(`./users?failclosed=${n}`)) as typeof import("./users");
+  return freshImport<typeof import("./users")>("users", "failclosed", n);
 }
 const isStoreErr = (e: unknown) => (e as Error).name === "UserStoreUnavailableError";
 

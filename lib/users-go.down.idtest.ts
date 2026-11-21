@@ -5,6 +5,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
+import { asSession, startFakeRedis } from "./test-session-scope";
 
 process.env.SENTINEL_API_URL = "http://127.0.0.1:1";
 process.env.IDENTITY_SOURCE = "postgres";
@@ -13,11 +14,14 @@ process.env.DEMO_ADMIN_PASSWORD ||= "x".repeat(16);
 process.env.SENTINEL_JIT_SECRET ||= "j".repeat(40);
 process.env.SESSION_SECRET ||= "s".repeat(40);
 process.env.BOOTSTRAP_RESET_TOKEN ||= "b".repeat(40);
-// A reachable Redis must not rescue identity: point it at a dead port too and assert nothing reads it.
-process.env.UPSTASH_REDIS_REST_URL = "http://127.0.0.1:1";
-process.env.UPSTASH_REDIS_REST_TOKEN = "t";
+process.env.UPSTASH_REDIS_REST_TOKEN = "t".repeat(24);
+const ADMIN = { email: "admin@acme.test", role: "ADMIN" as const, tenantId: "acme-corp", mfa: true };
 
 test("identity fails closed when the Go API is down", async () => {
+  // A REACHABLE Redis must not rescue identity: the session verifies (revocation answers "clear"), Go is dead, and
+  // every operation still fails. Redis may only ever be asked the session-revocation GET, never an identity read.
+  const redis = await startFakeRedis();
+  process.env.UPSTASH_REDIS_REST_URL = redis.url;
   const users = await import("./users");
   const ic = await import("./identity-client");
   const ops: Array<[string, () => Promise<unknown>]> = [
@@ -33,8 +37,11 @@ test("identity fails closed when the Go API is down", async () => {
     ["touchLogin", () => users.touchLogin("a@test.invalid")],
   ];
   for (const [name, op] of ops) {
-    await assert.rejects(op, (e: unknown) => (e as Error).name === "IdentityUnavailableError", `${name} must throw IdentityUnavailableError`);
+    await assert.rejects(() => asSession(ADMIN, op), (e: unknown) => (e as Error).name === "IdentityUnavailableError", `${name} must throw IdentityUnavailableError`);
   }
   await assert.rejects(() => ic.verifyViaGo("a@test.invalid", "pw"), "sign-in must not succeed with identity down");
+  assert.ok(redis.commands.length > 0, "the session really was verified through Redis (the call reached Go, not an early refusal)");
+  assert.ok(redis.commands.every((c) => c[0].toUpperCase() === "GET" && /jti|revok/i.test(c[1] ?? "")), `Redis served only revocation reads, saw: ${JSON.stringify(redis.commands.map((c) => c[0]))}`);
+  await redis.close();
   await assert.rejects(() => users.registerUser({ email: "a@test.invalid", name: "Aa", password: "a-long-enough-password" }), /registration_unavailable/);
 });
