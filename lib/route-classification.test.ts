@@ -52,14 +52,13 @@ test("a path that only shares leading characters with a listed route is not cove
   assert.equal(apiRequiredRoles("/api/healthz", "GET"), "public");
 });
 
-test("/api/guard: only the five reviewed sub-paths are reachable; the bare path and unlisted children fail closed", () => {
-  assert.equal(apiRequiredRoles("/api/guard", "GET"), "deny");
-  assert.equal(apiRequiredRoles("/api/guard/other", "GET"), "deny");
-  assert.equal(apiRequiredRoles("/api/guard/x/y", "GET"), "deny");
-  for (const p of ["/api/guard/stats", "/api/guard/interactions", "/api/guard/report"]) assert.notEqual(apiRequiredRoles(p, "GET"), "deny", p);
-  for (const p of ["/api/guard/policies", "/api/guard/proxy"]) assert.notEqual(apiRequiredRoles(p, "POST"), "deny", p);
-  assert.equal(roleMayCallApi("VIEWER", "/api/guard", "GET"), false);
-  assert.equal(roleMayCallApi(null, "/api/guard/stats", "GET"), false);
+test("/api/guard is disabled: every path, method and role is refused (G-1)", () => {
+  for (const p of ["/api/guard", "/api/guard/other", "/api/guard/x/y", "/api/guard/stats", "/api/guard/interactions", "/api/guard/report", "/api/guard/report/eu-ai-act", "/api/guard/policies", "/api/guard/proxy"]) {
+    for (const m of ["GET", "POST", "PATCH", "DELETE"]) {
+      assert.equal(apiRequiredRoles(p, m), "deny", `${m} ${p}`);
+      for (const role of ["ADMIN", "SECOPS", "AUDITOR", "VIEWER", "CLIENT", null]) assert.equal(roleMayCallApi(role, p, m), false, `${role} ${m} ${p}`);
+    }
+  }
 });
 
 test("platform-only routes are refused to every customer role by the shared decision, and the tenant gate is separate", () => {

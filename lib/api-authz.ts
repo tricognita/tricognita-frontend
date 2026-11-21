@@ -46,7 +46,6 @@ export const ADMIN_API = [
   "/api/auth/users",
   "/api/aria/config/settings",
   "/api/aria/config/healing-mode",
-  "/api/guard/policies",  // policy write operations
   "/api/admin/feedback",  // cross-tenant feedback inbox (per-handler also checks)
   "/api/admin/insights",  // product telemetry rollup (per-handler also checks)
   "/api/admin/commercial",  // cross-tenant commercial view (per-handler also checks)
@@ -96,7 +95,6 @@ export const SECOPS_API = [
   "/api/approvals",
   "/api/aria/finops",
   "/api/aria/ai-security",
-  "/api/guard/proxy",    // AI proxy forwarding
   "/api/cloud/scan",
   "/api/dspm/assets",
   "/api/iac/scan",
@@ -130,6 +128,18 @@ export const SECOPS_API = [
 // only by legacy dashboard components that the beta gate already hides.
 export const PLATFORM_ONLY_API = ["/api/scan", "/api/admin/", "/api/organizations", "/api/datasets", "/api/system-health", "/api/email-logs", "/api/export", "/api/marketing/leads"];
 
+/**
+ * API surfaces that are NOT released. They are refused at the BFF boundary for every caller, whatever the role or
+ * tenant, until the feature is explicitly approved: the edge answers 404 before any session logic, and the route
+ * handlers refuse again themselves. Hiding the UI is not disabling the feature (G-1), so the API stays closed.
+ *   /api/guard: the LLM-guard proxy, policies, interactions and reports. Not approved for release.
+ */
+export const DISABLED_API = ["/api/guard"];
+
+export function isDisabledApi(path: string): boolean {
+  return DISABLED_API.some((p) => path === p || path.startsWith(p + "/"));
+}
+
 export function isPlatformOnlyApi(path: string): boolean {
   return PLATFORM_ONLY_API.some((p) => path === p.replace(/\/$/, "") || covers(path, p));
 }
@@ -144,9 +154,6 @@ export const AUDIT_EVENTS_ROLES: Role[] = ["ADMIN", "SECOPS", "AUDITOR", "SOC_LE
 
 // API paths requiring ADMIN, SECOPS, or AUDITOR (read-only compliance).
 export const AUDITOR_API = [
-  "/api/guard/stats",
-  "/api/guard/interactions",
-  "/api/guard/report",
   "/api/audit-trail",
   "/api/findings",
   "/api/reports",        // list and download: the exportReports roster; generating is a MUTATION_POLICY entry
@@ -281,6 +288,7 @@ const covers = (path: string, entry: string) =>
  * method on a MUTATION_POLICY route gets that stricter list.
  */
 export function apiRequiredRoles(path: string, method = "GET"): Role[] | "any" | "public" | "deny" {
+  if (isDisabledApi(path)) return "deny"; // not released: no role, however privileged, may call it
   if (PUBLIC_API.some(p => covers(path, p)))   return "public";
   if (!isSafeMethod(method)) {
     const guarded = MUTATION_POLICY.find(m => covers(path, m.prefix));

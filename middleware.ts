@@ -17,7 +17,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { verifySession, verifySessionOutcome, isRoleAllowed, sessionCookieName } from "@/lib/auth";
-import { apiRequiredRoles, roleMayCallApi, isPlatformOnlyApi, requiresFreshLiveness } from "@/lib/api-authz";
+import { apiRequiredRoles, roleMayCallApi, isPlatformOnlyApi, isDisabledApi, requiresFreshLiveness } from "@/lib/api-authz";
 import { PLATFORM_TENANT } from "@/lib/tenant-assign";
 import { isPlatformOnlyPage } from "@/lib/dashboard-authz";
 import { legacyDecision, legacyDemoEnabled, UNAVAILABLE_PATH } from "@/lib/legacy-gate";
@@ -78,6 +78,10 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
   if (isApi) {
     if (!originAllowed(req)) {
       return sec(NextResponse.json({ error: "bad_origin" }, { status: 403 }));
+    }
+    // Surfaces that are not released answer 404 to everyone, before any session logic, so they cannot be probed.
+    if (isDisabledApi(pathname)) {
+      return sec(NextResponse.json({ error: "not_found" }, { status: 404, headers: { "Cache-Control": "no-store" } }));
     }
     const required = apiRequiredRoles(pathname, req.method);
 

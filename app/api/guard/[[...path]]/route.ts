@@ -4,6 +4,7 @@ import { verifySession, sessionCookieName } from "@/lib/auth";
 import { getJitToken, isJitSessionUnavailable } from "@/lib/jit-token";
 import { GO_API } from "@/lib/jit-secret";
 import { invalidPathParam, upstreamSegments } from "@/lib/upstream-path";
+import { isDisabledApi } from "@/lib/api-authz";
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ path?: string[] }> }) {
   return handleProxy(req, (await ctx.params).path);
@@ -18,6 +19,11 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ path?: st
 }
 
 async function handleProxy(req: NextRequest, path?: string[]) {
+  // Not released (G-1). The edge middleware already answers 404; this refuses again, before any session or upstream
+  // work, so the route stays closed even if the middleware matcher changes. Re-enable only on explicit approval.
+  if (isDisabledApi(req.nextUrl.pathname) || isDisabledApi("/api/guard")) {
+    return Response.json({ error: "not_found" }, { status: 404, headers: { "Cache-Control": "no-store" } });
+  }
   const jar = await cookies();
   const session = await verifySession(jar.get(sessionCookieName())?.value);
   if (!session) {
