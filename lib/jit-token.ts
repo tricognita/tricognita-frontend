@@ -1,5 +1,6 @@
 import { createHmac, randomBytes } from "crypto";
 import { getRequiredEnv } from "./env";
+import { PLATFORM_TENANT } from "./platform-tenant";
 import { validSat } from "./session-sat";
 
 const TOKEN_TTL_S = 900;
@@ -20,7 +21,19 @@ interface JITOptions {
   sat?: number;
   /** The session's jti: Go's revocation handle (jti:rev:<jti>). Required together with sat for a user token. */
   jti?: string;
+  /**
+   * Mint an identity ACTING token (X-Acting-Token on /api/internal/identity/*): a distinct contract with signed
+   * iss/aud/typ claims and a short lifetime. The Go API requires them there and refuses them as an ordinary API
+   * bearer, so neither token can be replayed as the other.
+   */
+  acting?: boolean;
 }
+
+/** Acting-token contract; must match api/identity_scope.go (actingIssuer, actingAudience, actingTokenType). */
+export const ACTING_ISS = "tricognita-bff";
+export const ACTING_AUD = "tricognita-identity";
+export const ACTING_TYP = "acting";
+const ACTING_TTL_S = 120;
 
 /** Go's accepted jti shape (parseJITClaims): 16-128 of [A-Za-z0-9_-]. */
 const JTI_RE = /^[A-Za-z0-9_-]{16,128}$/;
@@ -63,7 +76,7 @@ function issueHMACToken(secret: string, options: JITOptions, mfa = false, sat = 
   const tier = tierForRole(options.role);
   const payload = b64url(JSON.stringify({
     sub: options.sub,
-    tenant_id: options.tenantId || "tricognita-global",
+    tenant_id: options.tenantId || PLATFORM_TENANT,
     role: options.role || "OPERATOR",
     scope: options.scope || "*",
     tier,
@@ -74,8 +87,9 @@ function issueHMACToken(secret: string, options: JITOptions, mfa = false, sat = 
     // The session's jti, not a per-token id: a BFF logout writes jti:rev:<jti>, which Go reads, so a logout voids
     // every JIT token already minted for that session (contract §2/§4).
     ...(jti ? { jti } : {}),
+    ...(options.acting ? { iss: ACTING_ISS, aud: ACTING_AUD, typ: ACTING_TYP } : {}),
     iat: now,
-    exp: now + TOKEN_TTL_S
+    exp: now + (options.acting ? ACTING_TTL_S : TOKEN_TTL_S)
   }));
   const header = b64url('{"alg":"HS256","typ":"JIT"}');
   const body = `${header}.${payload}`;

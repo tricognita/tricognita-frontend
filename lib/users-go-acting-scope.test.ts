@@ -21,3 +21,7 @@ test("acting tenant and role come from the verified session cookie, not from req
   assert.match(src, /verifySession\(jar\.get\(sessionCookieName\(\)\)\?\.value\)/);
   assert.match(src, /tenantId: session\.tenantId, role: session\.role/);
 });
+
+test("identity calls mint the distinct acting token, not an ordinary API token (review F-5)", () => {
+  assert.match(src, /getJitToken\(\{[^}]*acting: true[^}]*\}\)/);
+});

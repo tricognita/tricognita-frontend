@@ -71,7 +71,7 @@ async function actingHeaders(authn: boolean): Promise<Record<string, string>> {
   const jar = await cookies();
   const session = await verifySession(jar.get(sessionCookieName())?.value);
   if (!session) throw new IdentityUnavailableError("no session to act for");
-  const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role });
+  const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role, acting: true });
   return { "X-Acting-Token": token, "X-Acting-Tenant": session.tenantId };
 }
 
