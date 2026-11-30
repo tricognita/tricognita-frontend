@@ -139,6 +139,39 @@ async function logEmail(redis: Redis | null, log: EmailLog) {
   }
 }
 
+// ── Single transactional email with a typed, secret-free result (invitations) ─────────────────────────────
+
+export type EmailResult = { ok: true } | { ok: false; reason: "not_configured" | "send_failed" };
+
+/**
+ * One bounded attempt (no retry loop, so a request never waits on mail) that reports what happened as a closed set of
+ * reasons. The provider's own error text is logged server-side and never returned: it can carry account details.
+ */
+export async function sendPlainEmail(o: { from: string; to: string[]; subject: string; text: string; timeoutMs?: number }): Promise<EmailResult> {
+  const ses = getSES();
+  if (!ses) {
+    console.warn(JSON.stringify({ ts: new Date().toISOString(), level: "warn", msg: "email_not_configured", subject: o.subject }));
+    return { ok: false, reason: "not_configured" };
+  }
+  try {
+    await ses.send(
+      new SendEmailCommand({
+        Source: o.from,
+        Destination: { ToAddresses: o.to },
+        Message: { Subject: { Data: o.subject, Charset: "UTF-8" }, Body: { Text: { Data: o.text, Charset: "UTF-8" } } },
+      }),
+      { abortSignal: AbortSignal.timeout(o.timeoutMs ?? 6_000) },
+    );
+    return { ok: true };
+  } catch (err) {
+    console.error(JSON.stringify({
+      ts: new Date().toISOString(), level: "error", msg: "email_send_failed", subject: o.subject,
+      error: err instanceof Error ? err.name : "unknown",
+    }));
+    return { ok: false, reason: "send_failed" };
+  }
+}
+
 // ── Main dispatcher ───────────────────────────────────────────────────────────
 
 export async function notify(payload: NotifyPayload): Promise<void> {

@@ -1,6 +1,7 @@
 import { sessionVoidedByReset } from "@/lib/mfa-enrol";
 import { resolveGoApi } from "@/lib/go-api-url";
 import { withOriginAuth } from "@/lib/origin-auth";
+import { retryWithinBudget } from "@/lib/retry-budget";
 
 /**
  * lib/session-live.ts: is a verified session cookie still the account's CURRENT session?
@@ -18,6 +19,8 @@ export interface LiveProfile {
   role: string;
   /** Unix seconds; 0 = no cut-off on record. */
   sessionsValidAfter: number;
+  /** The account's CURRENT module grant: null = no list stored (an ADMIN is never restricted; others get nothing). */
+  modules?: string[] | null;
 }
 
 export type Liveness = "live" | "revoked" | "unavailable";
@@ -49,9 +52,30 @@ export function _resetSessionLiveCache(): void {
   inflight.clear();
 }
 
-async function fetchProfile(email: string): Promise<LiveProfile | null> {
+/** A missing deployment setting: retrying cannot fix it. */
+export class ProfileConfigError extends Error {}
+
+/** An upstream answer that is not a success; `status` lets the retry policy tell a booting machine from a refusal. */
+export class ProfileUpstreamError extends Error {
+  constructor(public readonly status: number) {
+    super(`identity profile upstream ${status}`);
+  }
+}
+
+/** Retry only what a cold or briefly unavailable machine produces: timeouts, connection failures, 502/503/504. */
+export function profileErrorRetryable(err: unknown): boolean {
+  if (err instanceof ProfileUpstreamError) return err.status === 502 || err.status === 503 || err.status === 504;
+  if (err instanceof ProfileConfigError) return false;
+  return true; // AbortError/TimeoutError and fetch's network TypeError
+}
+
+/** Total time one liveness lookup may take; single attempts are capped at 8 s (the previous whole deadline). */
+export const PROFILE_BUDGET_MS = 20_000;
+const PROFILE_ATTEMPT_MS = 8_000;
+
+async function fetchProfileOnce(email: string, timeoutMs: number): Promise<LiveProfile | null> {
   const key = process.env.INTERNAL_SERVICE_KEY;
-  if (!key) throw new Error("INTERNAL_SERVICE_KEY not configured");
+  if (!key) throw new ProfileConfigError("INTERNAL_SERVICE_KEY not configured");
   const goApi = resolveGoApi();
   const url = `${goApi}/api/internal/auth/profile?email=${encodeURIComponent(email)}`;
   // Edge runtime: carry the origin header explicitly as well as via instrumentation.ts, so a Fly-side
@@ -59,13 +83,24 @@ async function fetchProfile(email: string): Promise<LiveProfile | null> {
   const res = await fetch(url, withOriginAuth(url, {
     method: "GET",
     headers: { Authorization: `Internal ${key}` },
-    signal: AbortSignal.timeout(8_000),
+    signal: AbortSignal.timeout(timeoutMs),
   }, goApi));
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`identity profile upstream ${res.status}`);
+  if (!res.ok) throw new ProfileUpstreamError(res.status);
   const d = (await res.json()) as Record<string, unknown>;
   if (typeof d.status === "string" && d.status !== "" && d.status !== "active") return null;
-  return { role: String(d.role ?? ""), sessionsValidAfter: Number(d.sessions_valid_after ?? 0) || 0 };
+  const modules = Array.isArray(d.modules) && d.modules.every((m) => typeof m === "string") ? (d.modules as string[]) : null;
+  return { role: String(d.role ?? ""), sessionsValidAfter: Number(d.sessions_valid_after ?? 0) || 0, modules };
+}
+
+async function fetchProfile(email: string): Promise<LiveProfile | null> {
+  return retryWithinBudget((timeoutMs) => fetchProfileOnce(email, timeoutMs), {
+    budgetMs: PROFILE_BUDGET_MS,
+    perAttemptMs: PROFILE_ATTEMPT_MS,
+    maxAttempts: 3,
+    delayMs: 500,
+    isRetryable: profileErrorRetryable,
+  });
 }
 
 /**
@@ -78,9 +113,19 @@ export async function sessionLiveness(
   now: number = Date.now(),
   opts: { fresh?: boolean } = {},
 ): Promise<Liveness> {
+  return (await liveCheck(session, lookup, now, opts)).liveness;
+}
+
+/** Same decision as sessionLiveness, plus the profile it was based on (for the module check): one lookup, not two. */
+export async function liveCheck(
+  session: SessionFacts,
+  lookup: (email: string) => Promise<LiveProfile | null> = fetchProfile,
+  now: number = Date.now(),
+  opts: { fresh?: boolean } = {},
+): Promise<{ liveness: Liveness; profile: LiveProfile | null }> {
   const k = session.email.toLowerCase();
   const hit = cache.get(k);
-  if (!opts.fresh && hit && now - hit.at < TTL_MS) return decideLive(session, hit.profile);
+  if (!opts.fresh && hit && now - hit.at < TTL_MS) return { liveness: decideLive(session, hit.profile), profile: hit.profile };
   let p = opts.fresh ? undefined : inflight.get(k);
   if (!p) {
     const own: Promise<LiveProfile | null> = lookup(session.email).finally(() => {
@@ -95,8 +140,8 @@ export async function sessionLiveness(
     // A slow lookup that began before a newer one must not overwrite the newer answer with older state.
     const prev = cache.get(k);
     if (!prev || prev.at <= now) cache.set(k, { at: now, profile });
-    return decideLive(session, profile);
+    return { liveness: decideLive(session, profile), profile };
   } catch {
-    return "unavailable"; // never cached: the next request asks again
+    return { liveness: "unavailable", profile: null }; // never cached: the next request asks again
   }
 }

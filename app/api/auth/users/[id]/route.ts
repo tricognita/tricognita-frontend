@@ -1,3 +1,4 @@
+import { validateModules } from "@/lib/modules";
 import { cookies } from "next/headers";
 import { verifySession, sessionCookieName, ROLES, type Role } from "@/lib/auth";
 import { canSeeTenant } from "@/lib/tenant-assign";
@@ -120,7 +121,7 @@ export async function PUT(
   }
 
   if (body.modules !== undefined) {
-    if (!Array.isArray(body.modules) || !body.modules.every(m => typeof m === "string")) {
+    if (validateModules(body.modules) !== null) {
       return Response.json({ error: "invalid_modules" }, { status: 400 });
     }
     const updated = await updateModules(id, body.modules);
@@ -189,7 +190,7 @@ export async function PATCH(
   }
 
   if (body.modules !== undefined) {
-    if (!Array.isArray(body.modules) || !body.modules.every(m => typeof m === "string")) {
+    if (validateModules(body.modules) !== null) {
       return Response.json({ error: "invalid_modules" }, { status: 400 });
     }
     await updateModules(id, body.modules);

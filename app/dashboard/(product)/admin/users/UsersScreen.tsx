@@ -225,14 +225,32 @@ function InviteUser({ onInvited }: { onInvited: () => void }) {
   const [role, setRole] = useState<string>("VIEWER");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [link, setLink] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && name.trim().length >= 2;
 
   async function submit() {
     setBusy(true);
     setMsg(null);
     try {
-      await inviteUser({ email: email.trim(), name: name.trim(), role });
-      setMsg({ ok: true, text: "User created. Set a temporary password on their card so they can sign in." });
+      const res = await inviteUser({ email: email.trim(), name: name.trim(), role });
+      const inv = res.invitation;
+      setLink(inv?.link ?? null);
+      if (inv?.status === "sent") {
+        setMsg({ ok: true, text: "User created and the invitation email was sent. Set a temporary password on their card so they can sign in." });
+      } else {
+        // Never imply an email went out when it did not: say so, give the reason, and offer the sign-in link to share by hand.
+        const why: Record<string, string> = {
+          app_base_url_missing: "the sign-in address for this environment is not configured (APP_BASE_URL)",
+          app_base_url_invalid: "the sign-in address for this environment is invalid (APP_BASE_URL)",
+          email_not_configured: "email delivery is not configured for this environment",
+          email_send_failed: "the email provider refused or did not answer",
+        };
+        setMsg({
+          ok: false,
+          text: `User created, but the invitation email was NOT delivered: ${why[inv?.reason ?? ""] ?? "delivery status unavailable"}. Set a temporary password on their card${inv?.link ? " and share the sign-in link below" : ""}.`,
+        });
+      }
       setEmail("");
       setName("");
       onInvited();
@@ -274,6 +292,20 @@ function InviteUser({ onInvited }: { onInvited: () => void }) {
           <p role={msg.ok ? "status" : "alert"} className="text-[var(--text-xs)] text-[var(--fg)] break-words">
             {msg.text}
           </p>
+        )}
+        {link && (
+          <HStack>
+            <code className="text-[var(--text-xs)] break-all text-[var(--fg)]">{link}</code>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                void navigator.clipboard?.writeText(link).then(() => setCopied(true), () => setCopied(false));
+              }}
+            >
+              {copied ? "Copied" : "Copy link"}
+            </Button>
+          </HStack>
         )}
       </VStack>
     </Card>

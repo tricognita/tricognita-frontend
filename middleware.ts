@@ -23,7 +23,9 @@ import { isPlatformOnlyPage } from "@/lib/dashboard-authz";
 import { legacyDecision, legacyDemoEnabled, UNAVAILABLE_PATH } from "@/lib/legacy-gate";
 import { buildAllowedOrigins, isOriginAllowed } from "@/lib/csrf-origins";
 import { ENROL_PAGE, enrolOnlyMayCallApi, enrolOnlyMayViewPage } from "@/lib/mfa-enrol";
-import { sessionLiveness } from "@/lib/session-live";
+import { liveCheck } from "@/lib/session-live";
+import { routeModule, moduleAllowed } from "@/lib/modules";
+import { requestIdFromHeaders, REQUEST_ID_HEADER } from "@/lib/request-id";
 import { clearedAuthCookieHeaders } from "@/lib/session-clear";
 
 // ── Security headers added to every response ─────────────────────────────────
@@ -114,7 +116,8 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
     if (process.env.IDENTITY_SOURCE === "postgres" && pathname !== "/api/auth/logout") {
       // Mutations and administrative surfaces are decided on a lookup made for this request: the short cache would
       // let a just-demoted or MFA-reset administrator's old cookie keep acting until it expired.
-      const live = await sessionLiveness({ email: session.email, role: session.role, iat: session.iat }, undefined, Date.now(), {
+      const startedAt = Date.now();
+      const { liveness: live, profile } = await liveCheck({ email: session.email, role: session.role, iat: session.iat }, undefined, Date.now(), {
         fresh: requiresFreshLiveness(pathname, req.method),
       });
       if (live === "revoked") {
@@ -124,7 +127,27 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
         }));
       }
       if (live === "unavailable") {
-        return sec(NextResponse.json({ error: "identity_unavailable", message: "The identity service is not reachable right now." }, { status: 503, headers: { "Cache-Control": "no-store" } }));
+        // The identity service could not be asked inside the retry budget (lib/session-live.ts). Say so with an id the
+        // operator can find: a log line and the same id in the body and the header.
+        const requestId = requestIdFromHeaders(req.headers);
+        const failure = {
+          ts: new Date().toISOString(), level: "error", msg: "identity_unavailable", request_id: requestId,
+          path: pathname, method: req.method, elapsed_ms: Date.now() - startedAt,
+        };
+        console.error(JSON.stringify(failure));
+        return sec(NextResponse.json(
+          { error: "identity_unavailable", message: "The identity service is not reachable right now. Try again in a moment.", requestId },
+          { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "5", [REQUEST_ID_HEADER]: requestId } },
+        ));
+      }
+      // Module authorization (RC-3 P0-3): the live grant decides, never the client's menu. The Go API applies the same
+      // rule from the database on its own routes; this refuses before the call is forwarded.
+      const needed = routeModule(pathname);
+      if (needed && !moduleAllowed(profile?.role ?? session.role, profile?.modules ?? null, needed)) {
+        return sec(NextResponse.json(
+          { error: "module_not_permitted", message: `Your account does not have the ${needed} module.`, module: needed },
+          { status: 403, headers: { "Cache-Control": "no-store" } },
+        ));
       }
     }
 

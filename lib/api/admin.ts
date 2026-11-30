@@ -1,4 +1,4 @@
-import { apiGet, apiSend } from "./client";
+import { apiGet, apiSend, ApiError } from "./client";
 
 /** Alert routes and users, through the BFF. Nothing here invents a result. */
 
@@ -89,10 +89,17 @@ export interface UserRow {
 
 export async function fetchUsers(): Promise<UserRow[]> {
   const b = await apiGet<{ users: UserRow[] }>("/api/auth/users", "users");
-  return b.users ?? [];
+  // A success status with an unexpected body must show the error state, not crash the list with a TypeError on .map.
+  if (!b || !Array.isArray(b.users)) throw new ApiError(502, "The user list came back in an unexpected shape. Nothing was changed.");
+  return b.users;
+}
+export interface InvitationOutcome {
+  status: "sent" | "failed" | "not_configured";
+  reason?: string;
+  link?: string;
 }
 export const inviteUser = (input: { email: string; name: string; role: string }) =>
-  apiSend<{ user: UserRow }>("POST", "/api/auth/users", "invite this user", input);
+  apiSend<{ user: UserRow; invitation?: InvitationOutcome }>("POST", "/api/auth/users", "invite this user", input);
 export const changeUserRole = (id: string, role: string) =>
   apiSend<{ user: UserRow }>("PUT", `/api/auth/users/${encodeURIComponent(id)}`, "change this user's role", { role });
 export const setUserStatus = (id: string, status: "active" | "deactivated") =>

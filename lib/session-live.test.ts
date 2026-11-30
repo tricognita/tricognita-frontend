@@ -77,3 +77,25 @@ test("a cached 'revoked' answer is applied to a different session of the same ac
   assert.equal(await sessionLiveness(s, look, 70_000), "revoked");
   assert.equal(await sessionLiveness({ ...s, role: "VIEWER", iat: 5 }, look, 70_100), "live");
 });
+
+import { profileErrorRetryable, ProfileUpstreamError, ProfileConfigError, liveCheck } from "./session-live";
+
+test("profileErrorRetryable: a booting machine is retried; a refusal or a missing setting is not", () => {
+  for (const code of [502, 503, 504]) assert.equal(profileErrorRetryable(new ProfileUpstreamError(code)), true);
+  for (const code of [400, 401, 403, 500]) assert.equal(profileErrorRetryable(new ProfileUpstreamError(code)), false);
+  assert.equal(profileErrorRetryable(new ProfileConfigError("INTERNAL_SERVICE_KEY not configured")), false);
+  assert.equal(profileErrorRetryable(new DOMException("The operation timed out", "TimeoutError")), true);
+  assert.equal(profileErrorRetryable(new TypeError("fetch failed")), true);
+});
+
+test("liveCheck returns the profile (with the module grant) from the same lookup as the verdict", async () => {
+  let n = 0;
+  const look = async () => { n++; return { role: "VIEWER", sessionsValidAfter: 0, modules: ["Findings"] }; };
+  const r = await liveCheck({ email: "v@x.test", role: "VIEWER", iat: 1000 }, look, 90_000);
+  assert.equal(r.liveness, "live");
+  assert.deepEqual(r.profile?.modules, ["Findings"]);
+  const failing = await liveCheck({ email: "w@x.test", role: "VIEWER", iat: 1000 }, async () => { throw new Error("down"); }, 90_000);
+  assert.equal(failing.liveness, "unavailable");
+  assert.equal(failing.profile, null);
+  assert.equal(n, 1);
+});

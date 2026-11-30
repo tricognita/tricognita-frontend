@@ -1,7 +1,9 @@
+import { validateModules, defaultModulesFor } from "@/lib/modules";
+import { deliverInvitation } from "@/lib/invitation";
+import { sendPlainEmail } from "@/lib/notify";
 import { cookies } from "next/headers";
 import { verifySession, sessionCookieName, ROLES, type Role } from "@/lib/auth";
 import { listUsers, inviteUser, sanitize, type UserPlan } from "@/lib/users";
-import { notifyUserInvited } from "@/lib/notify";
 import { recordServerAuditEvent } from "@/lib/server-audit";
 import { resolveInviteTenant, canSeeTenant } from "@/lib/tenant-assign";
 import { isPlausibleEmail } from "@/lib/email-format";
@@ -59,7 +61,7 @@ export async function POST(req: Request): Promise<Response> {
   if (name.length < 2) return Response.json({ error: "invalid_name" }, { status: 400 });
   if (!role || !ROLES.includes(role)) return Response.json({ error: "invalid_role" }, { status: 400 });
   if (!PLANS.includes(plan)) return Response.json({ error: "invalid_plan" }, { status: 400 });
-  if (modules !== undefined && (!Array.isArray(modules) || !modules.every(m => typeof m === "string"))) {
+  if (modules !== undefined && validateModules(modules) !== null) {
     return Response.json({ error: "invalid_modules" }, { status: 400 });
   }
 
@@ -69,10 +71,13 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   try {
-    const user = await inviteUser({ email, name, role, plan, modules, tenantId: tenant.tenantId });
-    notifyUserInvited(name, email, role, session.email || "admin").catch(() => {});
-    await recordServerAuditEvent(session, "user.invited", { invited: email, role, tenant: tenant.tenantId });
-    return Response.json({ user: sanitize(user) }, { status: 201 });
+    const user = await inviteUser({ email, name, role, plan, modules: modules ?? defaultModulesFor(role), tenantId: tenant.tenantId });
+    // The account exists from here on. Delivery has its own explicit state and never fails the request.
+    const invitation = await deliverInvitation({ name, email, role, invitedBy: session.email || "an administrator" }, { env: process.env, send: sendPlainEmail });
+    await recordServerAuditEvent(session, "user.invited", {
+      invited: email, role, tenant: tenant.tenantId, delivery: invitation.status, delivery_reason: invitation.reason ?? null,
+    });
+    return Response.json({ user: sanitize(user), invitation }, { status: 201 });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     const status = msg === "email_exists" ? 409 : 500;
