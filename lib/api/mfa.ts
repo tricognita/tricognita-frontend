@@ -69,6 +69,41 @@ async function post(action: "enable" | "disable", code: string, f: FetchLike): P
   return body.reauth === true ? { ok: true, value: true, reauth: true } : { ok: true, value: true };
 }
 
+/** Remaining unused recovery codes (a count only). */
+export async function recoveryStatus(f: FetchLike = fetch): Promise<MfaResult<number>> {
+  let res: Response;
+  try {
+    res = await f("/api/auth/mfa/recovery", { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store" });
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+  if (!res.ok) return failure(res);
+  const body = (await res.json().catch(() => ({}))) as { remaining?: unknown };
+  return typeof body.remaining === "number" ? { ok: true, value: body.remaining } : { ok: false, reason: "error" };
+}
+
+/**
+ * Generate a fresh set. The codes exist only in this response: hold them in component state, never in storage. The
+ * server ends the current session (every other session is voided), so the caller must send the user to sign in again.
+ */
+export async function generateRecoveryCodes(code: string, f: FetchLike = fetch): Promise<MfaResult<string[]>> {
+  let res: Response;
+  try {
+    res = await f("/api/auth/mfa/recovery", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code }),
+    });
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+  if (!res.ok) return failure(res);
+  const body = (await res.json().catch(() => ({}))) as { codes?: unknown };
+  if (!Array.isArray(body.codes) || body.codes.length === 0 || !body.codes.every((c) => typeof c === "string")) return { ok: false, reason: "error" };
+  return { ok: true, value: body.codes as string[] };
+}
+
 export const confirmMfa = (code: string, f: FetchLike = fetch) => post("enable", code, f);
 export const disableMfa = (code: string, f: FetchLike = fetch) => post("disable", code, f);
 

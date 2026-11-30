@@ -7,6 +7,7 @@ import { AUTH_INPUT, AUTH_INPUT_CENTER, AUTH_SUBMIT } from "@/app/components/ui/
 import { loginErrorMessage } from "@/lib/login-messages";
 import { safeNext } from "@/lib/safe-next"; // same-origin post-login redirect only
 import { normalizeOtpInput, isSubmittableCode, OTP_NOT_DIGITS_HINT } from "@/lib/otp-input";
+import { formatRecoveryTyping, isSubmittableRecovery, normalizeRecoveryInput } from "@/lib/recovery-code";
 
 
 function LoginForm() {
@@ -17,12 +18,16 @@ function LoginForm() {
   const deleted = params.get("deleted") === "1";
   // Set by Account security after an enrolment that had to end the session: sign in again with a code.
   const enrolled = params.get("mfa") === "enrolled";
+  // Set after new recovery codes were made: every session was ended on purpose.
+  const recoveryMade = params.get("mfa") === "recovery";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mfaCode, setMfaCode] = useState("");
   const [codeHint, setCodeHint] = useState<string | null>(null);
   const [showMfa, setShowMfa] = useState(false);
+  const [useRecovery, setUseRecovery] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState("");
 
   function onCodeChange(raw: string) {
     const r = normalizeOtpInput(raw);
@@ -44,7 +49,11 @@ function LoginForm() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (showMfa && !isSubmittableCode(mfaCode)) {
+    if (showMfa && useRecovery && !isSubmittableRecovery(recoveryCode)) {
+      setCodeHint("A recovery code is 12 letters and numbers, for example ABCD-EFGH-JKLM.");
+      return;
+    }
+    if (showMfa && !useRecovery && !isSubmittableCode(mfaCode)) {
       setCodeHint(OTP_NOT_DIGITS_HINT);
       return;
     }
@@ -54,12 +63,18 @@ function LoginForm() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(showMfa ? { email, password, mfaCode } : { email, password }),
+        body: JSON.stringify(
+          showMfa
+            ? useRecovery
+              ? { email, password, recoveryCode: normalizeRecoveryInput(recoveryCode) }
+              : { email, password, mfaCode }
+            : { email, password },
+        ),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(loginErrorMessage(body?.error, res.headers.get("Retry-After")));
-        if (showMfa) setMfaCode(""); // a refused code is spent or wrong either way; ask for the current one
+        if (showMfa) { setMfaCode(""); setRecoveryCode(""); } // a refused code is spent or wrong either way; ask for the current one
         setLoading(false);
         return;
       }
@@ -71,7 +86,8 @@ function LoginForm() {
         setLoading(false);
         return;
       }
-      router.push(next);
+      // After a recovery code the phone is probably gone: go straight to making a fresh set instead of the dashboard.
+      router.push(useRecovery ? "/dashboard/account/security?recovery=used" : next);
       router.refresh();
     } catch {
       setError("Network error. Please try again.");
@@ -89,6 +105,31 @@ function LoginForm() {
             Tricognita.
           </p>
         </div>
+        {useRecovery ? (
+          <div>
+            <label htmlFor="recoveryCode" className="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">
+              Recovery code
+            </label>
+            <input
+              id="recoveryCode"
+              name="recovery-code"
+              type="text"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              maxLength={14}
+              required
+              autoFocus
+              value={recoveryCode}
+              onChange={(e) => { setRecoveryCode(formatRecoveryTyping(e.target.value)); setCodeHint(null); }}
+              aria-describedby={codeHint ? "mfaCode-hint" : undefined}
+              aria-invalid={codeHint ? true : undefined}
+              className={AUTH_INPUT_CENTER}
+              placeholder="ABCD-EFGH-JKLM"
+            />
+            {codeHint && <p id="mfaCode-hint" className="mt-2 text-xs text-amber-300">{codeHint}</p>}
+          </div>
+        ) : (
         <div>
           <label htmlFor="mfaCode" className="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">
             Authenticator code
@@ -114,6 +155,7 @@ function LoginForm() {
             <p id="mfaCode-hint" className="mt-2 text-xs text-amber-300">{codeHint}</p>
           )}
         </div>
+        )}
         {error && (
           <div role="alert" className="rounded-lg border border-red-800/60 bg-red-950/40 px-3 py-2 text-xs text-red-300">
             {error}
@@ -121,17 +163,24 @@ function LoginForm() {
         )}
         <button
           type="submit"
-          disabled={loading || !isSubmittableCode(mfaCode)}
+          disabled={loading || (useRecovery ? !isSubmittableRecovery(recoveryCode) : !isSubmittableCode(mfaCode))}
           className={AUTH_SUBMIT}
         >
           {loading ? "Verifying…" : "Verify"}
         </button>
+        <button
+          type="button"
+          onClick={() => { setUseRecovery((v) => !v); setMfaCode(""); setRecoveryCode(""); setCodeHint(null); setError(null); }}
+          className="w-full text-xs text-zinc-300 underline hover:text-zinc-100"
+        >
+          {useRecovery ? "Use my authenticator app instead" : "Lost your phone? Use a recovery code"}
+        </button>
         <p className="text-[11px] text-zinc-500">
-          Lost your phone? Ask an administrator of your organisation to reset your two-step sign-in.
+          No recovery codes either? Ask an administrator of your organisation to reset your two-step sign-in.
         </p>
         <button
           type="button"
-          onClick={() => { setShowMfa(false); setMfaCode(""); setCodeHint(null); setError(null); }}
+          onClick={() => { setShowMfa(false); setUseRecovery(false); setMfaCode(""); setRecoveryCode(""); setCodeHint(null); setError(null); }}
           className="w-full text-xs text-zinc-500 hover:text-zinc-400 mt-2"
         >
           Back to login
@@ -145,6 +194,11 @@ function LoginForm() {
       {enrolled && !error && (
         <div role="status" className="rounded-lg border border-emerald-800/60 bg-emerald-950/40 px-3 py-2 text-xs text-emerald-300">
           Two-step sign-in is on. Sign in again: you will be asked for a code from your authenticator app.
+        </div>
+      )}
+      {recoveryMade && !error && (
+        <div role="status" className="rounded-lg border border-emerald-800/60 bg-emerald-950/40 px-3 py-2 text-xs text-emerald-300">
+          New recovery codes are ready and you were signed out everywhere. Sign in again with your password and a code.
         </div>
       )}
       <div>

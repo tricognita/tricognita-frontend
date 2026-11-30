@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { mutate } from "swr";
 import { AuthorizingState, Badge, Button, Card, ErrorState, Section, Skeleton, VStack } from "@/lib/ui";
 import { useSession } from "@/lib/use-session";
+import { RecoveryCodes } from "./RecoveryCodes";
 import { normalizeOtpInput, isSubmittableCode } from "@/lib/otp-input";
 import {
   beginMfa,
@@ -245,6 +246,8 @@ export function SecurityScreen() {
             )}
           </VStack>
         </Card>
+
+        {mfaEnabled === true && !mfaEnrolRequired && <RecoveryCodes />}
 
         <Card>
           <VStack gap="sm">

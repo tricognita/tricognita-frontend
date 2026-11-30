@@ -9,6 +9,8 @@ export function loginErrorMessage(code: unknown, retryAfter: string | null): str
     case "invalid_mfa_code":
       // The server does not say whether a refused code was wrong, already used or expired (on purpose).
       return "That code was not accepted. Codes change every 30 seconds and each can be used once: enter the current code from your authenticator app. If it keeps failing, check that your phone's time is set automatically.";
+    case "recovery_locked":
+      return "Too many recovery codes were not accepted, so recovery is paused for 15 minutes. You can still use a code from your authenticator app, or ask an administrator of your organisation to reset your two-step sign-in.";
     case "rate_limited": {
       const secs = Number(retryAfter);
       return Number.isFinite(secs) && secs > 0
