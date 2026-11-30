@@ -258,6 +258,20 @@ export async function mfaDisable(email: string, code: string): Promise<"ok" | "i
   throw new Error(errCode(data));
 }
 
+/** Ten new single-use recovery codes, shown once. Needs a current authenticator code; replaces and voids the old set. */
+export async function mfaRecoveryGenerate(email: string, code: string): Promise<{ codes: string[] } | "invalid_code"> {
+  const { status, data } = await call("POST", "user/mfa", { action: "recovery_generate", email, code });
+  if (status === 200 && Array.isArray(data?.codes)) return { codes: (data.codes as unknown[]).map(String) };
+  if (status === 400 && errCode(data) === "invalid_code") return "invalid_code";
+  throw new Error(errCode(data));
+}
+
+export async function mfaRecoveryStatus(email: string): Promise<number> {
+  const { status, data } = await call("POST", "user/mfa", { action: "recovery_status", email });
+  if (status === 200) return Number(data?.remaining ?? 0);
+  throw new Error(errCode(data));
+}
+
 export async function mfaAdminDisable(id: string, actor: string): Promise<boolean> {
   const { status, data } = await call("POST", "user/mfa", { action: "admin_disable", id, actor });
   if (status === 200) return true;

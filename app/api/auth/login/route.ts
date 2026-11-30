@@ -50,7 +50,7 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   // ── Parse body ───────────────────────────────────────────────────────────────
-  let body: { email?: string; password?: string; mfaCode?: string; [k: string]: unknown };
+  let body: { email?: string; password?: string; mfaCode?: string; recoveryCode?: string; [k: string]: unknown };
   try {
     const text = await req.text();
     if (text.length > MAX_BODY_BYTES) {
@@ -68,7 +68,7 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   // ── Reject unknown fields (strict schema) ────────────────────────────────────
-  const ALLOWED = new Set(["email", "password", "mfaCode"]);
+  const ALLOWED = new Set(["email", "password", "mfaCode", "recoveryCode"]);
   const unknown = Object.keys(body).filter(k => !ALLOWED.has(k));
   if (unknown.length > 0) {
     return new Response(
@@ -123,14 +123,21 @@ export async function POST(req: Request): Promise<Response> {
     let mfaEnrolRequired = false;
     let sessionsValidAfter = 0;
     const mfaCode = typeof body.mfaCode === "string" ? body.mfaCode : "";
+    const recoveryCode = typeof body.recoveryCode === "string" ? body.recoveryCode.slice(0, 32) : "";
 
     if (process.env.IDENTITY_SOURCE === "postgres") {
       // Go checks password AND second factor; the TOTP secret never reaches this process.
-      const r = await verifyViaGo(email, password, mfaCode || undefined);
+      const r = await verifyViaGo(email, password, mfaCode || undefined, recoveryCode || undefined);
       if (r.kind === "mfa_required") {
         return new Response(
           JSON.stringify({ ok: true, mfa_required: true }),
           { status: 200, headers: { "Content-Type": "application/json", "X-Request-ID": rid } }
+        );
+      }
+      if (r.kind === "recovery_locked") {
+        return new Response(
+          JSON.stringify({ error: "recovery_locked", message: "Too many incorrect recovery codes. Try again in 15 minutes or ask an administrator to reset your authenticator." }),
+          { status: 429, headers: { "Content-Type": "application/json", "Retry-After": "900", "X-Request-ID": rid } }
         );
       }
       if (r.kind === "invalid_mfa_code") {

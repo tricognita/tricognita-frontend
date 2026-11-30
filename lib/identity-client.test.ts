@@ -84,3 +84,17 @@ test("failure category: anything that is not identity unavailability is 'interna
   assert.equal(ic.identityFailureCategory(new Error("INTERNAL_SERVICE_KEY not configured")), "internal");
   assert.equal(ic.identityFailureCategory("not even an error"), "internal");
 });
+
+test("verify with a recovery code: sends recovery_code (never alongside mfa_code); wrong code looks like a wrong authenticator code; lockout is distinct", async () => {
+  let sent: Record<string, unknown> = {};
+  globalThis.fetch = (async (_u: unknown, init?: RequestInit) => {
+    sent = JSON.parse(String(init?.body));
+    return new Response(JSON.stringify({ error: "invalid_recovery_code" }), { status: 401, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  assert.deepEqual(await ic.verifyViaGo("a@x.test", "pw", undefined, "ABCD-EFGH-JKLM"), { kind: "invalid_mfa_code" });
+  assert.deepEqual(sent, { email: "a@x.test", password: "pw", recovery_code: "ABCD-EFGH-JKLM" });
+  await ic.verifyViaGo("a@x.test", "pw", "123456", "ABCD-EFGH-JKLM").catch(() => {});
+  assert.equal("recovery_code" in sent, false, "an authenticator code takes precedence; both are never forwarded");
+  answer(429, { error: "recovery_locked" });
+  assert.deepEqual(await ic.verifyViaGo("a@x.test", "pw", undefined, "ABCD-EFGH-JKLM"), { kind: "recovery_locked" });
+});

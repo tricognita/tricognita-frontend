@@ -60,6 +60,7 @@
 /api/auth/logout	GET=public	POST=public
 /api/auth/me	GET=any	POST=any
 /api/auth/mfa	GET=any	POST=any
+/api/auth/mfa/recovery	GET=any	POST=any
 /api/auth/password	GET=any	POST=any
 /api/auth/refresh	GET=public	POST=public
 /api/auth/register	GET=public	POST=public

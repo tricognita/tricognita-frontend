@@ -78,21 +78,22 @@ export type GoVerifyResult =
   | { kind: "ok"; identity: GoIdentity }
   | { kind: "mfa_required" }
   | { kind: "invalid_credentials" }
-  | { kind: "invalid_mfa_code" };
+  | { kind: "invalid_mfa_code" }
+  | { kind: "recovery_locked" };
 
 /**
  * verifyViaGo — POST to the Go internal verify endpoint. Returns the identity on
  * success, null on invalid credentials, and THROWS on any other failure so the
  * caller returns 500 (never a false-positive login).
  */
-export async function verifyViaGo(email: string, password: string, mfaCode?: string): Promise<GoVerifyResult> {
+export async function verifyViaGo(email: string, password: string, mfaCode?: string, recoveryCode?: string): Promise<GoVerifyResult> {
   const key = process.env.INTERNAL_SERVICE_KEY;
   if (!key) throw new Error("INTERNAL_SERVICE_KEY not configured");
 
   const res = await identityFetch(`${GO_API}/api/internal/auth/verify`, {
     method: "POST",
     headers: { Authorization: `Internal ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password, ...(mfaCode ? { mfa_code: mfaCode } : {}) }),
+    body: JSON.stringify({ email, password, ...(mfaCode ? { mfa_code: mfaCode } : recoveryCode ? { recovery_code: recoveryCode } : {}) }),
     // 30s, not a security relaxation: the audit-chain writes this endpoint's
     // own success path makes (see audit.Record) are several sequential DB
     // round trips, and against a remote validation database that can run to
@@ -103,7 +104,12 @@ export async function verifyViaGo(email: string, password: string, mfaCode?: str
 
   if (res.status === 401) {
     const d = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-    return d.error === "invalid_mfa_code" ? { kind: "invalid_mfa_code" } : { kind: "invalid_credentials" };
+    // A wrong recovery code looks exactly like a wrong authenticator code to the caller.
+    return d.error === "invalid_mfa_code" || d.error === "invalid_recovery_code" ? { kind: "invalid_mfa_code" } : { kind: "invalid_credentials" };
+  }
+  if (res.status === 429) {
+    const d = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (d.error === "recovery_locked") return { kind: "recovery_locked" };
   }
   // 5xx (including 503 mfa_unavailable) and 429: never a login, never a guess; retryable.
   if (isUnavailableStatus(res.status)) throw new IdentityServiceUnavailableError(res.status);
