@@ -4,6 +4,7 @@ import { mfaRecoveryGenerate, mfaRecoveryStatus, isIdentityUnavailable, isMfaKey
 import { withMfaCodeLimit } from "@/lib/mfa-attempts";
 import { deleteRefreshToken, revokeJti } from "@/lib/token-store";
 import { clearedAuthCookieHeaders } from "@/lib/session-clear";
+import { requestIdFromHeaders, REQUEST_ID_HEADER } from "@/lib/request-id";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,8 +68,13 @@ export async function POST(req: Request) {
 }
 
 function fail(err: unknown): Response {
-  if (isMfaKeyUnavailable(err)) return Response.json({ error: "mfa_unavailable" }, { status: 503 });
-  if (isIdentityUnavailable(err)) return Response.json({ error: "identity_unavailable" }, { status: 503 });
+  const requestId = requestIdFromHeaders(new Headers());
+  const h = { [REQUEST_ID_HEADER]: requestId };
+  if (isMfaKeyUnavailable(err)) return Response.json({ error: "mfa_unavailable", requestId }, { status: 503, headers: h });
+  if (isIdentityUnavailable(err)) return Response.json({ error: "identity_unavailable", requestId }, { status: 503, headers: h });
   const code = err instanceof Error ? err.message : "mfa_error";
-  return Response.json({ error: code }, { status: code === "mfa_not_enabled" ? 409 : 500 });
+  // Unexpected: leave a trace an operator can find by request id (the message is an API error code, never a secret).
+  const failure = { ts: new Date().toISOString(), level: "error", msg: "mfa_recovery_failed", request_id: requestId, error: code };
+  console.error(JSON.stringify(failure));
+  return Response.json({ error: code === "mfa_not_enabled" ? code : "mfa_error", requestId }, { status: code === "mfa_not_enabled" ? 409 : 502, headers: h });
 }

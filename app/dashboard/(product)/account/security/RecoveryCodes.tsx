@@ -42,6 +42,7 @@ export function RecoveryCodes() {
   const [note, setNote] = useState("");
   const ackRef = useRef<HTMLInputElement>(null);
 
+  const [statusTry, setStatusTry] = useState(0);
   useEffect(() => {
     let live = true;
     void recoveryStatus().then((r) => {
@@ -49,7 +50,7 @@ export function RecoveryCodes() {
       if (r.ok) { setRemaining(r.value); setStatusError(false); } else setStatusError(true);
     });
     return () => { live = false; };
-  }, []);
+  }, [statusTry]);
   useEffect(() => { if (codes) ackRef.current?.focus(); }, [codes]);
 
   async function generate(e: React.FormEvent) {
@@ -145,6 +146,11 @@ export function RecoveryCodes() {
                 ? `Only ${remaining} recovery code${remaining === 1 ? "" : "s"} left. Make a new set soon.`
                 : "Ten single-use codes let you sign in if you lose your phone. Making a new set replaces the old one."}
         </p>
+        {statusError && (
+          <div>
+            <Button type="button" variant="ghost" size="sm" onClick={() => { setStatusError(false); setStatusTry((n) => n + 1); }}>Check again</Button>
+          </div>
+        )}
         {error && (
           <p role="alert" className="text-[var(--text-sm)] text-[var(--danger,#d4574b)]">
             {error === "bad_format" ? "Enter the 6-digit code from your authenticator app." : MESSAGES[error]}
@@ -152,7 +158,7 @@ export function RecoveryCodes() {
         )}
         <form onSubmit={generate} className="flex flex-col gap-3">
           <label className="flex flex-col gap-1">
-            <span className={LABEL}>Current 6-digit code</span>
+            <span className={LABEL}>Code from your authenticator, to make recovery codes</span>
             <input
               className={INPUT}
               inputMode="numeric"

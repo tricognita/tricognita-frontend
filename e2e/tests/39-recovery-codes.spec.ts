@@ -46,12 +46,12 @@ test.describe.serial("recovery codes", () => {
     await expect(page.getByText("0 unused")).toBeVisible();
     await expect(page.getByRole("status").filter({ hasText: /no recovery codes/i })).toBeVisible();
 
-    await page.getByLabel("Current 6-digit code").last().fill("000000");
+    await page.getByLabel("Code from your authenticator, to make recovery codes").fill("000000");
     await page.getByRole("button", { name: "Make recovery codes" }).click();
     await expect(page.getByRole("alert").filter({ hasText: /not accepted/i })).toBeVisible();
     await expect(page.getByRole("list", { name: "Recovery codes" })).toHaveCount(0);
 
-    await page.getByLabel("Current 6-digit code").last().fill(await totp(secret));
+    await page.getByLabel("Code from your authenticator, to make recovery codes").fill(await totp(secret));
     await page.getByRole("button", { name: "Make recovery codes" }).click();
     const list = page.getByRole("list", { name: "Recovery codes" });
     await expect(list).toBeVisible();
@@ -86,6 +86,8 @@ test.describe.serial("recovery codes", () => {
     await expect(page.locator("#recoveryCode")).toHaveValue(codes[0]); // formatted as typed
     await page.getByRole("button", { name: "Verify" }).click();
     await page.waitForURL(/\/dashboard\/account\/security/);
+    const st = await page.request.get("/api/auth/mfa/recovery");
+    expect(st.status(), await st.text()).toBe(200);
     await expect(page.getByText("9 unused")).toBeVisible();
   });
 

@@ -7,7 +7,7 @@ import {
 
 // Pins the module contract shared with api/modules.go. The same digest is asserted in the Go repository
 // (TestModules_ContractDigest): changing the list or the route map in one repository without the other fails CI there.
-const CONTRACT_SHA256 = "759705e0a6a8b0e8b693f381926e921770b7358f2df0ed4c501a49a1a4933dd8";
+const CONTRACT_SHA256 = "34b3bc990d2addc82ec225077bab9eb243066a53eb83ed273fb52cf93f7199fe";
 
 test("module contract digest matches the Go API's", () => {
   const body = JSON.stringify({ modules: CANONICAL_MODULES, routes: MODULE_ROUTES });
@@ -44,8 +44,8 @@ test("defaults: ADMIN gets every module, other roles everything except the admin
 test("routeModule: longest prefix on a segment boundary; unrelated and look-alike paths are not gated", () => {
   const cases: Record<string, string | null> = {
     "/api/aria/incidents": "ARIA Console", "/api/audit-trail": "Audit Trail", "/api/audit-trail/export": "Audit Trail",
-    "/api/audit/events": "Audit Trail", "/api/findings": "Findings", "/api/findings/abc": "Findings", "/api/cloud-accounts": "Settings",
-    "/api/cloud/status": "Settings", "/api/reports/123": "Overview", "/api/auth/me": null, "/api/sessions": null,
+    "/api/audit/events": "Audit Trail", "/api/findings": "Findings", "/api/findings/abc": "Findings", "/api/cloud-accounts": null,
+    "/api/cloud/status": null, "/api/api-keys": null, "/api/alert-deliveries": null, "/api/reports/123": "Overview", "/api/auth/me": null, "/api/sessions": null,
     "/api/internal/identity": null, "/api/arias": null, "/api/findingsX": null, "/api/platform/tenants": null, "/healthz": null,
   };
   for (const [path, want] of Object.entries(cases)) assert.equal(routeModule(path), want, path);

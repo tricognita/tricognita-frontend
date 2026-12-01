@@ -61,13 +61,8 @@ export const MODULE_ROUTES: ReadonlyArray<readonly [string, ModuleId]> = [
   ["/api/audit-trail", "Audit Trail"],
   ["/api/audit", "Audit Trail"],
   ["/admin/audit", "Audit Trail"],
-  ["/api/credentials", "Settings"],
-  ["/api/cloud-accounts", "Settings"],
-  ["/api/cloud", "Settings"],
-  ["/api/assessments", "Settings"],
-  ["/api/api-keys", "Settings"],
-  ["/api/alert-routes", "Settings"],
-  ["/api/alert-deliveries", "Settings"],
+  // Settings-class APIs (credentials, cloud accounts, assessments, API keys, alert routes and deliveries) are NOT module-gated:
+  // the reviewed role matrix (lib/api-authz.ts) governs them, as RC-1 verified in a browser. See api/modules.go.
   ["/api/reports", "Overview"],
 ];
 
