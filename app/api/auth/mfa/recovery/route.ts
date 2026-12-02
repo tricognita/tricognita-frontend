@@ -72,8 +72,10 @@ function fail(err: unknown): Response {
   const h = { [REQUEST_ID_HEADER]: requestId };
   if (isMfaKeyUnavailable(err)) return Response.json({ error: "mfa_unavailable", requestId }, { status: 503, headers: h });
   if (isIdentityUnavailable(err)) return Response.json({ error: "identity_unavailable", requestId }, { status: 503, headers: h });
-  const code = err instanceof Error ? err.message : "mfa_error";
-  // Unexpected: leave a trace an operator can find by request id (the message is an API error code, never a secret).
+  const raw = err instanceof Error ? err.message : "";
+  // Only a short snake_case API error code is safe to log or branch on. Anything else (a driver, network or runtime message)
+  // may carry hostnames, addresses or fragments of a query, so it is reduced to a fixed label before it reaches the log.
+  const code = /^[a-z][a-z0-9_]{1,40}$/.test(raw) ? raw : "unexpected_error";
   const failure = { ts: new Date().toISOString(), level: "error", msg: "mfa_recovery_failed", request_id: requestId, error: code };
   console.error(JSON.stringify(failure));
   return Response.json({ error: code === "mfa_not_enabled" ? code : "mfa_error", requestId }, { status: code === "mfa_not_enabled" ? 409 : 502, headers: h });

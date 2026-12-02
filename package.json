@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test:identity": "node --conditions react-server --import tsx --test lib/*.idtest.ts",
-    "test": "node --import tsx --test app/components/geometry/*.test.ts lib/contracts/*.test.ts lib/motion/*.test.ts app/components/product/*.test.ts lib/mock/*.test.ts lib/fixtures/*.test.ts lib/domain/*.test.ts lib/data/*.test.ts lib/*.test.ts lib/api/*.test.ts lib/api/adapters/*.test.ts"
+    "test": "node --import tsx --experimental-test-module-mocks --test app/components/geometry/*.test.ts lib/contracts/*.test.ts lib/motion/*.test.ts app/components/product/*.test.ts lib/mock/*.test.ts lib/fixtures/*.test.ts lib/domain/*.test.ts lib/data/*.test.ts lib/*.test.ts lib/api/*.test.ts lib/api/adapters/*.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-ses": "^3.1034.0",
