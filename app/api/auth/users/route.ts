@@ -79,7 +79,10 @@ export async function POST(req: Request): Promise<Response> {
     });
     return Response.json({ user: sanitize(user), invitation }, { status: 201 });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
+    // Only a short snake_case code (email_exists, API error codes) is meant for the client; any other message (driver, network,
+    // runtime) can carry internals and is replaced by a fixed label.
+    const raw = err instanceof Error ? err.message : "";
+    const msg = /^[a-z][a-z0-9_]{1,40}$/.test(raw) ? raw : "invite_failed";
     const status = msg === "email_exists" ? 409 : 500;
     return Response.json({ error: msg }, { status });
   }
