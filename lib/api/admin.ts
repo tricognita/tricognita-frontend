@@ -62,8 +62,34 @@ export async function fetchApiKeys(): Promise<ApiKeyRow[]> {
   }));
 }
 
-export const createApiKey = (input: { name: string; scopes: ApiKeyScope[]; expiry_days: number }) =>
-  apiSend<{ id: string; key: string }>("POST", "/api/api-keys", "create this API key", input);
+/**
+ * AUD-9: one create, however many attempts. Every attempt carries the same Idempotency-Key, so when an attempt
+ * times out after the API has already made the key, the retry is handed that same key instead of a second one
+ * being minted, and the user ends up holding the value of the key that exists.
+ */
+export async function createApiKey(
+  input: { name: string; scopes: ApiKeyScope[]; expiry_days: number },
+  opts: { attempts?: number; sleep?: (ms: number) => Promise<void>; idempotencyKey?: string } = {},
+): Promise<{ id: string; key: string }> {
+  const idem = opts.idempotencyKey ?? `ak-${globalThis.crypto.randomUUID()}`;
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const attempts = opts.attempts ?? 4;
+  let last: unknown;
+  for (let i = 0; i < attempts; i++) {
+    if (i > 0) await sleep(2_000 * i);
+    try {
+      return await apiSend<{ id: string; key: string }>("POST", "/api/api-keys", "create this API key", input, {
+        "Idempotency-Key": idem,
+      });
+    } catch (e) {
+      last = e;
+      // Retry only when the outcome is unknown (unreachable, timeout, 5xx) or the first attempt is still running (409).
+      const retryable = e instanceof ApiError && (e.status === 0 || e.status === 409 || e.status >= 500);
+      if (!retryable) throw e;
+    }
+  }
+  throw last;
+}
 export const revokeApiKey = (id: string) =>
   apiSend<{ status: string }>("DELETE", `/api/api-keys/${encodeURIComponent(id)}`, "revoke this API key");
 
