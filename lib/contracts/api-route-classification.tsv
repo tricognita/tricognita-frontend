@@ -46,6 +46,7 @@
 /api/aria/zero-trust/jit-requests/x/reject	GET=roles(7)	POST=roles(7)
 /api/aria/zero-trust/role-chains	GET=roles(7)	POST=roles(7)
 /api/assessments	GET=roles(7)	POST=roles(7)
+/api/assessments/jobs/x	GET=roles(7)	POST=roles(7)
 /api/assurance/control-posture	GET=roles(10)	POST=roles(10)
 /api/assurance/evidence/x	GET=roles(10)	POST=roles(10)
 /api/assurance/ledger	GET=roles(10)	POST=roles(10)

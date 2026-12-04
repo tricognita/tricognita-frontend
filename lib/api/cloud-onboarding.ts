@@ -1,3 +1,4 @@
+import { NotImplementedError } from "@/lib/data/types";
 import { ApiError, apiDelete, apiGet, apiPost } from "./client";
 
 /**
@@ -87,10 +88,7 @@ export interface AssessmentSummary {
   failureReason?: string;
 }
 
-export async function runAssessment(cloudAccountId: string): Promise<AssessmentSummary> {
-  const b = await apiPost<Record<string, unknown>>("/api/assessments", "verify this account", {
-    cloud_account_id: cloudAccountId,
-  });
+function toSummary(b: Record<string, unknown>): AssessmentSummary {
   const n = (k: string) => (typeof b[k] === "number" ? (b[k] as number) : 0);
   const s = (k: string) => (typeof b[k] === "string" ? (b[k] as string) : "");
   return {
@@ -109,6 +107,76 @@ export async function runAssessment(cloudAccountId: string): Promise<AssessmentS
   };
 }
 
+/** How long the screen keeps asking before it says the run is still going. The API's own limit is 10 minutes. */
+export const ASSESSMENT_POLL_LIMIT_MS = 11 * 60_000;
+export const ASSESSMENT_POLL_INTERVAL_MS = 3_000;
+
+/**
+ * State "RUNNING" means the screen stopped waiting while the API may still be working; it is never a result.
+ * State "UNKNOWN" means the job's status could not be read any more (for example the API restarted); the run
+ * history is then the place to look. Neither is ever shown as verified.
+ */
+export async function runAssessment(
+  cloudAccountId: string,
+  opts: { sleep?: (ms: number) => Promise<void>; now?: () => number } = {},
+): Promise<AssessmentSummary> {
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const now = opts.now ?? Date.now;
+  // AUD-22: ask for a job id at once instead of holding the request open for the whole run.
+  const b = await apiPost<Record<string, unknown>>("/api/assessments", "verify this account", {
+    cloud_account_id: cloudAccountId,
+    async: true,
+  });
+  // An API without async support still answers with the finished summary.
+  if (typeof b.run_id === "string" || typeof b.job_id !== "string") return toSummary(b);
+
+  const jobId = b.job_id;
+  const deadline = now() + ASSESSMENT_POLL_LIMIT_MS;
+  const pending = (state: string, reason: string): AssessmentSummary => ({
+    ...toSummary({}),
+    state,
+    failureReason: reason,
+  });
+  while (now() < deadline) {
+    await sleep(ASSESSMENT_POLL_INTERVAL_MS);
+    let job: Record<string, unknown>;
+    try {
+      job = await apiGet<Record<string, unknown>>(`/api/assessments/jobs/${encodeURIComponent(jobId)}`, "check the verification");
+    } catch (e) {
+      // apiGet turns a 404 into NotImplementedError: here it means the API no longer knows the job.
+      if (e instanceof NotImplementedError || (e instanceof ApiError && e.status === 404)) {
+        return pending("UNKNOWN", "the verification's progress could no longer be read; check Verification runs for its result");
+      }
+      // A transient failure (timeout, 502, 503) while the run continues is not a failed run: keep asking.
+      if (e instanceof ApiError && (e.status === 0 || e.status >= 500)) continue;
+      throw e;
+    }
+    if (job.state === "RUNNING") continue;
+    if (job.state === "DONE" && job.summary && typeof job.summary === "object") {
+      return toSummary(job.summary as Record<string, unknown>);
+    }
+    const msg = typeof job.error === "string" && job.error ? job.error : "the assessment could not be completed";
+    return pending("FAILED", msg);
+  }
+  return pending("RUNNING", "the verification is still running; its result will appear in Verification runs");
+}
+
 export async function disconnectAccount(id: string): Promise<void> {
   await apiDelete("/api/credentials", "disconnect this account", { id });
+}
+
+export type AssessmentTone = "ok" | "pending" | "failed";
+
+/** One place that turns a summary into what the customer reads. "pending" is neither success nor failure. */
+export function describeAssessment(r: AssessmentSummary): { tone: AssessmentTone; text: string } {
+  if (r.state === "VERIFIED") {
+    return {
+      tone: "ok",
+      text: `Verified: ${r.controlsEvaluated} controls evaluated across ${r.resourcesDiscovered} resources (${r.passed} passing, ${r.failed} failing, ${r.drifted} drifted, ${r.notAssessed} not assessed).${r.discoveryWarning ? " Note: " + r.discoveryWarning : ""}`,
+    };
+  }
+  if (r.state === "RUNNING" || r.state === "UNKNOWN") {
+    return { tone: "pending", text: `Not finished yet: ${r.failureReason ?? "the verification is still running"}.` };
+  }
+  return { tone: "failed", text: `The verification did not complete: ${r.failureReason ?? "no reason given"}.` };
 }
