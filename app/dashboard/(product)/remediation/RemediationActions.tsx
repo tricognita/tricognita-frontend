@@ -6,6 +6,7 @@ import type { Remediation } from "@/lib/domain";
 import { REMEDIATION_VERDICT, remediationActionVisibility } from "@/lib/domain";
 import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
+import { isOwnRequest, SELF_APPROVAL_REASON } from "@/lib/self-approval";
 import { useRemediationMutations } from "@/lib/data/hooks";
 
 /**
@@ -27,7 +28,8 @@ import { useRemediationMutations } from "@/lib/data/hooks";
  */
 
 export function RemediationActions({ remediation }: { remediation: Remediation }) {
-  const { role } = useSession();
+  const { role, email } = useSession();
+  const ownRequest = isOwnRequest(remediation.requestedBy, email);
   const { approve, reject, apply, pending } = useRemediationMutations();
   const [failed, setFailed] = useState<string | undefined>(undefined);
   // A rejection is recorded in the audit trail with the approver's own words, never a stock phrase.
@@ -67,10 +69,12 @@ export function RemediationActions({ remediation }: { remediation: Remediation }
     <HStack gap="sm" align="center" className="flex-wrap">
       {showApproval && (
         <>
+          {ownRequest && <span className="text-[var(--text-xs)] text-[var(--fg-muted)]">{SELF_APPROVAL_REASON}</span>}
           <Button
             variant="secondary"
             size="sm"
-            disabled={pending}
+            disabled={pending || ownRequest}
+            title={ownRequest ? SELF_APPROVAL_REASON : undefined}
             onClick={() => void guard(() => approve(remediation.id))}
           >
             {pending ? "Working…" : "Approve"}
