@@ -21,7 +21,8 @@ import { useCloudAccounts } from "@/lib/data";
 import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
 import { QueryBoundary } from "../admin/QueryBoundary";
-import { disconnectAccount, runAssessment, testConnection } from "@/lib/api/cloud-onboarding";
+import { disconnectAccount, describeAssessment,
+  runAssessment, testConnection } from "@/lib/api/cloud-onboarding";
 import { ConnectAccountPanel } from "./ConnectAccountPanel";
 
 /**
@@ -76,13 +77,10 @@ function AccountRow({
     });
   const verify = () =>
     run("Verifying", async () => {
-      const r = await runAssessment(account.id);
-      return r.state === "VERIFIED"
-        ? {
-            ok: true,
-            text: `Verified: ${r.controlsEvaluated} controls evaluated across ${r.resourcesDiscovered} resources (${r.passed} passing, ${r.failed} failing, ${r.drifted} drifted, ${r.notAssessed} not assessed).${r.discoveryWarning ? " " + r.discoveryWarning : ""}`,
-          }
-        : { ok: false, text: `The verification did not complete: ${r.failureReason ?? "no reason given"}.` };
+      // AUD-22: the API answers with a job id at once and this polls it, so a run that takes a minute
+      // is no longer reported as failed. A run still going is said to be still going, never failed or passed.
+      const d = describeAssessment(await runAssessment(account.id));
+      return { ok: d.tone !== "failed", text: d.text };
     });
   return (
     <Card>
@@ -115,7 +113,7 @@ function AccountRow({
               {account.connectedAt ? (
                 <DateTime value={account.connectedAt} variant="absolute" withTime={false} />
               ) : (
-                <span className="text-[var(--fg-subtle)]">Not connected</span>
+                <span className="text-[var(--fg-subtle)]" title="Connection date not reported">—</span>
               )}
             </dd>
           </div>

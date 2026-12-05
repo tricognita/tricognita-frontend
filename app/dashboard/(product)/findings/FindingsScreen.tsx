@@ -4,6 +4,7 @@ import { Button, EmptyState, ErrorState, PageHeader, Skeleton, UnavailableState,
 import { FindingFilters, FindingsTable, ResourceNamesNotice } from "@/lib/product";
 import { filterFindings, isFindingOpen, sortFindingsByAttention } from "@/lib/domain";
 import { useControls, useFindings, useResources } from "@/lib/data";
+import { download, findingRows, toCsv, toJson } from "@/lib/export-findings";
 import { useFindingFilters } from "./useFindingFilters";
 
 /**
@@ -35,6 +36,14 @@ export function FindingsScreen() {
     ),
   );
   const openCount = all.filter(isFindingOpen).length;
+  // AUD-27: export exactly the findings currently listed (after filters), from the same data.
+  const exportVisible = (kind: "csv" | "json") => {
+    const rows = findingRows(visible, resources.data ?? []);
+    const now = new Date().toISOString();
+    const stamp = now.slice(0, 10);
+    if (kind === "csv") download(toCsv(rows), `tricognita-findings-${stamp}.csv`, "text/csv;charset=utf-8");
+    else download(toJson(rows, now), `tricognita-findings-${stamp}.json`, "application/json");
+  };
   // "No findings" only means "passing" for controls that were actually assessed.
   const notAssessed = (controls.data ?? []).filter((c) => c.status === "NOT_ASSESSED").length;
   const noFindingsDescription = !controls.data
@@ -60,11 +69,23 @@ export function FindingsScreen() {
           ) : null
         }
         actions={
-          filters.isFiltered ? (
-            <Button variant="ghost" size="sm" onClick={filters.clear}>
-              Clear filters
-            </Button>
-          ) : null
+          <>
+            {filters.isFiltered ? (
+              <Button variant="ghost" size="sm" onClick={filters.clear}>
+                Clear filters
+              </Button>
+            ) : null}
+            {findings.data && visible.length > 0 ? (
+              <>
+                <Button variant="secondary" size="sm" onClick={() => exportVisible("csv")}>
+                  Export CSV
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => exportVisible("json")}>
+                  Export JSON
+                </Button>
+              </>
+            ) : null}
+          </>
         }
       />
 

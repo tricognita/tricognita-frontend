@@ -6,6 +6,7 @@ import {
   connectAccount,
   AWS_NOT_IN_BETA,
   fetchAwsTrust,
+  describeAssessment,
   runAssessment,
   testConnection,
   type AssessmentSummary,
@@ -305,10 +306,7 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
           )}
           {step.kind === "verified" && (
             <p role="status" className="text-[var(--fg)]">
-              {step.summary.state === "VERIFIED"
-                ? `Verified: ${step.summary.controlsEvaluated} controls evaluated across ${step.summary.resourcesDiscovered} resources (${step.summary.passed} passing, ${step.summary.failed} failing, ${step.summary.drifted} drifted, ${step.summary.notAssessed} not assessed).`
-                : `The verification did not complete: ${step.summary.failureReason ?? "no reason given"}.`}
-              {step.summary.discoveryWarning ? ` Note: ${step.summary.discoveryWarning}` : ""}
+              {describeAssessment(step.summary).text}
             </p>
           )}
         </div>

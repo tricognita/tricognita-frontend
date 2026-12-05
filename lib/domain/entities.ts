@@ -129,6 +129,10 @@ export interface Finding {
   resolvedAt?: Timestamp;
   remediationSteps: RemediationStep[];
   remediation?: RemediationRef;
+  /** What the evaluator observed on the resource (AUD-25). Absent when the API did not say. */
+  observed?: string;
+  /** The control's expected state (AUD-25). */
+  expected?: string;
 }
 
 export type VerificationTrigger = "SCHEDULED" | "MANUAL" | "POST_REMEDIATION";
