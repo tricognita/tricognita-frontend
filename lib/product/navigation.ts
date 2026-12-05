@@ -20,6 +20,7 @@ import {
   KeyRound,
   LayoutDashboard,
   ListChecks,
+  ScanSearch,
   ScrollText,
   ShieldAlert,
   ShieldCheck,
@@ -75,6 +76,15 @@ export const PRODUCT_NAV: NavSection[] = [
         href: `${PRODUCT_BASE}/findings`,
         icon: ShieldAlert,
         matchPrefix: `${PRODUCT_BASE}/findings`,
+        capability: "viewFindings",
+      },
+      {
+        // Extended scans (engine-neutral, contract 0b). Reading is scan:read, the same roles as Findings; starting a scan is gated on
+        // the page (ADMIN, SECOPS) and by the edge.
+        label: "Extended scans",
+        href: `${PRODUCT_BASE}/scans`,
+        icon: ScanSearch,
+        matchPrefix: `${PRODUCT_BASE}/scans`,
         capability: "viewFindings",
       },
       {
