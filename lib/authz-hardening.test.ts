@@ -115,7 +115,8 @@ test("only ADMIN may create or delete API keys", () => {
   // The reviewed set of mutating route families. Adding one is a decision, so it fails here until it is made on purpose.
   // 2026-11-15 (founder decision: cloud-account credential administration is ADMIN only): /api/credentials added,
   // with /api/credentials/test kept at the operator roles.
-  assert.deepEqual(MUTATION_POLICY.map((p) => p.prefix).sort(), ["/api/alert-deliveries", "/api/alert-routes", "/api/api-keys", "/api/credentials", "/api/credentials/test", "/api/remediation/actions", "/api/reports"]);
+  // 2026-12-05 (Prowler integration contract section 4): /api/scans added; starting or cancelling a scan is ADMIN or SECOPS.
+  assert.deepEqual(MUTATION_POLICY.map((p) => p.prefix).sort(), ["/api/alert-deliveries", "/api/alert-routes", "/api/api-keys", "/api/credentials", "/api/credentials/test", "/api/remediation/actions", "/api/reports", "/api/scans"]);
 });
 
 // ── 2a. Switching an automated fix on or off for the organisation ──────────

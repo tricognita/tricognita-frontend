@@ -176,6 +176,11 @@ export const AUDITOR_API = [
   // roster grants viewEvidence to the same roles as viewControls, and reading a
   // chain of custody is an auditor's action.
   "/api/evidence",
+  // Extended scans (engine-neutral; integration contract sections 0b and 4): reading history, results, coverage and exports
+  // is scan:read, held by every tenant role; the same ten roles as findings. Starting or cancelling is a
+  // MUTATION_POLICY entry (ADMIN, SECOPS).
+  "/api/scans",
+  "/api/engines",
 ];
 
 // API paths accessible to ANY authenticated role. These are self-service
@@ -237,6 +242,8 @@ export const MUTATION_POLICY: Array<{ prefix: string; roles: Role[] }> = [
   // 2026-11-15 staging acceptance: a SECOPS POST /api/credentials reached the handler (400) instead of a 403.
   { prefix: "/api/credentials/test", roles: ["ADMIN", "SECOPS", "SOC_LEAD", "DEVSECOPS", "RED_TEAMER", "FINOPS_ANALYST", "CLOUD_ENGINEER"] },
   { prefix: "/api/credentials", roles: ["ADMIN"] },
+  // Starting or cancelling an extended scan (scan:write) is ADMIN or SECOPS. Reading stays with the read policy.
+  { prefix: "/api/scans", roles: ["ADMIN", "SECOPS"] },
 ];
 
 const SAFE_METHODS = new Set(["GET", "HEAD"]);

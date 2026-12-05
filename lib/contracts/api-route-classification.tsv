@@ -87,6 +87,7 @@
 /api/drift	GET=roles(10)	POST=roles(10)
 /api/dspm/assets	GET=roles(7)	POST=roles(7)
 /api/email-logs	GET=any	POST=any	PLATFORM
+/api/engines	GET=roles(10)	POST=roles(10)
 /api/evidence	GET=roles(10)	POST=roles(10)
 /api/evidence/record	GET=roles(10)	POST=roles(10)
 /api/export	GET=any	POST=any	PLATFORM
@@ -115,6 +116,12 @@
 /api/reports/x/download	GET=roles(10)	POST=roles(5)
 /api/scan	GET=ADMIN	POST=ADMIN	PLATFORM
 /api/scan/status	GET=ADMIN	POST=ADMIN	PLATFORM
+/api/scans	GET=roles(10)	POST=ADMIN|SECOPS
+/api/scans/x	GET=roles(10)	POST=ADMIN|SECOPS
+/api/scans/x/cancel	GET=roles(10)	POST=ADMIN|SECOPS
+/api/scans/x/coverage	GET=roles(10)	POST=ADMIN|SECOPS
+/api/scans/x/export	GET=roles(10)	POST=ADMIN|SECOPS
+/api/scans/x/results	GET=roles(10)	POST=ADMIN|SECOPS
 /api/system-health	GET=any	POST=any	PLATFORM
 /api/system-health/e2e	GET=any	POST=any	PLATFORM
 /api/telemetry	GET=any	POST=any
