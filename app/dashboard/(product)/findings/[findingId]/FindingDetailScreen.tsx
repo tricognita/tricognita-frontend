@@ -31,6 +31,7 @@ import {
   useResources,
   useVerificationRuns,
 } from "@/lib/data";
+import { accountForResource } from "@/lib/api/findings";
 import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
 
@@ -110,7 +111,7 @@ export function FindingDetailScreen({ findingId }: { findingId: string }) {
   const f = finding.data;
   const c = control.data;
   const resource = resources.data?.find((r) => r.id === f.resourceId);
-  const account = accounts.data?.find((a) => a.id === resource?.accountId);
+  const account = accountForResource(resource, accounts.data);
   const remediation = remediations.data?.find((r) => r.id === f.remediation?.id);
   const lastRun = runs.data ? lastCompletedRun(runs.data) : undefined;
   const isOpen = f.status !== "RESOLVED" && f.status !== "EXCEPTION";
@@ -243,6 +244,17 @@ export function FindingDetailScreen({ findingId }: { findingId: string }) {
           <EmptyState variant="compact" title="Resource details not available" />
         )}
       </Section>
+
+      {(f.observed || f.expected) && (
+        <Section eyebrow="Evidence" title="What was found">
+          <Card>
+            <dl className="grid gap-3 sm:grid-cols-2">
+              {f.observed && <Field label="Observed">{f.observed}</Field>}
+              {f.expected && <Field label="Expected">{f.expected}</Field>}
+            </dl>
+          </Card>
+        </Section>
+      )}
 
       {c && (
         <Section eyebrow="Why it matters" title="Why it matters">

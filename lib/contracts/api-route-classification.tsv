@@ -92,6 +92,7 @@
 /api/export	GET=any	POST=any	PLATFORM
 /api/feedback	GET=any	POST=any
 /api/findings	GET=roles(10)	POST=roles(10)
+/api/findings/controls	GET=roles(10)	POST=roles(10)
 /api/guard/x/y	GET=deny	POST=deny
 /api/healthz	GET=public	POST=public
 /api/iac/scan	GET=roles(7)	POST=roles(7)
