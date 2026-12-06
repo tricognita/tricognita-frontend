@@ -133,6 +133,8 @@ export interface Finding {
   observed?: string;
   /** The control's expected state (AUD-25). */
   expected?: string;
+  /** The control's name as the findings endpoint reports it, so the finding can name its control without the catalogue. */
+  controlName?: string;
 }
 
 export type VerificationTrigger = "SCHEDULED" | "MANUAL" | "POST_REMEDIATION";

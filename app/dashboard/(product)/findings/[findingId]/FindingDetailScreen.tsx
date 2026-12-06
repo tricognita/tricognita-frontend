@@ -32,6 +32,7 @@ import {
   useVerificationRuns,
 } from "@/lib/data";
 import { accountForResource } from "@/lib/api/findings";
+import { controlPanel } from "@/lib/finding-control";
 import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
 
@@ -109,7 +110,8 @@ export function FindingDetailScreen({ findingId }: { findingId: string }) {
   }
 
   const f = finding.data;
-  const c = control.data;
+  const c = control.data ?? undefined;
+  const panel = controlPanel(f, control);
   const resource = resources.data?.find((r) => r.id === f.resourceId);
   const account = accountForResource(resource, accounts.data);
   const remediation = remediations.data?.find((r) => r.id === f.remediation?.id);
@@ -205,24 +207,42 @@ export function FindingDetailScreen({ findingId }: { findingId: string }) {
         title="The control this belongs to"
         description="A finding is one resource failing one control."
       >
-        {control.isLoading ? (
+        {panel.kind === "loading" ? (
           <Skeleton className="h-24 w-full" />
-        ) : c ? (
+        ) : panel.kind === "catalogue" ? (
           <Link
-            href={`/dashboard/controls/${c.id}`}
+            href={`/dashboard/controls/${panel.control.id}`}
             className="block rounded-[var(--radius)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)]"
           >
             <Card interactive>
               <VStack gap="xs">
                 <HStack gap="sm" justify="between" align="start" className="flex-wrap">
-                  <span className="text-[var(--text-sm)] font-medium text-[var(--fg)]">{c.name}</span>
-                  <ControlStatusBadge status={c.status} reason={c.notAssessedReason} size="xs" />
+                  <span className="text-[var(--text-sm)] font-medium text-[var(--fg)]">{panel.control.name}</span>
+                  <ControlStatusBadge status={panel.control.status} reason={panel.control.notAssessedReason} size="xs" />
                 </HStack>
-                <p className="text-[var(--text-xs)] text-[var(--fg-muted)]">{c.expectedState}</p>
-                <span className="font-mono text-[10px] text-[var(--fg-subtle)]">{c.id}</span>
+                <p className="text-[var(--text-xs)] text-[var(--fg-muted)]">{panel.control.expectedState}</p>
+                <span className="font-mono text-[10px] text-[var(--fg-subtle)]">{panel.control.id}</span>
               </VStack>
             </Card>
           </Link>
+        ) : panel.kind === "summary" ? (
+          <Card>
+            <VStack gap="xs">
+              <span className="text-[var(--text-sm)] font-medium text-[var(--fg)]">{panel.name}</span>
+              {panel.expected && <p className="text-[var(--text-xs)] text-[var(--fg-muted)]">{panel.expected}</p>}
+              <span className="font-mono text-[10px] text-[var(--fg-subtle)]">{panel.id}</span>
+              <p className="text-[var(--text-xs)] text-[var(--fg-subtle)]">
+                {panel.catalogue === "failed"
+                  ? "The full control record could not be loaded, so its current status is not shown here."
+                  : "This control is not in your catalogue, so its current status is not shown here."}
+              </p>
+              {panel.catalogue === "failed" && (
+                <div>
+                  <Button variant="secondary" size="sm" onClick={control.refresh}>Try again</Button>
+                </div>
+              )}
+            </VStack>
+          </Card>
         ) : (
           <EmptyState variant="compact" title="Control not available" />
         )}

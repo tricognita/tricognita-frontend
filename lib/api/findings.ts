@@ -55,6 +55,7 @@ export function mapControlFindings(rows: Array<Record<string, unknown>>, control
       remediationSteps: [],
       observed: str(r.observed) || undefined,
       expected: str(r.expected) || undefined,
+      controlName: c?.name ?? (str(r.controlName) || undefined),
     };
   });
 }
@@ -100,6 +101,7 @@ async function fetchFindingsPerControl(): Promise<Finding[]> {
         controlId: control.id,
         resourceId: r.resourceId,
         title: `${control.name}: ${resourceById.get(r.resourceId)?.label ?? "resource"}`,
+        controlName: control.name,
         severity: control.severity,
         status: control.exception ? "EXCEPTION" : "OPEN",
         firstSeenAt: firstSeen(history, r),
