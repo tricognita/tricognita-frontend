@@ -40,7 +40,10 @@ export function decideLive(session: SessionFacts, profile: LiveProfile | null): 
   return "live";
 }
 
-const TTL_MS = 2_000;
+// Ordinary reads may use a verdict this old. Anything that changes state, or exposes admin data, asks afresh
+// (requiresFreshLiveness), and the Go data routes enforce the session cut-off themselves, so a demotion or an MFA
+// reset reaches ordinary reads within TTL_MS at most. Hard ceiling 15 s (PERF-1): each lookup costs seconds upstream.
+export const TTL_MS = 10_000;
 const MAX_ENTRIES = 5_000;
 type Entry = { at: number; profile: LiveProfile | null };
 const cache = new Map<string, Entry>();
@@ -87,10 +90,22 @@ async function fetchProfileOnce(email: string, timeoutMs: number): Promise<LiveP
   }, goApi));
   if (res.status === 404) return null;
   if (!res.ok) throw new ProfileUpstreamError(res.status);
-  const d = (await res.json()) as Record<string, unknown>;
+  return parseLiveProfile((await res.json()) as Record<string, unknown>);
+}
+
+/** The profile body (also what getProfileViaGo reads) as a LiveProfile; null = the account is not active. */
+export function parseLiveProfile(d: Record<string, unknown>): LiveProfile | null {
   if (typeof d.status === "string" && d.status !== "" && d.status !== "active") return null;
   const modules = Array.isArray(d.modules) && d.modules.every((m) => typeof m === "string") ? (d.modules as string[]) : null;
   return { role: String(d.role ?? ""), sessionsValidAfter: Number(d.sessions_valid_after ?? 0) || 0, modules };
+}
+
+/**
+ * /api/auth/me decides liveness from the profile it has to read anyway (PERF-1): the edge skips its own lookup for it,
+ * so one request is one upstream profile call, not two. The route applies decideLive to that profile.
+ */
+export function livenessDecidedByHandler(pathname: string): boolean {
+  return pathname === "/api/auth/me";
 }
 
 async function fetchProfile(email: string): Promise<LiveProfile | null> {
@@ -136,6 +151,8 @@ export async function liveCheck(
   }
   try {
     const profile = await p;
+    // An absent or deactivated account is not cached: only a positive, current profile is reused.
+    if (!profile) { cache.delete(k); return { liveness: decideLive(session, profile), profile }; }
     if (cache.size >= MAX_ENTRIES) cache.clear();
     // A slow lookup that began before a newer one must not overwrite the newer answer with older state.
     const prev = cache.get(k);

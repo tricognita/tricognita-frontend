@@ -7,9 +7,21 @@ import { apiGet, apiPost } from "./client";
 import type { ControlDTO, ControlResultDTO, ResourceDTO } from "./dto/control";
 import { toControl, toControlResult, toResource } from "./adapters/control";
 
-export async function fetchControls(): Promise<Control[]> {
-  const body = await apiGet<{ controls: ControlDTO[] }>("/api/controls", "controls");
-  return (body.controls ?? []).map(toControl);
+let controlsInFlight: Promise<Control[]> | null = null;
+
+/**
+ * One catalogue request at a time (PERF-1): the findings list, a control lookup and the resources list all need the
+ * catalogue on the same page load, and each request costs an upstream profile lookup at the edge. Callers that arrive
+ * while a request is in flight share it; once it settles the next call asks again, so nothing is cached.
+ */
+export function fetchControls(): Promise<Control[]> {
+  if (!controlsInFlight) {
+    const p = apiGet<{ controls: ControlDTO[] }>("/api/controls", "controls")
+      .then((body) => (body.controls ?? []).map(toControl))
+      .finally(() => { if (controlsInFlight === p) controlsInFlight = null; });
+    controlsInFlight = p;
+  }
+  return controlsInFlight;
 }
 
 export async function fetchControl(controlId: string): Promise<Control | null> {
