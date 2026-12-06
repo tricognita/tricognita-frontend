@@ -6,6 +6,6 @@
   "devCommand": "npm run dev",
   "outputDirectory": ".next",
   "regions": [
-    "sin1"
+    "iad1"
   ]
 }
