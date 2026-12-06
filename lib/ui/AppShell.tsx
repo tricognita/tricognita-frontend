@@ -8,6 +8,7 @@ import { Sidebar } from "./Sidebar";
 import { canDo, type Capability } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
 import { PRODUCT_NAV, PRODUCT_BASE } from "@/lib/product/navigation";
+import { shellIdentity } from "@/lib/session-state";
 import { productRoleOf, PRODUCT_ROLE_LABEL } from "@/lib/domain";
 
 /**
@@ -23,7 +24,8 @@ import { productRoleOf, PRODUCT_ROLE_LABEL } from "@/lib/domain";
  */
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { role, email, isLoading, mfaEnabled } = useSession();
+  const { role, email, isLoading, mfaEnabled, unavailable, isAuthenticated, retry } = useSession();
+  const identity = shellIdentity({ role, isLoading, unavailable, isAuthenticated });
   const pathname = usePathname() ?? "";
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [signOutState, setSignOutState] = React.useState<"idle" | "working" | "failed">("idle");
@@ -80,12 +82,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="hidden xl:inline">Tricognita</span>
             </Link>
           </div>
-          <div className="hidden xl:block">
-            <Sidebar sections={PRODUCT_NAV} can={can} />
-          </div>
-          <div className="xl:hidden">
-            <Sidebar sections={PRODUCT_NAV} can={can} collapsed />
-          </div>
+          {identity === "ready" ? (
+            <>
+              <div className="hidden xl:block">
+                <Sidebar sections={PRODUCT_NAV} can={can} />
+              </div>
+              <div className="xl:hidden">
+                <Sidebar sections={PRODUCT_NAV} can={can} collapsed />
+              </div>
+            </>
+          ) : (
+            <NavPending identity={identity} retry={retry} className="hidden xl:block" />
+          )}
         </aside>
 
         <div className="flex-1 min-w-0 flex flex-col">
@@ -106,6 +114,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {signOutState === "failed" && (
                 <span role="alert" className="text-[var(--fg)]">
                   Could not sign you out. You are still signed in; try again.
+                </span>
+              )}
+              {identity === "loading" && <span aria-live="polite">Checking your session…</span>}
+              {identity === "unavailable" && (
+                <span role="status" className="text-[var(--fg)]">
+                  Could not confirm who you are.{" "}
+                  <button type="button" onClick={retry} className="underline underline-offset-2">Try again</button>
                 </span>
               )}
               {!isLoading && email && (
@@ -169,10 +184,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 ×
               </button>
             </div>
-            <Sidebar sections={PRODUCT_NAV} can={can} onNavigate={() => setDrawerOpen(false)} />
+            {identity === "ready" ? (
+              <Sidebar sections={PRODUCT_NAV} can={can} onNavigate={() => setDrawerOpen(false)} />
+            ) : (
+              <NavPending identity={identity} retry={retry} />
+            )}
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Shown instead of the navigation until the role is known. A role-less menu (only "Account security") would read as
+ * the user's real menu; this says what is happening and offers a retry.
+ */
+function NavPending({ identity, retry, className }: { identity: "loading" | "unavailable" | "signed-out" | "ready"; retry: () => void; className?: string }) {
+  return (
+    <div className={cn("px-3 py-4 text-[var(--text-xs)] text-[var(--fg-muted)]", className)} role="status" aria-live="polite">
+      {identity === "loading" && "Loading your navigation…"}
+      {identity === "unavailable" && (
+        <>
+          <p>Your navigation could not be loaded because your session could not be confirmed. Retrying.</p>
+          <button type="button" onClick={retry} className="mt-2 underline underline-offset-2 text-[var(--fg)]">Try again</button>
+        </>
+      )}
+      {identity === "signed-out" && <a href="/login" className="underline underline-offset-2 text-[var(--fg)]">Sign in again</a>}
     </div>
   );
 }
