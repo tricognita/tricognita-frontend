@@ -51,10 +51,9 @@ export async function GET(req: Request): Promise<Response> {
     // liveness decision and the answer. Same rule the edge applies elsewhere: an account that is gone or inactive, a
     // session older than the reset cut-off, or a role that drifted from the session's all end it here.
     const live = parseLiveProfile({ role: profile?.role, status: profile?.status, sessions_valid_after: profile?.sessionsValidAfter });
-    if (!profile) {
-      return Response.json({ authenticated: false }, { status: 401 });
-    }
-    if (decideLive({ email: session.email, role: session.role, iat: session.iat }, live) === "revoked") {
+    // A missing account is "revoked" too (decideLive(null)): the edge used to end such a session here, so this
+    // route must as well (revoke the jti, clear the cookies), not just answer 401 and leave the token usable.
+    if (!profile || decideLive({ email: session.email, role: session.role, iat: session.iat }, live) === "revoked") {
       await revokeJti(session.jti, Math.max(session.exp - Math.floor(Date.now() / 1000), 60)).catch(() => {});
       return new Response(JSON.stringify({ authenticated: false, reason: "session_revoked" }), {
         status: 401,
