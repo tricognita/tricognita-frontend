@@ -2,6 +2,9 @@
 
 import { Badge, EmptyState } from "@/lib/ui";
 import {
+  ENGINE_DISPLAY_NAME,
+  SIMULATED_LABEL,
+  SIMULATED_TEXT,
   STATUS_INTENT,
   STATUS_LABEL,
   describeResult,
@@ -68,13 +71,33 @@ export function SummaryLine({ summary }: { summary: ScanSummary | null }) {
   );
 }
 
+/** The engine id from the API is opaque and never shown: the product does not name the underlying scanner. */
 export function EngineLabel({ engine, version }: { engine: string; version: string }) {
   if (!engine) return <span className="text-[var(--text-xs)] text-[var(--fg-muted)]">Engine not reported</span>;
   return (
-    <span className="text-[var(--text-xs)] text-[var(--fg-muted)] font-mono">
-      {engine}
-      {version ? ` ${version}` : ""}
+    <span className="text-[var(--text-xs)] text-[var(--fg-muted)]">
+      {ENGINE_DISPLAY_NAME}
+      {version ? <span className="font-mono">{` ${version}`}</span> : null}
     </span>
+  );
+}
+
+/** Marks a scan or result that came from an offline replay. Renders nothing for a real run. */
+export function SimulatedBadge({ simulated }: { simulated: boolean }) {
+  if (!simulated) return null;
+  return (
+    <Badge intent="warning" size="xs" title={SIMULATED_TEXT} data-simulated="true">
+      {SIMULATED_LABEL}
+    </Badge>
+  );
+}
+
+export function SimulatedNotice({ simulated }: { simulated: boolean }) {
+  if (!simulated) return null;
+  return (
+    <p role="note" data-simulated-notice="true" className="rounded-[var(--radius-tight)] border border-[var(--border-default)] px-3 py-2 text-[var(--text-xs)] text-[var(--fg)]">
+      <strong>{SIMULATED_LABEL}.</strong> {SIMULATED_TEXT}
+    </p>
   );
 }
 

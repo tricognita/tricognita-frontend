@@ -28,6 +28,7 @@ import {
   VERDICT_DISPLAY,
   cancelScan,
   controlHref,
+  ENGINE_DISPLAY_NAME,
   describeResult,
   exportScan,
   fetchCoverage,
@@ -52,7 +53,7 @@ import { download } from "@/lib/export-findings";
 import { roleMayCallApi } from "@/lib/api-authz";
 import { useCloudAccounts } from "@/lib/data";
 import { useSession } from "@/lib/use-session";
-import { EngineLabel, INPUT, LABEL, ProgressBar, StatusBadge, VerdictBadge } from "../ScanBits";
+import { EngineLabel, INPUT, LABEL, ProgressBar, SimulatedBadge, SimulatedNotice, StatusBadge, VerdictBadge } from "../ScanBits";
 
 /**
  * One extended scan: live progress while it runs, results by verdict, coverage, and the server's export.
@@ -188,6 +189,7 @@ export function ScanDetailScreen({ scanId }: { scanId: string }) {
           <HStack gap="sm" align="center" className="flex-wrap">
             <StatusBadge scan={s} />
             <EngineLabel engine={s.engine} version={s.engineVersion} />
+            <SimulatedBadge simulated={s.simulated} />
             <span className="text-[var(--text-xs)] uppercase text-[var(--fg-muted)]">{s.provider}</span>
             {s.attempt > 1 && <span className="text-[var(--text-xs)] text-[var(--fg-muted)]">Attempt {s.attempt}</span>}
           </HStack>
@@ -212,6 +214,7 @@ export function ScanDetailScreen({ scanId }: { scanId: string }) {
           </>
         }
       />
+      <SimulatedNotice simulated={s.simulated} />
 
       {cancelState !== "idle" && mayCancel && (
         <Card>
@@ -413,7 +416,7 @@ function ResultsPanel({ scanId }: { scanId: string }) {
               )}
             </HStack>
             <span className="font-mono text-[10px] text-[var(--fg-subtle)] break-all">
-              {r.engine ? `${r.engine} check ` : "engine check "}
+              {"engine check "}
               {r.engineCheckId}
             </span>
           </VStack>
@@ -473,7 +476,12 @@ function ResultsPanel({ scanId }: { scanId: string }) {
       id: "engine",
       header: "Engine",
       mobile: "hidden",
-      cell: (r) => <EngineLabel engine={r.engine} version={r.engineVersion} />,
+      cell: (r) => (
+        <span className="flex flex-wrap items-center gap-2">
+          <EngineLabel engine={r.engine} version={r.engineVersion} />
+          <SimulatedBadge simulated={r.simulated} />
+        </span>
+      ),
     },
   ];
 
@@ -508,9 +516,9 @@ function ResultsPanel({ scanId }: { scanId: string }) {
           <FilterChip active={!filters.engine} onClick={() => set({ engine: "" })}>
             Any engine
           </FilterChip>
-          {engineNames.map((e) => (
+          {engineNames.map((e, i) => (
             <FilterChip key={e} active={filters.engine === e} onClick={() => set({ engine: e })}>
-              {e}
+              {engineNames.length > 1 ? `${ENGINE_DISPLAY_NAME} ${i + 1}` : ENGINE_DISPLAY_NAME}
             </FilterChip>
           ))}
         </FilterBar>

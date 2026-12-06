@@ -19,7 +19,7 @@ import { fetchScans, isScansNotEnabled, isTerminal, type Scan, type ScanPage } f
 import { roleMayCallApi } from "@/lib/api-authz";
 import { useCloudAccounts } from "@/lib/data";
 import { useSession } from "@/lib/use-session";
-import { EngineLabel, NotEnabledState, StatusBadge, SummaryLine } from "./ScanBits";
+import { EngineLabel, NotEnabledState, SimulatedBadge, StatusBadge, SummaryLine } from "./ScanBits";
 import { StartScanPanel } from "./StartScanPanel";
 
 /**
@@ -97,7 +97,13 @@ export function ScansScreen() {
         </VStack>
       ),
     },
-    { id: "engine", header: "Engine", mobile: "supporting", cell: (s) => <EngineLabel engine={s.engine} version={s.engineVersion} /> },
+    { id: "engine", header: "Engine", mobile: "supporting", cell: (s) => (
+        <span className="flex flex-wrap items-center gap-2">
+          <EngineLabel engine={s.engine} version={s.engineVersion} />
+          <SimulatedBadge simulated={s.simulated} />
+        </span>
+      ),
+    },
     { id: "summary", header: "Results", mobile: "supporting", cell: (s) => <SummaryLine summary={s.summary} /> },
     {
       id: "when",
@@ -117,7 +123,7 @@ export function ScansScreen() {
     <VStack gap="lg">
       <PageHeader
         title="Extended scans"
-        description="Additional read-only checks of your connected cloud accounts, with every result shown as passed, failed, or why it could not be assessed."
+        description="Pre-release. Additional read-only checks of your connected cloud accounts, with every result shown as passed, failed, or why it could not be assessed. Coverage is still being validated."
         actions={
           <>
             {list.data && (

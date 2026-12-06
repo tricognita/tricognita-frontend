@@ -174,6 +174,8 @@ export interface Scan {
   /** 0-100 while running, when the API reports it. */
   progress: number | null;
   cancelRequested: boolean;
+  /** True when the results are an offline replay, not a real cloud assessment. Never shown as a real result. */
+  simulated: boolean;
 }
 
 export interface ScanPage {
@@ -183,6 +185,8 @@ export interface ScanPage {
 
 /** One engine-neutral result (`tricognita.result/v1`, contract section 0b). */
 export interface ScanResult {
+  /** True when this result came from a simulated (offline replay) run. */
+  simulated: boolean;
   engine: string;
   engineVersion: string;
   /** The engine's own check id. Secondary detail only: product logic keys on ruleId / tricognitaControl. */
@@ -286,6 +290,20 @@ function adaptSummary(v: unknown): ScanSummary | null {
   };
 }
 
+export const SIMULATED_SUFFIX = "+simulated";
+
+/** Simulated when the API says so, or when the engine version carries the "+simulated" suffix. Either one is enough. */
+export function isSimulated(flag: unknown, engineVersion: unknown): boolean {
+  return flag === true || (typeof engineVersion === "string" && engineVersion.endsWith(SIMULATED_SUFFIX));
+}
+
+export const SIMULATED_LABEL = "Simulated";
+export const SIMULATED_TEXT =
+  "Simulated results: replayed offline for testing. They are not an assessment of a real cloud account and must not be used as one.";
+
+/** The product never names the underlying scanner. Whatever engine id the API reports, the UI says "Extended scan engine". */
+export const ENGINE_DISPLAY_NAME = "Extended scan engine";
+
 export function adaptScan(v: unknown): Scan | null {
   if (!isObj(v)) return null;
   const id = str(v.id) || str(v.scan_id);
@@ -308,6 +326,7 @@ export function adaptScan(v: unknown): Scan | null {
     error: strOrNull(v.error),
     progress: typeof p === "number" && Number.isFinite(p) ? Math.max(0, Math.min(100, Math.round(p))) : null,
     cancelRequested: v.cancel_requested === true || status === "cancel_requested",
+    simulated: isSimulated(v.simulated, v.engine_version),
   };
 }
 
@@ -339,6 +358,7 @@ export function adaptResult(v: unknown): ScanResult | null {
   const tc = strOrNull(v.tricognita_control);
   const ms = typeof v.muted_status === "string" ? v.muted_status.toUpperCase() : "";
   return {
+    simulated: isSimulated(v.simulated, v.engine_version),
     engine: str(v.engine),
     engineVersion: str(v.engine_version),
     engineCheckId,
@@ -509,7 +529,7 @@ export async function fetchEngines(): Promise<Engine[]> {
 
 export interface StartScanInput {
   cloudAccountId: string;
-  /** An engine name from /api/engines (e.g. "prowler"); the product never assumes one. */
+  /** An engine name from /api/engines (an opaque id; never shown to the user); the product never assumes one. */
   engine: string;
   provider: string;
   checks?: string[];

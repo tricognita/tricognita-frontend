@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { Badge, Button, Card, HStack, Skeleton, VStack } from "@/lib/ui";
 import { useCloudAccounts } from "@/lib/data";
+import { AWS_NOT_IN_BETA } from "@/lib/api/cloud-onboarding";
 import { ApiError } from "@/lib/api/client";
 import {
+  ENGINE_DISPLAY_NAME,
   PROVIDER_STATUS_LABEL,
   PROVIDER_STATUS_TEXT,
   apiProvider,
@@ -23,6 +25,10 @@ const PROVIDER_INTENT: Record<ProviderStatus, "success" | "info" | "warning"> = 
   not_validated: "warning",
   unknown: "warning",
 };
+
+/** The stated product state when the API refuses AWS: AWS is switched off for the beta, not a permissions failure. */
+export const AWS_SCANS_OFF =
+  "The scan was not started. AWS scans are not available on this environment yet. Azure accounts can be scanned.";
 
 /**
  * Start an extended scan of one connected account. The provider comes from the account, never from a free choice, and
@@ -57,6 +63,10 @@ export function StartScanPanel({ onClose }: { onClose: () => void }) {
       const { scanId } = await startScan({ cloudAccountId: account.id, engine: engine.engine, provider: account.provider });
       router.push(`/dashboard/scans/${encodeURIComponent(scanId)}`);
     } catch (e) {
+      if (e instanceof ApiError && e.status === 403 && e.code === AWS_NOT_IN_BETA) {
+        setError(AWS_SCANS_OFF);
+        return;
+      }
       const msg = e instanceof Error ? e.message : String(e);
       // An unreachable or failed API after every retry leaves the outcome unknown: say so, never "not started".
       const unknown = e instanceof ApiError && (e.status === 0 || e.status >= 500);
@@ -90,7 +100,7 @@ export function StartScanPanel({ onClose }: { onClose: () => void }) {
                 <select className={INPUT} value={engine?.engine ?? ""} onChange={(e) => setEngineName(e.target.value)}>
                   {list.map((e) => (
                     <option key={e.engine} value={e.engine}>
-                      {e.engine} {e.version}
+                      {ENGINE_DISPLAY_NAME} {e.version}
                     </option>
                   ))}
                 </select>
@@ -98,7 +108,7 @@ export function StartScanPanel({ onClose }: { onClose: () => void }) {
             )}
             {engine && (
               <span className="text-[var(--text-xs)] text-[var(--fg-muted)]">
-                Engine: <span className="font-mono">{engine.engine} {engine.version}</span>
+                {ENGINE_DISPLAY_NAME} (pre-release): <span className="font-mono">{engine.version}</span>
               </span>
             )}
             <label className="flex flex-col gap-1">
@@ -129,7 +139,7 @@ export function StartScanPanel({ onClose }: { onClose: () => void }) {
             )}
             {engine && (
               <VStack gap="xs">
-                <span className={LABEL}>Provider status for {engine.engine}</span>
+                <span className={LABEL}>Provider status</span>
                 {engine.providers.length === 0 ? (
                   <span className="text-[var(--text-xs)] text-[var(--fg)]">This engine reports no supported provider.</span>
                 ) : (
@@ -149,9 +159,15 @@ export function StartScanPanel({ onClose }: { onClose: () => void }) {
                 )}
               </VStack>
             )}
+            {account && apiProvider(account.provider) === "aws" && (
+              <p role="note" className="text-[var(--text-xs)] text-[var(--fg)]">
+                AWS scans are only available if this environment has switched them on. The API decides when you start the scan; if
+                it refuses, no scan is created.
+              </p>
+            )}
             {account && engine && !providerInfo && (
               <p role="note" className="text-[var(--text-xs)] text-[var(--fg)]">
-                {engine.engine} does not scan {account.provider} accounts on this environment.
+                The scan engine does not scan {account.provider} accounts on this environment.
               </p>
             )}
           </>
