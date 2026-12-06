@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { Finding, Resource } from "@/lib/domain";
+import { EXPORT_ATTRIBUTION } from "./attribution";
 import { csvCell, findingRows, toCsv, toJson } from "./export-findings";
 
 const f = {
@@ -17,6 +18,8 @@ test("AUD-27: the export has one row per finding shown, with the same values", (
   const json = JSON.parse(toJson(rows, "2026-12-05T00:00:00Z"));
   assert.equal(json.count, 1);
   assert.equal(json.findings[0].id, f.id);
+  assert.equal(json.attribution, EXPORT_ATTRIBUTION);
+  assert.match(json.attribution, /tricognita\.com\/legal\/open-source/);
 });
 
 test("CSV quotes commas and quotes and neutralises formulas", () => {
@@ -28,5 +31,8 @@ test("CSV quotes commas and quotes and neutralises formulas", () => {
   const csv = toCsv(findingRows([f], [r]));
   assert.ok(csv.startsWith("id,controlId,title"));
   assert.ok(csv.includes(`"'=HYPERLINK(""http://x"")"`));
-  assert.equal(csv.trim().split("\r\n").length, 2);
+  const lines = csv.trim().split("\r\n");
+  assert.equal(lines.length, 3);
+  assert.equal(lines[2], `# ${EXPORT_ATTRIBUTION}`);
+  assert.ok(lines[1].startsWith("TC-DATA-02::r1,"));
 });

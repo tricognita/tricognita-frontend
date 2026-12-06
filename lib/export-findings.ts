@@ -1,4 +1,5 @@
 import type { Finding, Resource } from "@/lib/domain";
+import { EXPORT_ATTRIBUTION } from "@/lib/attribution";
 
 /**
  * AUD-27: on-demand export of the findings exactly as the Findings page holds them (no second source, so the file
@@ -31,11 +32,14 @@ export function csvCell(v: string): string {
 export function toCsv(rows: Row[]): string {
   const lines = [EXPORT_COLUMNS.join(",")];
   for (const r of rows) lines.push(EXPORT_COLUMNS.map((c) => csvCell(r[c])).join(","));
+  // Attribution is one trailing comment line ("# ..."), after every data row: the header and the data rows are unchanged, so
+  // a parser reading by header sees the same records, and readers that skip "#" lines (pandas comment="#") see none extra.
+  lines.push(`# ${EXPORT_ATTRIBUTION}`);
   return lines.join("\r\n") + "\r\n";
 }
 
 export function toJson(rows: Row[], exportedAt: string): string {
-  return JSON.stringify({ exportedAt, count: rows.length, findings: rows }, null, 2);
+  return JSON.stringify({ exportedAt, count: rows.length, attribution: EXPORT_ATTRIBUTION, findings: rows }, null, 2);
 }
 
 /** Browser only: hand the text to the user as a file. */

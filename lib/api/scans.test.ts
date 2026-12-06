@@ -309,3 +309,13 @@ test("results query forwards only the documented filters, each validated", () =>
     assert.equal(checkResultsQuery(new URLSearchParams(q)).ok, false, q);
   }
 });
+
+test("export: an API-supplied attribution survives the CSV guard and the JSON passthrough", async () => {
+  const attribution = "Includes content derived from open-source projects. See https://tricognita.com/legal/open-source";
+  const csv = `a,b\r\n1,2\r\n# ${attribution}\r\n`;
+  assert.ok(guardCsv(csv).includes(`# ${attribution}`));
+  const json = JSON.stringify({ attribution, results: [] });
+  globalThis.fetch = (async () => new Response(json, { status: 200 })) as typeof fetch;
+  const out = await exportScan(SCAN_ID, "json");
+  assert.equal(JSON.parse(out.text).attribution, attribution);
+});
