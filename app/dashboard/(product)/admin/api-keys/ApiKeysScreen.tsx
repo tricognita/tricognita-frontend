@@ -25,6 +25,7 @@ import {
   type ApiKeyRow,
   type ApiKeyScope,
 } from "@/lib/api/admin";
+import { ApiError } from "@/lib/api/client";
 import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
 
@@ -199,7 +200,16 @@ function CreateKey({ onCreated }: { onCreated: () => void }) {
       setName("");
       onCreated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      // AUD-9: after every retry the outcome can still be unknown. Say so, refresh the list, and tell the admin what
+      // to do with a key whose value they never saw, instead of implying nothing was created.
+      const unknown = err instanceof ApiError && (err.status === 0 || err.status === 409 || err.status >= 500);
+      setError(
+        unknown
+          ? `${msg}. The key may still have been created. If "${name.trim()}" appears in the list, revoke it: its value was never shown.`
+          : msg,
+      );
+      if (unknown) onCreated();
     } finally {
       setBusy(false);
     }

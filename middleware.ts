@@ -23,7 +23,7 @@ import { isPlatformOnlyPage } from "@/lib/dashboard-authz";
 import { legacyDecision, legacyDemoEnabled, UNAVAILABLE_PATH } from "@/lib/legacy-gate";
 import { buildAllowedOrigins, isOriginAllowed } from "@/lib/csrf-origins";
 import { ENROL_PAGE, enrolOnlyMayCallApi, enrolOnlyMayViewPage } from "@/lib/mfa-enrol";
-import { liveCheck } from "@/lib/session-live";
+import { liveCheck, livenessDecidedByHandler } from "@/lib/session-live";
 import { routeModule, moduleAllowed } from "@/lib/modules";
 import { requestIdFromHeaders, REQUEST_ID_HEADER } from "@/lib/request-id";
 import { clearedAuthCookieHeaders } from "@/lib/session-clear";
@@ -113,7 +113,7 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
     // identity and admin routes use the service key, so without this check a demoted, deactivated or password-reset
     // account's old cookie kept working there until it expired. Sign-out is exempt so a dead session can still clear
     // its cookies. A Go outage is 503 (not a sign-out), like /api/auth/me.
-    if (process.env.IDENTITY_SOURCE === "postgres" && pathname !== "/api/auth/logout") {
+    if (process.env.IDENTITY_SOURCE === "postgres" && pathname !== "/api/auth/logout" && !livenessDecidedByHandler(pathname)) {
       // Mutations and administrative surfaces are decided on a lookup made for this request: the short cache would
       // let a just-demoted or MFA-reset administrator's old cookie keep acting until it expired.
       const startedAt = Date.now();

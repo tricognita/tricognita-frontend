@@ -3,7 +3,7 @@ import { verifySession, sessionCookieName } from "@/lib/auth";
 import { findByEmail } from "@/lib/users";
 import { getProfileViaGo, identityFailureCategory, isIdentityServiceUnavailable } from "@/lib/identity-client";
 import { requestIdFor } from "@/lib/bff-log";
-import { sessionVoidedByReset } from "@/lib/mfa-enrol";
+import { decideLive, parseLiveProfile } from "@/lib/session-live";
 import { clearedAuthCookieHeaders } from "@/lib/session-clear";
 import { revokeJti } from "@/lib/token-store";
 
@@ -47,12 +47,13 @@ export async function GET(req: Request): Promise<Response> {
         { status: 503, headers: { "Cache-Control": "no-store", "X-Request-ID": requestId } }
       );
     }
-    if (!profile) {
-      return Response.json({ authenticated: false }, { status: 401 });
-    }
-    // The user's second factor was reset after this session started: it is void. The Go API
-    // already refuses its tokens; this ends it at the edge too (cookies cleared, jti revoked).
-    if (sessionVoidedByReset(session.iat, profile.sessionsValidAfter)) {
+    // The edge does not look the profile up for this route (livenessDecidedByHandler): this one lookup serves both the
+    // liveness decision and the answer. Same rule the edge applies elsewhere: an account that is gone or inactive, a
+    // session older than the reset cut-off, or a role that drifted from the session's all end it here.
+    const live = parseLiveProfile({ role: profile?.role, status: profile?.status, sessions_valid_after: profile?.sessionsValidAfter });
+    // A missing account is "revoked" too (decideLive(null)): the edge used to end such a session here, so this
+    // route must as well (revoke the jti, clear the cookies), not just answer 401 and leave the token usable.
+    if (!profile || decideLive({ email: session.email, role: session.role, iat: session.iat }, live) === "revoked") {
       await revokeJti(session.jti, Math.max(session.exp - Math.floor(Date.now() / 1000), 60)).catch(() => {});
       return new Response(JSON.stringify({ authenticated: false, reason: "session_revoked" }), {
         status: 401,

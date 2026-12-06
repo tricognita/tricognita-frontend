@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, Suspense } from "react";
+import { useEffect, useState, Suspense } from "react";
+import { shouldTryResume, tryRefreshOnce } from "@/lib/session-refresh";
 import { AUTH_INPUT, AUTH_INPUT_CENTER, AUTH_SUBMIT } from "@/app/components/ui/authStyles";
 import { loginErrorMessage } from "@/lib/login-messages";
 import { safeNext } from "@/lib/safe-next"; // same-origin post-login redirect only
@@ -46,6 +47,21 @@ function LoginForm() {
         : null,
   );
   const [loading, setLoading] = useState(false);
+  // AUD-12: middleware sends an expired session here with ?next=. The refresh cookie is scoped to /api/auth, so
+  // only this page can use it: try one refresh and, if the 7-day session is still good, go straight back.
+  const [resuming, setResuming] = useState(() => shouldTryResume(params));
+  useEffect(() => {
+    if (!resuming) return;
+    let cancelled = false;
+    void tryRefreshOnce().then((ok) => {
+      if (cancelled) return;
+      if (ok) router.replace(next);
+      else setResuming(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [resuming, router, next]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -186,6 +202,14 @@ function LoginForm() {
           Back to login
         </button>
       </form>
+    );
+  }
+
+  if (resuming) {
+    return (
+      <p role="status" className="text-sm text-zinc-400">
+        Resuming your session…
+      </p>
     );
   }
 

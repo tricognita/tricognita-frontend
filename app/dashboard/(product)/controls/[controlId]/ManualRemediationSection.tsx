@@ -18,6 +18,7 @@ import { isNotImplemented, useManualRemediationMutations, useManualRemediations 
 import { ApiError } from "@/lib/api/client";
 import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
+import { isOwnRequest, SELF_APPROVAL_REASON } from "@/lib/self-approval";
 import {
   APPLIED_METHODS,
   MANUAL_STEP_CAPABILITY,
@@ -207,7 +208,8 @@ function AppliedForm({
 // ── one customer-applied change ─────────────────────────────────────────────
 
 function ManualRemediationCard({ r, controlId }: { r: ManualRemediation; controlId: string }) {
-  const { role } = useSession();
+  const { role, email } = useSession();
+  const ownProposal = isOwnRequest(r.proposal.proposedBy, email);
   const { approve, recordApplied, verify, pending, error } = useManualRemediationMutations(controlId);
   const [applying, setApplying] = useState(false);
   const next = manualNextStep(r);
@@ -295,7 +297,15 @@ function ManualRemediationCard({ r, controlId }: { r: ManualRemediation; control
         {next === "approve" &&
           (mayApprove ? (
             <HStack justify="end">
-              <Button variant="primary" size="sm" loading={pending} disabled={pending} onClick={() => void swallow(() => approve(r.id))}>
+              {ownProposal && <span className="text-[var(--text-xs)] text-[var(--fg-muted)]">{SELF_APPROVAL_REASON}</span>}
+              <Button
+                variant="primary"
+                size="sm"
+                loading={pending}
+                disabled={pending || ownProposal}
+                title={ownProposal ? SELF_APPROVAL_REASON : undefined}
+                onClick={() => void swallow(() => approve(r.id))}
+              >
                 Approve
               </Button>
             </HStack>
