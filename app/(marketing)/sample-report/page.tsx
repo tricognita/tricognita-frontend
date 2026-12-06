@@ -223,7 +223,7 @@ export default function SampleReportPage() {
         tone="raised"
         eyebrow="Sample record · Plan"
         title={moduleTitle("remediation-plan")}
-        intro={<p>Finding → remediation decision → approved change → bounded execution → verification.</p>}
+        intro={<p>Finding → remediation decision → approved change → change applied by your team → verification.</p>}
       >
         <ol aria-label="Remediation plan steps" className="space-y-3">
           {PLAN.map((s, i) => (
@@ -266,11 +266,11 @@ export default function SampleReportPage() {
 
       {/* 7. Remediation action */}
       <Section id="remediation-action" tone="raised" eyebrow="Sample record · Fix" title={moduleTitle("remediation-action")}>
-        <Record title="Bounded change">
+        <Record title="Change applied by the customer's engineers">
           <Fields fields={ACTION} />
           <p className="mt-5 text-sm text-muted">{ACTION_STATE_MEANING}</p>
         </Record>
-        <Notes title="What the change is bounded to" items={ACTION_BOUNDS} />
+        <Notes title="What the change covers" items={ACTION_BOUNDS} />
         <p className="mt-6 rounded-xl border border-hair bg-surface p-5 text-sm leading-relaxed text-fg">{ENGINEERING_LED}</p>
       </Section>
 

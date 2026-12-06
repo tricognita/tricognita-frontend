@@ -21,7 +21,7 @@ const MODEL = [
   { step: "Assess", body: "Find which cloud controls fail, and why they matter to your business." },
   { step: "Remediate", body: "Fix what matters first, with your engineers and your approval." },
   { step: "Verify", body: "Re-run the same check to confirm each fix." },
-  { step: "Keep secure", body: "Re-check on a schedule and catch drift where supported." },
+  { step: "Keep secure", body: "Re-check on request and catch drift. Scheduled re-checks are not yet available." },
 ];
 
 const START = [

@@ -27,7 +27,7 @@ export const FOUNDER = {
    */
   focus: [
     "Cloud security engineering",
-    "AWS and Microsoft Azure security",
+    "Microsoft Azure and AWS security",
     `Designing and building ${PRODUCT_DISPLAY_NAME}`,
     "Security automation",
     "DevSecOps and secure deployment",
@@ -72,7 +72,7 @@ export const MARKETS: readonly Market[] = [
     id: "uae",
     name: "United Arab Emirates",
     body:
-      "The same engineering, scoping and approval model for UAE companies running on AWS and Microsoft Azure. Engagements are scoped and delivered remotely, with on-site work agreed per engagement.",
+      "The same engineering, scoping and approval model for UAE companies running on Microsoft Azure and AWS. Engagements are scoped and delivered remotely, with on-site work agreed per engagement.",
     rationale:
       "Part of our target market from the start. Tricognita is built to serve cloud-driven businesses beyond one geography, and the UAE is an important regional market.",
   },
@@ -89,7 +89,7 @@ export const ENGINEERING_PRINCIPLES = [
   },
   {
     title: "Bounded remediation",
-    body: "Each change is scoped to the resource and the control it fixes, with a plan to roll it back.",
+    body: "Each change our engineers plan is scoped to the resource and the control it fixes, with a plan to roll it back.",
   },
   {
     title: "Verification, not assumption",
@@ -101,11 +101,11 @@ export const ENGINEERING_PRINCIPLES = [
   },
   {
     title: "Least-privilege access",
-    body: "Checking uses read-only access. Changing needs a separate, narrow permission the customer grants and can remove.",
+    body: "The platform checks with read-only access and is not given write access. Any other access for a services engagement is agreed in writing and can be removed.",
   },
   {
     title: "Cloud-aware engineering",
-    body: "AWS, Azure and Google Cloud each work differently. Controls are checked and fixed the way each cloud actually behaves.",
+    body: "Each cloud works differently. Controls are checked and fixed the way each cloud actually behaves.",
   },
   {
     title: "People decide what matters",
@@ -115,8 +115,8 @@ export const ENGINEERING_PRINCIPLES = [
 
 /** How customer data is handled. Kept deliberately narrow: no residency claims. */
 export const DATA_HANDLING = [
-  "The platform evaluates cloud configuration and control results.",
-  "Access uses read-only roles you create and can revoke at any time.",
+  "The platform stores cloud configuration it reads, control results, findings, evidence records and an audit trail for your organisation.",
+  "Access on Azure uses a Reader service principal you create and can revoke at any time. Reader access reads resource configuration; we will walk you through exactly what is read.",
   "Where data is stored and processed is set out in writing for each engagement.",
 ] as const;
 

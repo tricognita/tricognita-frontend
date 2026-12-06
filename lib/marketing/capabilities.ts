@@ -30,7 +30,7 @@
 export const PRODUCT_DISPLAY_NAME = "ARIA";
 export const PRODUCT_NAME_TRADEMARK_CLEARED = false;
 /** What the product does, in one line. */
-export const PRODUCT_DESCRIPTOR = "Cloud control remediation and verification";
+export const PRODUCT_DESCRIPTOR = "Cloud control assessment, verification and evidence";
 /** The broader category people search for. */
 export const PRODUCT_CATEGORY = "Cloud security automation";
 
@@ -247,11 +247,13 @@ export const PRODUCT_CAPABILITIES: readonly Capability[] = [
     name: "Control evaluation on AWS",
     engine: "product",
     family: "cloud",
-    publicState: "launching",
-    implementationStatus: "available",
+    // AWS is switched off in the product and has not been validated on a real
+    // account (audit 2026-12-06). Planned, not Launching.
+    publicState: "planned",
+    implementationStatus: "gated",
     gates: ["PR"],
     clouds: ["aws"],
-    summary: "Checks your cloud security controls resource by resource, from read-only access.",
+    summary: "Not yet available. The product does not assess AWS accounts today.",
   },
   {
     id: "evaluation-azure",
@@ -262,21 +264,19 @@ export const PRODUCT_CAPABILITIES: readonly Capability[] = [
     implementationStatus: "available",
     gates: ["PR"],
     clouds: ["azure"],
-    summary: "The same controls, checked the right way on Azure, from Reader access.",
+    summary: "Checks your Azure controls from a Reader service principal and shows what fails, with the value observed and the value expected.",
   },
   {
     id: "evaluation-gcp",
     name: "Control evaluation on Google Cloud",
     engine: "product",
     family: "cloud",
-    publicState: "launching",
+    publicState: "planned",
     implementationStatus: "planned",
-    // Founder direction, 2026-09-25: Google Cloud is being built rapidly and
-    // is part of the advertised footprint. Launching, never Available before G-GCP.
-    launchWorkStarted: true,
+    // 2026-12-06: no Google Cloud capability in the product UI; planned only.
     gates: ["PR", "G-GCP"],
     clouds: ["gcp"],
-    summary: "Google Cloud support is in active development and is being expanded rapidly.",
+    summary: "Planned. The product does not support Google Cloud today.",
   },
   {
     // Register P4. The AWS role is to be narrowed under Gate PR.
@@ -287,8 +287,8 @@ export const PRODUCT_CAPABILITIES: readonly Capability[] = [
     publicState: "launching",
     implementationStatus: "available",
     gates: ["PR"],
-    clouds: ["aws", "azure"],
-    summary: "Connect with an IAM role on AWS or a Reader service principal on Azure. Checking never needs write access.",
+    clouds: ["azure"],
+    summary: "Connect an Azure subscription with a Reader service principal. Checking does not need write access.",
   },
   {
     // Register P7.
@@ -299,7 +299,7 @@ export const PRODUCT_CAPABILITIES: readonly Capability[] = [
     publicState: "launching",
     implementationStatus: "available",
     gates: ["PR"],
-    summary: "Every change needs a one-time, time-limited approval from a named person in your organisation, and the control is re-checked before the change runs.",
+    summary: "A proposed change needs approval from a named person other than the proposer. Proposals, approvals and who made them are recorded.",
   },
   {
     // Register P5. Individually validated Azure actions only; off by default per organisation.
@@ -307,12 +307,14 @@ export const PRODUCT_CAPABILITIES: readonly Capability[] = [
     name: "Customer-authorised fixes on Azure",
     engine: "product",
     family: "fix",
-    publicState: "launching",
+    // Not verified on staging: the pilot role is Reader and no write path has
+    // been exercised. Planned, enabled only by agreement after validation.
+    publicState: "planned",
     implementationStatus: "gated",
     gates: ["PR", "G-ENABLE"],
     clouds: ["azure"],
     enablementWording: ENABLEMENT_WORDING,
-    summary: "A bounded change to the one resource that failed, for individually validated Azure actions, applied only after a named approval.",
+    summary: "Planned. The product does not change your cloud today. Your engineers apply fixes and the product re-checks them.",
   },
   {
     // Register P6. Never executed live; the published role denies writes.
@@ -320,12 +322,12 @@ export const PRODUCT_CAPABILITIES: readonly Capability[] = [
     name: "Customer-authorised fixes on AWS",
     engine: "product",
     family: "fix",
-    publicState: "launching",
+    publicState: "planned",
     implementationStatus: "gated",
     gates: ["PR", "G-ENABLE", "G-AWSFIX"],
     clouds: ["aws"],
     enablementWording: ENABLEMENT_WORDING,
-    summary: "The same bounded, approved fix model on AWS, for a narrow set of supported actions.",
+    summary: "Planned. Depends on AWS support, which is not yet available.",
   },
   {
     id: "customer-applied-fixes",
@@ -335,7 +337,7 @@ export const PRODUCT_CAPABILITIES: readonly Capability[] = [
     publicState: "launching",
     implementationStatus: "available",
     gates: ["PR"],
-    summary: "Record the proposal, the approval and the change your engineers made, then verify it.",
+    summary: "Record the proposal, the approval and the change your engineers made, then re-check it.",
   },
   {
     id: "verification",
@@ -349,13 +351,13 @@ export const PRODUCT_CAPABILITIES: readonly Capability[] = [
   },
   {
     id: "scheduled-rechecks",
-    name: "Scheduled re-checks and drift detection",
+    name: "Re-checks and drift detection",
     engine: "product",
     family: "keep",
     publicState: "launching",
     implementationStatus: "gated",
     gates: ["PR"],
-    summary: "Controls are re-checked on a schedule, and a control that passed and now fails is flagged.",
+    summary: "Re-run a check on demand and see a control that passed and now fails. Scheduled re-checks exist in the code but are not yet verified, so they are not offered.",
   },
   {
     // Register P11.
@@ -376,7 +378,7 @@ export const PRODUCT_CAPABILITIES: readonly Capability[] = [
     publicState: "launching",
     implementationStatus: "available",
     gates: ["PR"],
-    summary: "Every check is saved as a signed record linked to the one before, with integrity checked when viewed.",
+    summary: "Every check is saved as a signed record linked to the one before. Integrity is checked when a record is viewed.",
   },
   {
     id: "closure-record",
@@ -386,7 +388,7 @@ export const PRODUCT_CAPABILITIES: readonly Capability[] = [
     publicState: "launching",
     implementationStatus: "available",
     gates: ["PR"],
-    summary: "What failed, what changed, who approved it, whether the fix worked and whether it stayed fixed.",
+    summary: "What failed, what changed, who approved it and whether the re-check passed.",
   },
   {
     id: "client-access",
@@ -396,7 +398,7 @@ export const PRODUCT_CAPABILITIES: readonly Capability[] = [
     publicState: "launching",
     implementationStatus: "gated",
     gates: ["PR", "G-ACCESS"],
-    summary: "Your team and your auditor see results and records directly, with role-based access.",
+    summary: "Role-based access, including a read-only role you can give your auditor. Direct access for your wider team is not offered yet.",
   },
   {
     id: "findings-and-reports",
@@ -454,8 +456,7 @@ export const CLOUDS: readonly CloudEntry[] = [
     name: "AWS",
     servicesState: "available",
     platformCapabilityId: "evaluation-aws",
-    fixCapabilityId: "fixes-aws",
-    access: "A read-only IAM role you create in your account and can remove at any time.",
+    access: "Services only. The software does not connect to AWS accounts yet.",
   },
   {
     id: "azure",
@@ -463,8 +464,7 @@ export const CLOUDS: readonly CloudEntry[] = [
     name: "Microsoft Azure",
     servicesState: "available",
     platformCapabilityId: "evaluation-azure",
-    fixCapabilityId: "fixes-azure",
-    access: "A service principal with the built-in Reader role.",
+    access: "A service principal with the built-in Reader role. No write access.",
   },
   {
     id: "gcp",
@@ -472,7 +472,7 @@ export const CLOUDS: readonly CloudEntry[] = [
     name: "Google Cloud",
     servicesState: "launching",
     platformCapabilityId: "evaluation-gcp",
-    access: "A least-privilege service account. In active development.",
+    access: "Planned. Not supported by the software today.",
   },
 ];
 

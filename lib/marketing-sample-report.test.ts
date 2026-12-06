@@ -171,7 +171,7 @@ test("11. Google Cloud stays Launching and is not the sample's cloud", () => {
     assert.notEqual(renderedState(cap(gcp.platformCapabilityId)), "available");
   }
   assert.notEqual(SAMPLE_CLOUD.id, "gcp");
-  assert.ok(SAMPLE_CLOUD.fixCapabilityId, "the sample cloud has no fix capability");
+  assert.equal(SAMPLE_CLOUD.id, "azure", "the sample must use the one cloud the software supports");
   if (/Google Cloud|\bGCP\b/.test(TEXT)) assert.ok(!/Google Cloud[^.]*available|available[^.]*Google Cloud/i.test(TEXT));
 });
 
@@ -213,7 +213,7 @@ test("15. the lifecycle runs assessment → remediation → verification → evi
   assert.deepEqual(CLOSURE.map((c) => c.stage), ["Finding", "Authorization", "Remediation", "Verification", "Evidence", "Closure"]);
   const v = textOf(section("verification"));
   assert.ok(v.indexOf("Before:") < v.indexOf("Change:") && v.indexOf("Change:") < v.indexOf("After:"));
-  assert.match(v, /Before: Control checked.*Failing.*Change: Approved remediation applied.*Applied.*After: Same check run again.*Passing/);
+  assert.match(v, /Before: Control checked.*Failing.*Change: Approved change applied by the customer's engineers.*Applied.*After: Same check run again.*Passing/);
   assert.deepEqual(OUTCOMES.map((o) => o.label), [REMEDIATION_VERDICT.REMEDIATED.label, REMEDIATION_VERDICT.NOT_EFFECTIVE.label, REMEDIATION_VERDICT.UNVERIFIED.label]);
   assert.deepEqual(OUTCOMES.map((o) => o.label), ["Fixed", "Did not fix it", "Unconfirmed"]);
   assert.deepEqual(OUTCOMES.filter((o) => o.thisSample).map((o) => o.label), ["Fixed"]);
@@ -238,7 +238,7 @@ test("16. the human approval boundary is explicit, and people and ARIA are kept 
   const t = withoutNegations(TEXT);
   assert.ok(!new RegExp(`(generated|written|authored|prepared) by ${PRODUCT_DISPLAY_NAME}|${PRODUCT_DISPLAY_NAME} (decides|decided|chose|recommends|approved)`, "i").test(t));
   assert.ok(!/two-person|four-eyes|dual[- ]control|second approver|separation of duties/i.test(TEXT), "two-person approval claimed");
-  assert.ok(TEXT.includes("Complex or unsupported changes remain engineering-led."));
+  assert.ok(TEXT.includes("Every change is made by people."));
 });
 
 test("17. every product claim is register wording; evidence stays within approved claims", () => {

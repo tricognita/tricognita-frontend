@@ -21,8 +21,8 @@ import { PLATFORM_HREF, SCOPING_CALL_HREF } from "@/lib/marketing/site";
 // ARIA is shown per cloud (its evaluation state) and as one product; the
 // capability-by-cloud detail stays on /product#clouds.
 export const metadata: Metadata = {
-  title: "Cloud Security Engineering on AWS, Microsoft Azure and Google Cloud",
-  description: `Cloud security services and ${PRODUCT_DISPLAY_NAME} on AWS and Microsoft Azure, with Google Cloud launching. Each cloud shows its current state. For teams in India and the UAE.`,
+  title: "Cloud Security Engineering on Microsoft Azure and AWS",
+  description: `Cloud security services on Microsoft Azure and AWS. ${PRODUCT_DISPLAY_NAME} supports Azure today; AWS is not yet available in the software and Google Cloud is not supported. Each cloud shows its current state. For teams in India and the UAE.`,
   alternates: { canonical: "/cloud" },
 };
 
@@ -41,12 +41,12 @@ export default function CloudPage() {
       {/* 1. Hero */}
       <PageHero
         eyebrow="Cloud Security Engineering"
-        title="Across AWS, Microsoft Azure and Google Cloud."
+        title="Across Microsoft Azure, AWS and Google Cloud."
         sub={
           <>
-            Tricognita combines cloud security services with {PRODUCT_DISPLAY_NAME} to evaluate, remediate and verify
-            cloud security controls on the clouds we support. Each cloud shows its current state, because capabilities
-            differ by cloud.
+            Tricognita combines cloud security services with {PRODUCT_DISPLAY_NAME} to assess and verify cloud
+            security controls. The software supports Azure only; each cloud shows its current state, because capabilities
+            differ by cloud. <Link href="/product#scope" className="text-accent underline-offset-4 hover:underline">What is supported</Link>.
           </>
         }
         primary={SCOPING_CTA}
@@ -195,7 +195,7 @@ export default function CloudPage() {
             },
             {
               title: "Remediation differs by cloud",
-              body: "Automated fixes are validated action by action, per cloud. Where no validated action exists, fixes are made by people and verified the same way.",
+              body: "There are no automated fixes today. Fixes are made by people and verified with the same check.",
             },
             {
               title: "Rollout is gated by validation",

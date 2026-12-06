@@ -63,7 +63,7 @@ const HUMAN_DECISIONS = [
   "Scope: what is in and out of each engagement",
   "Risk acceptance: which findings you fix, defer or accept",
   "Change authorization: a named person in your organisation approves every change",
-  "Approval of automated fixes, which stay off until you enable them",
+  "Applying every fix: the platform does not change your cloud",
   "Final operational decisions about your production systems",
 ];
 
@@ -121,7 +121,7 @@ export const INDUSTRIES: Record<IndustryId, Industry> = {
       },
       {
         challenge: "Misconfiguration and control drift",
-        response: "Recurring review and scheduled re-checks that flag a control that passed and now fails.",
+        response: "Recurring review and re-checks that flag a control that passed and now fails.",
         serviceIds: ["security-retainer"],
         capabilityIds: ["scheduled-rechecks"],
       },
@@ -148,7 +148,7 @@ export const INDUSTRIES: Record<IndustryId, Industry> = {
       "penetration-testing",
       "kubernetes-security",
     ],
-    ariaIntro: `${PRODUCT_DISPLAY_NAME} gives a SaaS team one consistent loop for cloud controls: evaluate them, fix what fails with approval, verify the fix, re-check on a schedule and keep the record.`,
+    ariaIntro: `${PRODUCT_DISPLAY_NAME} gives a SaaS team one consistent loop for cloud controls: evaluate them, approve each change, verify the fix, re-check on request and keep the record.`,
     capabilityIds: [
       "evaluation-aws",
       "evaluation-azure",
@@ -232,13 +232,13 @@ export const INDUSTRIES: Record<IndustryId, Industry> = {
       },
       {
         challenge: "Remediation accountability",
-        response: "Every change needs a named, time-limited approval, and the request, approval and result are recorded.",
+        response: "Every change needs approval from a named person other than the proposer, and the request, approval and result are recorded.",
         serviceIds: ["remediation-hardening"],
         capabilityIds: ["approval-model", "closure-record"],
       },
       {
         challenge: "Control drift in production",
-        response: "Recurring review and scheduled re-checks that flag drift, then a verified fix.",
+        response: "Recurring review and re-checks that flag drift, then a verified fix.",
         serviceIds: ["security-retainer"],
         capabilityIds: ["scheduled-rechecks", "verification"],
       },

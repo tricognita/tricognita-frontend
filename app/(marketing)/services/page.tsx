@@ -24,7 +24,7 @@ import { PLATFORM_HREF, SCOPING_CALL_HREF } from "@/lib/marketing/site";
 // service detail and the state-driven call to action from lib/marketing/services.ts.
 export const metadata: Metadata = {
   title: "Cloud Security Services",
-  description: `Cloud security assessment, remediation and hardening, security retainers and engineering on AWS and Microsoft Azure, supported by ${PRODUCT_DISPLAY_NAME}. For teams in India and the UAE.`,
+  description: `Cloud security assessment, remediation and hardening, security retainers and engineering on Microsoft Azure and AWS, supported by ${PRODUCT_DISPLAY_NAME}. For teams in India and the UAE.`,
   alternates: { canonical: "/services" },
 };
 
@@ -179,7 +179,7 @@ const MODEL = [
   {
     stage: "Fix",
     services: "Remediation, hardening and secure engineering",
-    aria: "Bounded, approved fixes for supported controls, and tracking for the rest",
+    aria: "Records the approval and tracks the change your team applies",
   },
   {
     stage: "Verify",
@@ -189,7 +189,7 @@ const MODEL = [
   {
     stage: "Keep secure",
     services: "Retainers and recurring review",
-    aria: "Scheduled re-checks, drift detection and records",
+    aria: "Re-checks on demand, drift detection and records",
   },
 ];
 
@@ -207,8 +207,8 @@ export default function ServicesPage() {
         title="Find the problem. Fix it. Verify the result."
         sub={
           <>
-            Hands-on security engineering for AWS and Microsoft Azure, with Google Cloud launching. We do not stop at an
-            assessment: we fix what we find with your team and verify every fix, supported by {PRODUCT_DISPLAY_NAME}.
+            Hands-on security engineering for Microsoft Azure and AWS. We do not stop at an assessment: we fix what we find with
+            your team and re-check every fix. {PRODUCT_DISPLAY_NAME} supports Azure assessments today; AWS is not yet available in the software and Google Cloud is not supported.
           </>
         }
         primary={SCOPING_CTA}
@@ -360,7 +360,7 @@ export default function ServicesPage() {
       </Section>
 
       {/* 13. Clouds */}
-      <Section id="clouds" eyebrow="Clouds" title="AWS, Microsoft Azure and Google Cloud">
+      <Section id="clouds" eyebrow="Clouds" title="Microsoft Azure, AWS and Google Cloud">
         <ul className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {CLOUDS.map((cloud) => {
             const platform = capabilityById(cloud.platformCapabilityId);
@@ -423,9 +423,9 @@ export default function ServicesPage() {
           columns={3}
           items={[
             { title: "Scope agreed first", body: "Work starts only after a written scope is agreed." },
-            { title: "Access you control", body: "Read-only access to assess, in roles you create and can remove." },
+            { title: "Access you control", body: "Read-only access to assess, in a role you create and can remove." },
             { title: "Your authorization", body: "A named person in your organisation approves every change." },
-            { title: "Bounded changes", body: "Each change is limited to the resource and control it fixes." },
+            { title: "Planned changes", body: "Each change is planned for the resource and control it fixes, with a rollback path." },
             { title: "Verified results", body: "A fix counts only when the check that found the problem passes." },
             { title: "People for sensitive changes", body: "Complex and sensitive production changes stay engineering-led." },
           ]}

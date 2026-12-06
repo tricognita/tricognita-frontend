@@ -119,7 +119,9 @@ test("states are derived from the registry, and launching services are never boo
 test("Azure's enablement wording stays on Azure", () => {
   const fixes = ENTRIES.find((e) => e.q === "What can be fixed automatically?")!;
   const wording = "Supported automated fixes are available by enablement for supported controls, subject to customer authorization.";
-  assert.equal(fixes.a.split(wording).length - 1, 1, "Azure wording missing or repeated");
+  // 2026-12-06: nothing is automated, so the enablement wording must not appear at all.
+  assert.equal(fixes.a.split(wording).length - 1, 0, "the enablement wording is promised in the FAQ");
+  assert.match(fixes.a, /^Nothing today\./);
   const awsPart = fixes.a.slice(fixes.a.indexOf("on AWS ("));
   assert.ok(awsPart.length > 0 && !awsPart.includes(wording), "Azure wording applied to AWS");
 });

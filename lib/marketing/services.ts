@@ -96,11 +96,11 @@ export const SERVICE_DETAILS: Record<string, ServiceDetail> = {
       "A remediation plan in priority order",
       "Engineering changes where scoped and approved",
       "Verification of each fix",
-      "A closure record of what changed and whether it held",
+      "A closure record of what changed and whether the re-check passed",
     ],
     aria: ["fixes-azure", "fixes-aws", "customer-applied-fixes", "verification", "closure-record"],
     ariaNote:
-      `Where the relevant capability is available, ${PRODUCT_DISPLAY_NAME} applies bounded, approved fixes for supported controls and verifies each one. Everything else is tracked and verified the same way.`,
+      `${PRODUCT_DISPLAY_NAME} does not apply fixes today. It records the approval, tracks the change your engineers make and verifies it with the same check.`,
   },
   "security-retainer": {
     audience: "Teams that want security engineering on hand, month after month, without a full-time hire.",
@@ -124,7 +124,7 @@ export const SERVICE_DETAILS: Record<string, ServiceDetail> = {
       "Recommendations and next steps each cycle",
     ],
     aria: ["scheduled-rechecks", "drift-alerts", "verification", "client-access"],
-    ariaNote: `${PRODUCT_DISPLAY_NAME} access will be included with the retainer as its capabilities launch.`,
+    ariaNote: `Platform access for retainer customers is planned as ${PRODUCT_DISPLAY_NAME} capabilities launch.`,
   },
   devsecops: {
     audience: "Teams shipping through CI/CD who want security built in rather than added later.",

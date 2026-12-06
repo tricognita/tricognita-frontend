@@ -19,6 +19,7 @@ import {
   renderedState,
   type Capability,
 } from "@/lib/marketing/capabilities";
+import { cloudSupport, DATA_HANDLED, ENGINE_STATUS, MANUAL_VS_AUTOMATED, NOT_CLAIMED, CERTIFICATION_STATEMENT } from "@/lib/marketing/scope";
 import { PLATFORM_TALK_HREF, SAMPLE_REPORT_HREF, SCOPING_CALL_HREF, SERVICES_HREF } from "@/lib/marketing/site";
 
 // Plan: docs/02_Company/Marketing/TRICOGNITA_WEBSITE_REBUILD_PLAN.md Rev B.1 §22.
@@ -27,7 +28,7 @@ import { PLATFORM_TALK_HREF, SAMPLE_REPORT_HREF, SCOPING_CALL_HREF, SERVICES_HRE
 export const metadata: Metadata = {
   title: `${PRODUCT_DISPLAY_NAME} — ${PRODUCT_DESCRIPTOR}`,
   description:
-    `${PRODUCT_DISPLAY_NAME} evaluates cloud security controls on AWS and Microsoft Azure, applies bounded fixes your team approves, verifies each fix with the same check and keeps signed records. Google Cloud is launching.`,
+    `${PRODUCT_DISPLAY_NAME} assesses Microsoft Azure controls from a Reader service principal, shows findings with the value observed and expected, re-checks on demand and keeps signed records. AWS is not yet available and Google Cloud is not supported.`,
   alternates: { canonical: "/product" },
 };
 
@@ -78,32 +79,31 @@ function Flow({ steps, label }: { steps: { title: string; body: string }[]; labe
 const LIFECYCLE = [
   {
     stage: "Evaluate",
-    points: ["Checks each control on each resource from read-only access.", "Identifies the controls that fail, and where."],
+    points: ["Checks each Azure control on each resource from Reader access.", "Identifies the controls that fail, and where, with the value observed and the value expected."],
   },
   {
     stage: "Fix",
     points: [
-      "Applies bounded fixes for validated capabilities, once a named person in your team approves them.",
-      "Tracks the changes your own engineers apply.",
+      "Records the proposed change and its approval by a named person other than the proposer.",
+      "Tracks the change your own engineers apply. The platform does not change your cloud.",
     ],
   },
   {
     stage: "Verify",
-    points: ["Re-runs the same check that found the problem.", "Only a passing check marks the control remediated."],
+    points: ["Re-runs the same check that found the problem, when you ask.", "Only a passing check marks the control remediated."],
   },
   {
     stage: "Keep secure",
-    points: ["Re-checks controls on a schedule.", "Flags drift and keeps the evidence of every check."],
+    points: ["Re-check on demand; scheduled re-checks are not yet available.", "Flags a control that passed and now fails, and keeps the evidence of every check."],
   },
 ];
 
 const REMEDIATION_STEPS = [
-  { title: "Request", body: "A fix is requested for one failing control on one resource." },
-  { title: "Named approval", body: "A named person in your organisation approves it. Your team always approves." },
-  { title: "Time-limited", body: "The approval is one-time and expires. The control is re-checked before the change runs." },
-  { title: "Bounded change", body: "A narrow, supported change is made to that one resource, and nothing else." },
-  { title: "Verification", body: "The same check runs again to confirm the result." },
-  { title: "Recorded result", body: "The request, approval, change and result are saved as signed records." },
+  { title: "Proposal", body: "A change is proposed for one failing control on one resource." },
+  { title: "Named approval", body: "A named person other than the proposer approves it." },
+  { title: "Your team applies it", body: "Your engineers make the change in your cloud. The platform does not." },
+  { title: "Verification", body: "The same check is run again to confirm the result." },
+  { title: "Recorded result", body: "The proposal, approval, change and result are saved as signed records." },
 ];
 
 const HUMAN = [
@@ -113,6 +113,7 @@ const HUMAN = [
   "Sensitive production changes that need a person at the keyboard.",
   "Penetration testing and retesting.",
   "Communication with your customers, auditors and leadership.",
+  "Applying every fix. Your engineers, or ours when you engage us, make each change.",
   "Approval. Every change is approved by a named person in your organisation.",
 ];
 
@@ -133,9 +134,10 @@ export default function ProductPage() {
           <>
             <span className="block text-2xl font-semibold tracking-tight text-fg sm:text-3xl">{PRODUCT_DESCRIPTOR}</span>
             <span className="mt-4 block">
-            {PRODUCT_DISPLAY_NAME} is the software engine behind Tricognita&apos;s Test → Fix → Verify → Keep secure. It
-            evaluates your cloud security controls, applies bounded fixes your team approves, verifies every fix with the
-            same check and keeps a signed record of each step, on AWS and Microsoft Azure, with Google Cloud launching.
+            {PRODUCT_DISPLAY_NAME} is the software behind Tricognita&apos;s Test → Fix → Verify → Keep secure. It
+            assesses your Microsoft Azure controls, tracks each approved change your team applies, re-runs the same
+            check to verify it and keeps a signed record of each step. AWS is not yet available and Google Cloud is not
+            supported. <a href="#scope" className="text-accent underline-offset-4 hover:underline">See exactly what is supported</a>.
             </span>
           </>
         }
@@ -143,8 +145,8 @@ export default function ProductPage() {
         secondary={SAMPLE_CTA}
         note={
           <>
-            {PRODUCT_DISPLAY_NAME} is launching: capabilities show their current state on this page. Every change needs your
-            authorization.
+            {PRODUCT_DISPLAY_NAME} is pre-release: capabilities show their current state on this page. The platform does not change your
+            cloud.
           </>
         }
       />
@@ -196,8 +198,8 @@ export default function ProductPage() {
         title="Evaluate → Fix → Verify → Keep secure"
         intro={
           <p>
-            The platform does more than report. For supported controls it makes the approved change itself, bounded to
-            the one resource that failed, and only with your authorization.
+            The platform does more than report: it records who proposed and approved each change, re-runs the check that
+            found the problem and keeps the evidence. Your engineers apply the changes.
           </p>
         }
       >
@@ -226,14 +228,13 @@ export default function ProductPage() {
         id="remediation"
         tone="raised"
         eyebrow="Remediation"
-        title="Bounded fixes, authorised by you"
+        title="Changes are approved, then applied by your team"
         intro={
           <>
             <p>
-              Automated fixes are off until your organisation enables them and grants a separate, narrow write
-              permission. Checking never needs it.
+              The platform is given read-only access and does not change your cloud. Automated fixes are not available;
+              they are planned, and will be offered only after they have been validated.
             </p>
-            <p className="text-fg">{cap("fixes-azure").enablementWording}</p>
           </>
         }
       >
@@ -245,15 +246,15 @@ export default function ProductPage() {
               <StateLine id="fixes-azure" label="Customer-authorised fixes on Azure" />
               <StateLine id="fixes-aws" label="Customer-authorised fixes on AWS" />
               <StateLine id="customer-applied-fixes" label="Tracking for fixes your team applies" />
-              <StateLine id="approval-model" label="Named, time-limited approvals" />
+              <StateLine id="approval-model" label="Named approvals" />
             </dl>
           </div>
           <div className="rounded-2xl border border-hair bg-surface p-6">
             <h3 className="text-base font-semibold text-fg">What stays with people</h3>
             <ul className="mt-3 space-y-2 text-sm leading-relaxed text-muted">
-              <li>Not every control has an automated fix. Each supported action is validated individually.</li>
-              <li>Changes that are complex, span many resources or carry production risk stay human-led.</li>
-              <li>For those, the platform tracks the change your engineers make and verifies it the same way.</li>
+              <li>Every fix is applied by people. There are no automated fixes today.</li>
+              <li>Remediation guidance comes from our engineers in an engagement. The software does not generate per-control fix steps.</li>
+              <li>The platform tracks the change your engineers make and verifies it with the same check.</li>
             </ul>
           </div>
         </div>
@@ -285,7 +286,7 @@ export default function ProductPage() {
               <StatusChip status="failing" />
             </li>
             <li className="flex items-center justify-between gap-3 border-b border-hair py-3">
-              <span className="text-sm text-fg">2. Approved fix applied</span>
+              <span className="text-sm text-fg">2. Approved fix applied by your team</span>
               <span className="text-xs text-muted">change recorded</span>
             </li>
             <li className="flex items-center justify-between gap-3 border-b border-hair py-3">
@@ -323,15 +324,15 @@ export default function ProductPage() {
         title="Know when a fixed control breaks again"
         intro={
           <p>
-            Controls are re-checked on a schedule. A control that passed and now fails is flagged as drifted, with the
-            record of when it last passed, so it can be fixed and verified again.
+            Re-run a check on demand: a control that passed and now fails is flagged as drifted, so it can be fixed and
+            verified again. Scheduled re-checks are built but not yet verified, so they are not offered.
           </p>
         }
       >
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div className="rounded-2xl border border-hair bg-surface p-6">
             <dl className="space-y-2 text-sm">
-              <StateLine id="scheduled-rechecks" label="Scheduled re-checks and drift detection" />
+              <StateLine id="scheduled-rechecks" label="Re-checks and drift detection" />
               <StateLine id="drift-alerts" label="Drift alerts" />
             </dl>
           </div>
@@ -341,7 +342,7 @@ export default function ProductPage() {
               <StatusChip status="passing" />
             </li>
             <li className="flex items-center justify-between gap-3 py-1.5">
-              <span className="text-muted">Scheduled re-check</span>
+              <span className="text-muted">Re-check</span>
               <StatusChip status="drifted" />
             </li>
             <li className="flex items-center justify-between gap-3 py-1.5">
@@ -372,8 +373,8 @@ export default function ProductPage() {
               <StateLine id="closure-record" label="Verified closure record" />
             </dl>
             <p className="mt-4 text-sm leading-relaxed text-muted">
-              The closure record brings it together: what failed, what changed, who approved it, whether the fix worked
-              and whether it stayed fixed. It is a record of what happened, not an audit opinion.
+              The closure record brings it together: what failed, what changed, who approved it, whether the re-check
+              passed. It is a record of what happened, not an audit opinion.
             </p>
           </div>
           <figure className="rounded-2xl border border-hair bg-surface p-6">
@@ -414,18 +415,17 @@ export default function ProductPage() {
       <Section
         id="clouds"
         eyebrow="Clouds"
-        title="AWS, Microsoft Azure and Google Cloud"
+        title="Microsoft Azure, AWS and Google Cloud"
         intro={
           <p>
-            One approval, verification and evidence model across three clouds. Google Cloud is in active development and
-            is being expanded rapidly, starting with evaluation of the same controls.
+            The software assesses Azure today. AWS is not yet available and Google Cloud is not supported; see{" "}
+            <a href="#scope" className="text-accent underline-offset-4 hover:underline">what is supported</a>.
           </p>
         }
       >
         <ul className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {CLOUDS.map((cloud) => {
             const evaluation = cap(cloud.platformCapabilityId);
-            const fixes = cloud.fixCapabilityId ? cap(cloud.fixCapabilityId) : undefined;
             return (
               <li key={cloud.id} className="flex flex-col rounded-2xl border border-hair bg-surface p-6">
                 <h3 className="text-lg font-semibold text-fg">{cloud.name}</h3>
@@ -436,19 +436,10 @@ export default function ProductPage() {
                       <CapabilityBadge capability={evaluation} />
                     </dd>
                   </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-muted">Bounded fixes</dt>
-                    <dd>{fixes ? <CapabilityBadge capability={fixes} /> : <span className="text-xs text-muted">After evaluation</span>}</dd>
-                  </div>
                 </dl>
                 <p className="mt-4 text-sm leading-relaxed text-muted">{cloud.access}</p>
                 {cloud.id === "azure" && (
-                  <p className="mt-2 text-sm leading-relaxed text-muted">Automated fixes cover individually validated actions only.</p>
-                )}
-                {cloud.id === "gcp" && (
-                  <p className="mt-2 text-sm leading-relaxed text-muted">
-                    Evaluation first, then the same approval, verification and evidence model.
-                  </p>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">No automated fixes: your team applies changes.</p>
                 )}
                 <div className="flex-1" />
                 {cloud.id !== "gcp" ? (
@@ -467,6 +458,75 @@ export default function ProductPage() {
             );
           })}
         </ul>
+      </Section>
+
+      {/* Scope: what is supported, manual vs automated, data, not claimed */}
+      <Section
+        id="scope"
+        eyebrow="Scope"
+        title="What is supported today, and what is not"
+        intro={
+          <>
+            <p>{ENGINE_STATUS}</p>
+            <p>Based on what we verified on our staging environment on 2026-12-06 with one real Azure subscription.</p>
+          </>
+        }
+      >
+        <ul className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {cloudSupport().map((c) => (
+            <li key={c.cloud.id} className="rounded-2xl border border-hair bg-surface p-6" data-cloud-support={c.level}>
+              <h3 className="text-lg font-semibold text-fg">{c.cloud.name}</h3>
+              <p className="mt-1 text-sm font-medium text-fg">{c.label}</p>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{c.detail}</p>
+            </li>
+          ))}
+        </ul>
+
+        <h3 className="mt-10 text-base font-semibold text-fg">Manual and automated</h3>
+        <div className="mt-3 overflow-x-auto rounded-2xl border border-hair bg-surface">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-hair text-xs uppercase tracking-wider text-muted">
+                <th scope="col" className="px-4 py-3">Task</th>
+                <th scope="col" className="px-4 py-3">Who</th>
+                <th scope="col" className="px-4 py-3">Note</th>
+              </tr>
+            </thead>
+            <tbody>
+              {MANUAL_VS_AUTOMATED.map((w) => (
+                <tr key={w.task} className="border-b border-hair last:border-b-0">
+                  <td className="px-4 py-3 text-fg">{w.task}</td>
+                  <td className="px-4 py-3 text-fg">{w.who}</td>
+                  <td className="px-4 py-3 text-muted">{w.note}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Card title="Data handled">
+            <ul className="space-y-2">
+              {DATA_HANDLED.map((d) => (
+                <li key={d} className="flex gap-2">
+                  <span aria-hidden="true">–</span>
+                  <span>{d}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+          <Card title="What we do not claim">
+            <ul className="space-y-2">
+              {NOT_CLAIMED.map((d) => (
+                <li key={d} className="flex gap-2">
+                  <span aria-hidden="true">–</span>
+                  <span>{d}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-fg">{CERTIFICATION_STATEMENT}</p>
+          </Card>
+        </div>
       </Section>
 
       {/* 10. Capabilities */}
@@ -519,11 +579,11 @@ export default function ProductPage() {
             delivered by Tricognita.
           </Card>
           <Card title="Product">
-            Repeatable evaluation, approved bounded remediation, verification, drift detection and evidence.
+            Repeatable Azure evaluation, approval records, verification, drift detection on re-check and evidence.
           </Card>
           <Card title="Services → Product">
-            Engagements can use the platform to verify fixes and produce the closure record. Retainers include platform
-            access as it launches.
+            Engagements can use the platform to verify fixes and produce the closure record. Platform access
+            for retainer customers is planned as capabilities launch.
           </Card>
           <Card title="Product → Services">
             When a finding needs a penetration test, a complex fix or readiness work, our engineers can help. You do not
@@ -622,10 +682,10 @@ export default function ProductPage() {
               ["Control", "Storage accounts block public access"],
               ["Resource", "sample-storage-01 (sample)"],
               ["Found", "Failing on first check"],
-              ["Change", "Public access disabled on this one resource"],
+              ["Change", "Public access disabled on this one resource, by the customer's engineers"],
               ["Approved by", "Named approver in the customer organisation (sample)"],
               ["Verification", "Same check re-run: passing"],
-              ["Later re-checks", "Passing"],
+              ["Later re-check", "Passing"],
               ["Records", "Each step signed and linked to the one before"],
             ].map(([k, v]) => (
               <div key={k}>

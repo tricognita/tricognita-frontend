@@ -112,27 +112,26 @@ export const CLOUD_COPY: Record<CloudId, CloudCopy> = {
     eyebrow: "Cloud · AWS",
     title: "AWS Cloud Security",
     intro:
-      `Security engineering for AWS accounts: we assess your controls, fix what fails with your team and verify every fix, with ${PRODUCT_DISPLAY_NAME} making the repeatable parts consistent.`,
+      `Security engineering for AWS accounts, delivered by our engineers: we assess your controls, fix what fails with your team and re-check the result. ${PRODUCT_DISPLAY_NAME} does not support AWS yet; AWS support in the software is not available.`,
     servicesLine: "Assessment, remediation, retainers and engineering for AWS accounts.",
-    productLine: "Control evaluation, approved bounded fixes where supported, verification and records.",
+    productLine: "Not yet available in the software. Services on AWS are delivered by our engineers.",
     access: [
-      "Assessment uses a read-only IAM role you create in your own account and can remove at any time.",
-      "We work toward the narrowest permissions each task needs.",
-      "Changes need a separate, narrow permission that you grant explicitly.",
-      "A named person in your organisation authorizes every change.",
+      "The software does not connect to AWS accounts today.",
+      "For a services engagement, the access we need is agreed in writing for that engagement, starting from the narrowest read access the task needs.",
+      "A named person in your organisation authorizes every change, and you can remove access at any time.",
     ],
   },
   azure: {
     eyebrow: "Cloud · Microsoft Azure",
     title: "Microsoft Azure Security",
     intro:
-      `Security engineering for Azure subscriptions: we assess your controls, fix what fails with your team and verify every fix, with ${PRODUCT_DISPLAY_NAME} making the repeatable parts consistent.`,
+      `Security engineering for Azure subscriptions: we assess your controls, fix what fails with your team and re-check the result, with ${PRODUCT_DISPLAY_NAME} assessing your Azure controls and keeping the evidence.`,
     servicesLine: "Assessment, remediation, retainers and engineering for Azure subscriptions.",
-    productLine: "Control evaluation, bounded fixes for individually validated actions, verification and records.",
+    productLine: "Control evaluation with findings (observed and expected values), evidence records, re-checks and export. Your team applies fixes.",
     access: [
-      "Assessment uses a service principal with the built-in Reader role, on the subscriptions you choose.",
-      "Write access is needed only for automated fixes, and only where you enable them and grant it explicitly.",
-      "A named person in your organisation authorizes every change.",
+      "Assessment uses a service principal with the built-in Reader role, on the subscription you choose.",
+      "The software is not given write access and does not change your cloud.",
+      "A named person other than the proposer approves each proposed change.",
       "You can remove access at any time.",
     ],
   },
@@ -140,19 +139,16 @@ export const CLOUD_COPY: Record<CloudId, CloudCopy> = {
     eyebrow: "Cloud · Google Cloud",
     title: "Google Cloud Security",
     intro:
-      `Tricognita is expanding its cloud security services and ${PRODUCT_DISPLAY_NAME} to Google Cloud, with the same approach we use on AWS and Azure: test, fix, verify and keep secure.`,
-    servicesLine: "Assessment, remediation and retainers are being extended to Google Cloud.",
-    productLine: "Evaluation of the same controls first, then the same approval, verification and evidence model.",
+      `Google Cloud is planned. ${PRODUCT_DISPLAY_NAME} does not support Google Cloud today, and we have not validated a Google Cloud offering.`,
+    servicesLine: "Not yet offered. Talk to us if you need Google Cloud work.",
+    productLine: "The software does not support Google Cloud.",
     access: [
-      "Access through a least-privilege service account you create and control.",
-      "Read-only access for evaluation; nothing changes without your authorization.",
-      "The access model is validated on Google Cloud before any capability there is offered.",
+      "The software does not connect to Google Cloud today.",
+      "Any future access model will be validated on Google Cloud before a capability is offered.",
     ],
     expansion: [
       "Evaluation of the same control catalogue on Google Cloud projects",
       "Least-privilege onboarding with a service account",
-      "Approved remediation where supported, followed by verification",
-      "Signed, linked records and closure records, as on AWS and Azure",
       "Assessment, remediation and retainer services for Google Cloud",
     ],
   },
@@ -161,8 +157,8 @@ export const CLOUD_COPY: Record<CloudId, CloudCopy> = {
 /** ARIA's common model on every cloud (maturity differs by cloud). */
 export const ARIA_MODEL = [
   { step: "Evaluate", body: "Check each control on each resource from read-only access." },
-  { step: "Fix", body: "Approved, bounded remediation where the cloud's fix capability supports it." },
+  { step: "Fix", body: "Your engineers apply the change after a named person approves it; the software records it." },
   { step: "Verify", body: "Re-run the same check; only a passing check counts." },
-  { step: "Keep secure", body: "Re-check on a schedule and flag drift." },
+  { step: "Keep secure", body: "Re-check on demand and flag drift. Scheduled re-checks are not yet available." },
   { step: "Evidence", body: "Signed, linked records and a closure record." },
 ];

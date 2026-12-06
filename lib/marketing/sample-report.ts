@@ -170,25 +170,25 @@ export const PLAN: PlanStep[] = [
     id: "approval",
     title: "Approved change",
     people: `${SYNTHETIC.approver}, a named person in the example organisation, reviews and approves the one change.`,
-    aria: "Records the request and the approval. The approval is one-time and expires.",
+    aria: "Records the proposal and the approval by a named person other than the proposer.",
   },
   {
     id: "execution",
-    title: "Bounded execution",
-    people: "Stay available to roll back if an application is affected.",
-    aria: `Re-checks the control before the change runs, then changes one setting on ${SYNTHETIC.resource} and nothing else.`,
+    title: "Change applied by your team",
+    people: `Make the one change on ${SYNTHETIC.resource} and stay available to roll back if an application is affected.`,
+    aria: "Records the change your engineers made. The software does not change your cloud.",
   },
   {
     id: "verification",
     title: "Verification",
     people: "Review the result, and confirm the applications that use the account still work.",
-    aria: "Runs the same check again straight away and records the outcome.",
+    aria: "Runs the same check again when asked and records the outcome.",
   },
 ];
 
 /** Where a change is complex or has no supported automated fix. */
 export const ENGINEERING_LED =
-  "Complex or unsupported changes remain engineering-led. Your engineers, or ours when you work with us, make the change, and it is tracked and verified the same way.";
+  "Every change is made by people. Your engineers, or ours when you work with us, make the change, and it is tracked and verified the same way.";
 
 /* ── 6. Approval record ────────────────────────────────────────────────── */
 export const APPROVAL: Field[] = [
@@ -202,10 +202,8 @@ export const APPROVAL: Field[] = [
 ];
 
 export const APPROVAL_RULES = [
-  claim(REMEDIATION_RULES, "R2"),
-  claim(REMEDIATION_RULES, "R3"),
-  claim(CUSTOMER_CONTROL, "C9"),
-  claim(CUSTOMER_CONTROL, "R11"),
+  claim(REMEDIATION_RULES, "V2"),
+  claim(CUSTOMER_CONTROL, "V1"),
 ];
 
 /* ── 7. Remediation action ─────────────────────────────────────────────── */
@@ -215,21 +213,21 @@ export const ACTION: Field[] = [
   { label: "Setting", value: "allowBlobPublicAccess", mono: true },
   { label: "Before", value: "true (public blob access allowed)", mono: true },
   { label: "After", value: "false (public blob access disallowed)", mono: true },
-  { label: "Applied", value: SAMPLE_TIME.applied },
+  { label: "Applied by", value: `${SYNTHETIC.requester}, after approval (synthetic)` },
+  { label: "Applied at", value: SAMPLE_TIME.applied },
   { label: "State", value: REMEDIATION_STATE.APPLIED.label },
 ];
 
 export const ACTION_STATE_MEANING = REMEDIATION_STATE.APPLIED.meaning;
 
 export const ACTION_BOUNDS = [
-  claim(REMEDIATION_RULES, "R7"),
   "No other storage account, container or setting in the subscription is changed.",
 ];
 
 /* ── 8. Verification ───────────────────────────────────────────────────── */
 export const VERIFICATION_SEQUENCE: { step: string; detail: string; time: string; result: string }[] = [
   { step: "Before", detail: "Control checked", time: SAMPLE_TIME.assessed, result: CONTROL_STATUS.FAIL.label },
-  { step: "Change", detail: "Approved remediation applied", time: SAMPLE_TIME.applied, result: REMEDIATION_STATE.APPLIED.label },
+  { step: "Change", detail: "Approved change applied by the customer's engineers", time: SAMPLE_TIME.applied, result: REMEDIATION_STATE.APPLIED.label },
   { step: "After", detail: "Same check run again", time: SAMPLE_TIME.verified, result: CONTROL_STATUS.PASS.label },
 ];
 
@@ -240,7 +238,7 @@ export const OUTCOMES = [
   { label: REMEDIATION_VERDICT.UNVERIFIED.label, meaning: REMEDIATION_VERDICT.UNVERIFIED.meaning, thisSample: false },
 ];
 
-export const VERIFICATION_RULES = [claim(REMEDIATION_RULES, "R5"), claim(REMEDIATION_RULES, "R6")];
+export const VERIFICATION_RULES = [claim(REMEDIATION_RULES, "V3")];
 
 /** Verification's boundary, from the method (/how-we-work). */
 export const VERIFICATION_BOUNDARY = STAGES.find((s) => s.id === "verify")!.boundary;
@@ -284,10 +282,10 @@ export const CLOSURE: { stage: string; state: string; detail: string; anchor: st
 
 /** What happened after closure: the Keep secure step. */
 export const AFTER_CLOSURE = {
-  label: "Later scheduled re-check",
+  label: "Later re-check (run on demand)",
   time: SAMPLE_TIME.rechecked,
   result: CONTROL_STATUS.PASS.label,
-  note: "Controls are re-checked on a schedule. A control that passed and later fails is flagged as drifted, so it can be fixed and verified again.",
+  note: "A control can be re-checked on demand. A control that passed and later fails is flagged as drifted, so it can be fixed and verified again. Scheduled re-checks are not yet available.",
 };
 
 export const CLOSURE_NOTE = `${cap("closure-record").summary} It is a record of what happened, not an audit opinion.`;
@@ -296,9 +294,9 @@ export const CLOSURE_NOTE = `${cap("closure-record").summary} It is a record of 
 /** Where each ARIA model step appears in this sample. */
 export const ARIA_IN_SAMPLE: Record<string, { anchor: string; text: string }> = {
   Evaluate: { anchor: "assessment", text: "The failing control was found by a defined check." },
-  Fix: { anchor: "remediation-action", text: "The approved, bounded change was applied to one resource." },
+  Fix: { anchor: "remediation-action", text: "The approved change was applied to one resource by the customer's engineers and recorded." },
   Verify: { anchor: "verification", text: "The same check ran again and the control passed." },
-  "Keep secure": { anchor: "closure", text: "A later scheduled re-check still passed." },
+  "Keep secure": { anchor: "closure", text: "A later re-check, run on demand, still passed." },
   Evidence: { anchor: "evidence", text: "Each step was saved as a signed, linked record." },
 };
 
@@ -309,7 +307,7 @@ export const ARIA_STEPS = ARIA_MODEL.map((m) => {
 });
 
 export const ARIA_ROLE = [
-  `${PRODUCT_DISPLAY_NAME} is Tricognita's product for ${PRODUCT_DESCRIPTOR.toLowerCase()}. It makes the repeatable parts of this record consistent: the check, the bounded change, the re-check and the records.`,
+  `${PRODUCT_DISPLAY_NAME} is Tricognita's product for ${PRODUCT_DESCRIPTOR.toLowerCase()}. It makes the repeatable parts of this record consistent: the check, the approval record, the re-check and the evidence.`,
   `It does not decide what to change, approve changes or replace engineering judgement. People made every decision in this sample.`,
   `This sample was written by Tricognita to illustrate the workflow. It is not a report generated by ${PRODUCT_DISPLAY_NAME}.`,
 ];
@@ -318,7 +316,6 @@ export const ARIA_ROLE = [
 export const SAMPLE_CAPABILITY_IDS = [
   azure.platformCapabilityId,
   "approval-model",
-  azure.fixCapabilityId!,
   "customer-applied-fixes",
   "verification",
   "scheduled-rechecks",

@@ -256,11 +256,12 @@ test("/product passes the claims guardrails", () => {
   }
 });
 
-test("/product states that fixes are bounded and customer-authorised", () => {
+test("/product states that fixes are applied by the customer's team and none are automated", () => {
   assert.ok(productCode.includes('id="remediation"'));
-  assert.ok(/enablementWording/.test(productCode), "/product omits the approved enablement wording");
-  assert.ok(/Not every control has an automated fix/.test(productCode));
-  assert.ok(/human-led/.test(productCode));
+  // 2026-12-06: no write path is verified, so /product must not promise automated fixes.
+  assert.ok(/no automated fixes today|Automated fixes are not available/i.test(productCode), "/product does not say fixes are not automated");
+  assert.ok(/Your engineers apply|applied by people|Your team applies/i.test(productCode));
+  assert.ok(!/enablementWording/.test(productCode), "/product still renders the automated-fix enablement wording");
 });
 
 test("/product sample content is labelled as sample", () => {
@@ -426,7 +427,7 @@ test("ARIA support references real, public product capabilities", () => {
   }
   for (const c of CHOOSER) assert.ok(capabilityById(c.serviceId), `chooser points at unknown ${c.serviceId}`);
   if (!GATE_PR_PASSED) {
-    assert.match(SERVICE_DETAILS["security-retainer"].ariaNote, /as its capabilities launch/, "retainer implies platform access today");
+    assert.match(SERVICE_DETAILS["security-retainer"].ariaNote, /planned as .* capabilities launch/, "retainer implies platform access today");
   }
 });
 
@@ -601,7 +602,7 @@ test("Google Cloud cannot render Available without G-GCP", () => {
     for (const { capability, state } of productOnCloud(gcp)) assert.notEqual(state, "available", `${capability.id} is Available on Google Cloud`);
     for (const cap of PRODUCT_CAPABILITIES) assert.notEqual(productStateOnCloud(cap, gcp), "available");
   }
-  assert.ok(cloudCode.clouds.includes('"Google Cloud support') || CLOUD_COPY.gcp.intro.includes("expanding"), "Google Cloud is not described as expanding");
+  assert.ok(/does not support Google Cloud/.test(CLOUD_COPY.gcp.intro), "Google Cloud is not described as unsupported");
 });
 
 test("no old or unsupported cloud-page claims remain", () => {

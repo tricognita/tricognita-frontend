@@ -21,7 +21,7 @@ import { PLATFORM_HREF, SCOPING_CALL_HREF } from "@/lib/marketing/site";
 // Every capability state, the product name and the founder facts come from
 // lib/marketing/*. Do not hard-code them here; lib/marketing-capabilities.test.ts checks.
 export const metadata: Metadata = {
-  title: "Cloud Security Engineering for AWS and Azure",
+  title: "Cloud Security Engineering for Microsoft Azure and AWS",
   description:
     `Tricognita tests, fixes and verifies cloud security for companies in India and the UAE: security engineering services on AWS and Microsoft Azure, plus ${PRODUCT_DISPLAY_NAME}, for ${PRODUCT_DESCRIPTOR.toLowerCase()}.`,
   alternates: { canonical: "/" },
@@ -35,31 +35,31 @@ const STAGES: { name: string; people: string; software: string }[] = [
   {
     name: "Test",
     people: "We assess your cloud, scope penetration tests and explain what matters for your business.",
-    software: "The platform checks your controls resource by resource from read-only access.",
+    software: "On Azure, the platform checks your controls resource by resource from a Reader service principal.",
   },
   {
     name: "Fix",
     people: "We plan each fix with your engineers and help apply it safely, with a rollback plan.",
-    software: "For supported controls, the platform applies a bounded fix to the one resource that failed, only after a named person in your team approves it. Other changes are tracked as your team makes them.",
+    software: "The platform records the proposed change and its approval by a named person other than the proposer. Your team applies the change; the platform does not change your cloud.",
   },
   {
     name: "Verify",
     people: "We confirm the fix did what it should and retest where testing found the issue.",
-    software: "The same check that found the problem runs again. Only a passing check counts as fixed.",
+    software: "The same check that found the problem is run again on request. Only a passing check counts as fixed.",
   },
   {
     name: "Keep secure",
     people: "A retainer keeps us reviewing changes, drift and new risks with you.",
-    software: "Scheduled re-checks flag a control that passed and now fails, with the record of what changed.",
+    software: "Re-check on demand to see a control that passed and now fails. Scheduled re-checks are not yet available.",
   },
 ];
 
 const RECEIVE = [
   <><strong className="text-fg">Findings</strong>: what fails, on which resource, and why it matters.</>,
-  <><strong className="text-fg">Remediation guidance</strong>: the exact change, its effect and how to roll it back.</>,
+  <><strong className="text-fg">Remediation guidance from our engineers</strong>: in an assessment or remediation engagement, the change we recommend, its effect and how to roll it back. The software does not generate per-control fix steps.</>,
   <><strong className="text-fg">Verification</strong>: the fix re-checked by the same test that found the problem.</>,
-  <><strong className="text-fg">Signed, linked records</strong>: each check saved as a signed record linked to the one before, with integrity checked when viewed.</>,
-  <><strong className="text-fg">A closure record</strong>: what failed, what changed, who approved it, whether it worked and whether it stayed fixed.</>,
+  <><strong className="text-fg">Signed, linked records</strong>: each check saved as a signed record linked to the one before. Integrity is checked when a record is viewed.</>,
+  <><strong className="text-fg">A closure record</strong>: what failed, what changed, who approved it and whether the re-check passed.</>,
 ];
 
 export default function HomePage() {
@@ -75,14 +75,14 @@ export default function HomePage() {
         title="We test, fix and verify your cloud security."
         sub={
           <>
-            Tricognita is a cloud security engineering company for AWS and Microsoft Azure, with Google Cloud in active
-            development. We find what is wrong and fix it with your team. {PRODUCT_DISPLAY_NAME} checks every
-            fix and keeps checking, so security does not end with a report.
+            Tricognita is a cloud security engineering company. Our engineers deliver services on Microsoft Azure and AWS.
+            The {PRODUCT_DISPLAY_NAME} software assesses Microsoft Azure today; AWS is not yet available in the software and
+            Google Cloud is not supported. We find what is wrong and fix it with your team, and {PRODUCT_DISPLAY_NAME} re-checks the result.
           </>
         }
         primary={SCOPING_CTA}
         secondary={PLATFORM_CTA}
-        note="Serving India and the United Arab Emirates · Read-only access to check · Every change approved by your team"
+        note="Serving India and the United Arab Emirates · Read-only access to check · Every change approved by a named person"
       >
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="rounded-2xl border border-hair bg-surface p-6">
@@ -100,7 +100,7 @@ export default function HomePage() {
             <p className="eyebrow">Product</p>
             <h2 className="mt-2 text-lg font-semibold text-fg">{PRODUCT_DISPLAY_NAME}</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
-              {PRODUCT_DESCRIPTOR}. Checks your controls, applies approved bounded fixes for supported controls, verifies every fix and records the result.
+              {PRODUCT_DESCRIPTOR}. Checks your Azure controls, shows findings with the value observed and expected, tracks approved changes your team applies, re-checks them and records the result.
             </p>
             <Link href="#platform" className="mt-4 inline-block text-sm font-medium text-accent underline-offset-4 hover:underline">
               The platform <span aria-hidden="true">→</span>
@@ -134,7 +134,7 @@ export default function HomePage() {
         tone="raised"
         eyebrow="How we work"
         title="Test → Fix → Verify → Keep secure"
-        intro={<p>People lead every stage. The platform evaluates, applies approved bounded fixes, verifies and records. You approve every change.</p>}
+        intro={<p>People lead every stage. The platform evaluates, records approvals, re-checks and keeps evidence. Your team applies the changes.</p>}
       >
         <ol className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
           {STAGES.map((s, i) => (
@@ -186,10 +186,9 @@ export default function HomePage() {
           <>
             <p className="text-lg text-fg">{PRODUCT_DESCRIPTOR}.</p>
             <p>
-              A {PRODUCT_CATEGORY.toLowerCase()} platform that checks your cloud security controls, applies bounded
-              fixes for supported controls once your team approves them, tracks the changes your engineers make,
-              re-runs the same check to verify each fix, and keeps a signed record of each step. Nothing changes
-              without your authorization.
+              A {PRODUCT_CATEGORY.toLowerCase()} platform that checks your Azure security controls, tracks the changes
+              your engineers make after a named person approves them, re-runs the same check to verify each fix, and
+              keeps a signed record of each step. The platform does not change your cloud.
             </p>
             <p>The platform will be included with the Security Retainer; for standalone access, talk to us.</p>
           </>
@@ -212,11 +211,11 @@ export default function HomePage() {
                   <StatusChip status="failing" />
                 </li>
                 <li className="flex items-center justify-between gap-3">
-                  <span className="text-muted">Fix approved and applied</span>
+                  <span className="text-muted">Fix approved and applied by your team</span>
                   <StatusChip status="fixed" />
                 </li>
                 <li className="flex items-center justify-between gap-3">
-                  <span className="text-muted">Scheduled re-check</span>
+                  <span className="text-muted">Re-check</span>
                   <StatusChip status="drifted" />
                 </li>
                 <li className="flex items-center justify-between gap-3">
@@ -267,8 +266,8 @@ export default function HomePage() {
       <Section
         id="clouds"
         eyebrow="Clouds"
-        title="AWS, Microsoft Azure and Google Cloud"
-        intro={<p>Google Cloud support is in active development and is being expanded rapidly.</p>}
+        title="Microsoft Azure, AWS and Google Cloud"
+        intro={<p>The software assesses Azure today. AWS is not yet available in the software, and Google Cloud is not supported. Our engineers deliver services as shown below. <Link href="/product#scope" className="text-accent underline-offset-4 hover:underline">See exactly what is supported</Link>.</p>}
       >
         <ul className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {CLOUDS.map((cloud) => {
@@ -317,15 +316,15 @@ export default function HomePage() {
           <div className="rounded-2xl border border-hair bg-surface p-6">
             <h3 className="text-base font-semibold text-fg">You approve every change</h3>
             <p className="mt-2 text-sm leading-relaxed text-muted">
-              Nothing in your cloud changes without approval from a named person in your team. Every proposal,
-              approval and change is recorded with who made it.
+              The platform does not change your cloud. A proposed change needs approval from a named person other than
+              the proposer, and every proposal and approval is recorded with who made it.
             </p>
           </div>
           <div className="rounded-2xl border border-hair bg-surface p-6">
             <h3 className="text-base font-semibold text-fg">Access boundaries</h3>
             <p className="mt-2 text-sm leading-relaxed text-muted">
-              Checking uses read-only access. Changing needs a separate, narrow permission that you grant explicitly
-              and can remove at any time.
+              Checking uses read-only access (a Reader service principal on Azure) that you can remove at any time.
+              The platform is not given write access.
             </p>
           </div>
           <div className="rounded-2xl border border-hair bg-surface p-6">

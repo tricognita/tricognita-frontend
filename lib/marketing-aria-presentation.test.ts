@@ -84,13 +84,13 @@ const SERVICE_STATES: Record<ServicePageId, "available" | "launching"> = {
 };
 
 const REGISTRY: Record<string, [string, string | undefined, string]> = {
-  "evaluation-aws": ["launching", "available", "PR"],
+  "evaluation-aws": ["planned", "gated", "PR"],
   "evaluation-azure": ["launching", "available", "PR"],
-  "evaluation-gcp": ["launching", "planned", "PR G-GCP"],
+  "evaluation-gcp": ["planned", "planned", "PR G-GCP"],
   "read-only-onboarding": ["launching", "available", "PR"],
   "approval-model": ["launching", "available", "PR"],
-  "fixes-azure": ["launching", "gated", "PR G-ENABLE"],
-  "fixes-aws": ["launching", "gated", "PR G-ENABLE G-AWSFIX"],
+  "fixes-azure": ["planned", "gated", "PR G-ENABLE"],
+  "fixes-aws": ["planned", "gated", "PR G-ENABLE G-AWSFIX"],
   "customer-applied-fixes": ["launching", "available", "PR"],
   verification: ["launching", "available", "PR"],
   "scheduled-rechecks": ["launching", "gated", "PR"],
@@ -130,7 +130,8 @@ test("4–6. the ARIA registry and gates are untouched; nothing is Available", (
   const gcp = CLOUDS.find((c) => c.id === "gcp")!;
   assert.equal(gcp.servicesState, "launching");
   assert.deepEqual(capabilityById("evaluation-gcp")!.gates, ["PR", "G-GCP"]);
-  assert.equal(capabilityById("evaluation-gcp")!.launchWorkStarted, true);
+  // 2026-12-06: Google Cloud is Planned in the product (no capability in the UI).
+  assert.notEqual(capabilityById("evaluation-gcp")!.launchWorkStarted, true);
 });
 
 test("7. service pages show no ARIA capability states", () => {

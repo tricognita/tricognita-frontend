@@ -73,7 +73,7 @@ export const SERVICE_PAGES: Record<ServicePageId, ServicePageContent> = {
     ],
     boundaries: [
       "Nothing changes without approval from a named person in your organisation.",
-      "Not every control has an automated fix. Complex and sensitive changes are planned and led by engineers.",
+      "There are no automated fixes today. Every change is planned and made by people.",
     ],
     related: ["cloud-security-assessment", "security-retainer", "secure-cloud-engineering"],
   },

@@ -85,8 +85,6 @@ export default function SecurityPage() {
   const lead = capabilityById("cloud-security-assessment");
   const primaryCta = (lead && serviceCta(lead)) ?? { href: PLATFORM_TALK_HREF, label: `Talk to us about ${PRODUCT_DISPLAY_NAME}` };
   const productCta = { href: PLATFORM_HREF, label: `See ${PRODUCT_DISPLAY_NAME}` };
-  const azureFixes = cap("fixes-azure");
-  const awsFixes = cap("fixes-aws");
   const customerApplied = cap("customer-applied-fixes");
 
   return (
@@ -131,7 +129,7 @@ export default function SecurityPage() {
         tone="raised"
         eyebrow="Your control"
         title="Access you create, and can remove"
-        intro={<p>Access is granted by you, in your own cloud account. We work toward the narrowest permissions each task needs.</p>}
+        intro={<p>Access is granted by you, in your own cloud account, and you can remove it at any time. <Link href="/product#scope" className={LINK}>What is supported today</Link>.</p>}
       >
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Panel title="What stays under your control">
@@ -162,9 +160,10 @@ export default function SecurityPage() {
         <div id="credentials" className="mt-4 rounded-2xl border border-hair bg-surface p-6 text-sm leading-relaxed text-muted">
           <h3 className="text-base font-semibold text-fg">Access and credentials</h3>
           <p className="mt-2">
-            Connection uses a role or service principal that you create and own. Read-only is not the same as no access:
-            on some clouds, read-only roles can read stored data. The permissions an engagement uses are agreed in writing
-            before it starts.
+            Connection uses a service principal that you create and own. Read-only is not the same as no access:
+            Reader access reads the configuration of resources in the subscription, and we will walk you through exactly
+            what is read before you grant it. The permissions a services engagement uses are agreed in writing before it
+            starts.
           </p>
         </div>
       </Section>
@@ -174,7 +173,7 @@ export default function SecurityPage() {
         id="remediation"
         eyebrow="Changes"
         title="How a change is authorised"
-        intro={<p>Every change follows the same path. Your organisation authorises it; nothing runs without that approval.</p>}
+        intro={<p>Every proposed change follows the same path. A named person other than the proposer approves it, and your engineers apply it.</p>}
       >
         <ol aria-label="Change flow" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {CHANGE_FLOW.map((f, i) => (
@@ -189,30 +188,18 @@ export default function SecurityPage() {
           <Panel title="Rules every change follows">
             <Claims items={REMEDIATION_RULES} />
           </Panel>
-          <Panel title="Automated fixes, by cloud" badge={<AriaStatus />}>
+          <Panel title="Who applies changes" badge={<AriaStatus />}>
             <dl className="space-y-4">
-              {azureFixes && (
-                <div>
-                  <dt className="flex flex-wrap items-center gap-3 font-medium text-fg">
-                    {azureFixes.name}
-                  </dt>
-                  <dd className="mt-1">{azureFixes.enablementWording}</dd>
-                </div>
-              )}
-              {awsFixes && (
-                <div>
-                  <dt className="flex flex-wrap items-center gap-3 font-medium text-fg">
-                    {awsFixes.name}
-                  </dt>
-                  <dd className="mt-1">{awsFixes.summary}</dd>
-                </div>
-              )}
+              <div>
+                <dt className="font-medium text-fg">Automated fixes</dt>
+                <dd className="mt-1">
+                  Not available. The platform does not change your cloud, and no automated fix has been verified.
+                </dd>
+              </div>
               {customerApplied && (
                 <div>
-                  <dt className="flex flex-wrap items-center gap-3 font-medium text-fg">
-                    {customerApplied.name}
-                  </dt>
-                  <dd className="mt-1">Where no automated fix applies, your engineers make the change and it is verified the same way.</dd>
+                  <dt className="flex flex-wrap items-center gap-3 font-medium text-fg">{customerApplied.name}</dt>
+                  <dd className="mt-1">Your engineers make the change, and the same check is run again to verify it.</dd>
                 </div>
               )}
             </dl>
@@ -246,16 +233,13 @@ export default function SecurityPage() {
               </li>
             ))}
           </ul>
-          <p className="mt-4 text-sm">
-            <Link href="/legal/privacy" className={LINK}>
-              Privacy policy <span aria-hidden="true">&nbsp;→</span>
-            </Link>
-            <span className="mx-3 text-muted" aria-hidden="true">
-              ·
-            </span>
-            <Link href="/legal/subprocessors" className={LINK}>
-              Subprocessors <span aria-hidden="true">&nbsp;→</span>
-            </Link>
+          <p className="mt-4 text-sm text-muted">
+            Our privacy policy, terms, data processing agreement and subprocessor list are being finalised with counsel
+            and are not yet published. Email{" "}
+            <a href="mailto:contact@tricognita.com" className={LINK}>
+              contact@tricognita.com
+            </a>{" "}
+            for the current position before you share data.
           </p>
         </div>
       </Section>
@@ -266,7 +250,7 @@ export default function SecurityPage() {
         tone="raised"
         eyebrow="The platform"
         title={`Access inside ${PRODUCT_DISPLAY_NAME}`}
-        intro={<p>These controls are built into the platform, and are confirmed in production before client access opens.</p>}
+        intro={<p>Role-based access, administrator multi-factor sign-in and separation between organisations were checked on our staging environment. We have not published a production audit of them.</p>}
       >
         <Panel title="Roles and separation" badge={<AriaStatus />}>
           <Claims items={PLATFORM_CLAIMS} />

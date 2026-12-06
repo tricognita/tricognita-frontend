@@ -171,9 +171,8 @@ test("the product name, states and Google Cloud come from the registry", () => {
     assert.notEqual(gcp.servicesState, "available");
     assert.notEqual(renderedState(capabilityById("evaluation-gcp")!), "available");
   }
-  // Azure's enablement wording comes from the registry and is not generalised.
-  assert.ok(pageCode.includes("azureFixes.enablementWording"));
-  assert.ok(!pageCode.includes("awsFixes.enablementWording"), "the Azure enablement wording is shown for AWS");
+  // 2026-12-06: no automated fix is verified, so the enablement wording is not shown on /security.
+  assert.ok(!pageCode.includes("enablementWording"), "/security promises automated fixes");
 });
 
 test("/security points to /product instead of duplicating it", () => {

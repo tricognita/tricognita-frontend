@@ -121,8 +121,8 @@ export default function AboutPage() {
           </Panel>
           <Panel eyebrow="Product" title={PRODUCT_DISPLAY_NAME}>
             <p>
-              Automates the repeatable work: evaluating controls, approved bounded fixes, verification, re-checks and
-              records. Every change needs the customer&apos;s authorization.
+              Automates the repeatable work: evaluating Azure controls, approval records, verification, re-checks and
+              evidence. The platform does not change your cloud.
             </p>
             <Link href={PLATFORM_HREF} className="mt-4 inline-block font-medium text-accent underline-offset-4 hover:underline">
               {PRODUCT_CTA.label} <span aria-hidden="true">→</span>
@@ -142,7 +142,7 @@ export default function AboutPage() {
             },
             {
               title: "Nothing changes without authorization",
-              body: "A named person in the customer's organisation approves every change, and each change is bounded to what it fixes.",
+              body: "A named person in the customer's organisation approves every change, and each change is planned for what it fixes.",
             },
             {
               title: "Every fix is verified",

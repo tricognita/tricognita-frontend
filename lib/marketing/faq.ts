@@ -124,7 +124,7 @@ export function buildFaq(): FaqSection[] {
         },
         {
           q: "Do you provide services, software, or both?",
-          a: `Both. Services are engineering work done by people: assessment, testing, remediation, readiness and engineering. ${aria} is software that evaluates cloud controls, applies approved, bounded fixes where supported, verifies them and keeps a record. Every available service can be bought on its own, and you do not need services to use ${aria}.`,
+          a: `Both. Services are engineering work done by people: assessment, testing, remediation, readiness and engineering. ${aria} is software that assesses Azure controls, tracks approved changes your team applies, re-checks them and keeps a record. Every available service can be bought on its own, and you do not need services to use ${aria}.`,
           links: [{ href: HOW_WE_WORK_HREF, label: "How we work" }],
         },
         {
@@ -145,16 +145,16 @@ export function buildFaq(): FaqSection[] {
         },
         {
           q: `Does ${aria} replace security engineers?`,
-          a: `No. ${aria} handles repeatable cloud-control work: checking controls, applying approved, bounded fixes where supported, re-checking and keeping records. Scope, priorities, risk decisions and the approval of every change stay with people.`,
+          a: `No. ${aria} handles repeatable cloud-control work: checking controls, tracking approved changes, re-checking and keeping records. Scope, priorities, risk decisions and the approval of every change stay with people.`,
           links: [{ href: HOW_WE_WORK_HREF, label: "What people decide" }],
         },
         {
           q: `Does ${aria} make changes automatically?`,
-          a: `Not without your authorization. ${claim(CUSTOMER_CONTROL, "R11")} ${claim(REMEDIATION_RULES, "R2")} ${claim(REMEDIATION_RULES, "R7")}`,
+          a: `No. ${claim(CUSTOMER_CONTROL, "V1")} ${claim(REMEDIATION_RULES, "V2")}`,
         },
         {
           q: `How does ${aria} verify a fix?`,
-          a: `${claim(REMEDIATION_RULES, "R5")} Only a passing check marks the control remediated. ${claim(REMEDIATION_RULES, "R6")}`,
+          a: `${claim(REMEDIATION_RULES, "V3")} Only a passing check marks the control remediated.`,
         },
         {
           q: `What evidence does ${aria} produce?`,
@@ -174,7 +174,7 @@ export function buildFaq(): FaqSection[] {
         },
         {
           q: `What does Tricognita cover on ${gcp.name}?`,
-          a: `${gcp.name} support is being expanded. The services that cover ${gcp.name} are ${joinNames(gcpServices.map((x) => x.service.name))}, currently ${joinNames([...new Set(gcpServices.map((x) => label(x.state)))])} there. ${aria} evaluation on ${gcp.name} is ${label(renderedState(gcpEvaluation))}. Other services do not cover ${gcp.name} yet.`,
+          a: `${gcp.name} is planned and not supported by the software today. The services that would cover ${gcp.name} are ${joinNames(gcpServices.map((x) => x.service.name))}, currently ${joinNames([...new Set(gcpServices.map((x) => label(x.state)))])} there. ${aria} evaluation on ${gcp.name} is ${label(renderedState(gcpEvaluation))}. Other services do not cover ${gcp.name} yet.`,
           links: [{ href: cloudHref(gcp), label: gcp.name }],
         },
         {
@@ -219,16 +219,16 @@ export function buildFaq(): FaqSection[] {
         },
         {
           q: "What can be fixed automatically?",
-          a: `${azureFixes.name} (currently ${label(renderedState(azureFixes))}): ${azureFixes.enablementWording} ${awsFixes.name} (currently ${label(renderedState(awsFixes))}): ${awsFixes.summary} Not every control has an automated fix; everything else is changed by people and verified the same way.`,
+          a: `Nothing today. ${azureFixes.name} is ${label(renderedState(azureFixes))}: ${azureFixes.summary} ${awsFixes.name} is ${label(renderedState(awsFixes))}: ${awsFixes.summary} Every change is made by people and verified with the same check.`,
           links: [serviceLink("remediation-hardening")],
         },
         {
           q: "What happens if a fix does not work?",
-          a: `${claim(REMEDIATION_RULES, "R6")} If the re-check fails, the control stays open, and the fix can be planned again.`,
+          a: `If the re-check fails, the control stays open and is not counted as fixed, and the fix can be planned again.`,
         },
         {
           q: "What happens if a control breaks again later?",
-          a: `${rechecks.summary} It can then be fixed and verified again the same way. This is currently ${label(renderedState(rechecks))}.`,
+          a: `${rechecks.summary} It can then be fixed and verified again the same way.`,
           links: [{ href: `${PLATFORM_HREF}#drift`, label: "Drift" }],
         },
       ],
@@ -270,17 +270,17 @@ export function buildFaq(): FaqSection[] {
       items: [
         {
           q: "What access do you need?",
-          a: `${claim(CUSTOMER_CONTROL, "C7")} ${claim(CUSTOMER_CONTROL, "C9")}`,
+          a: `${claim(CUSTOMER_CONTROL, "C7")} ${claim(CUSTOMER_CONTROL, "V1")}`,
           links: [{ href: "/security#access", label: "Access" }],
         },
         {
           q: "Who authorizes changes?",
-          a: `Your organisation. ${claim(REMEDIATION_RULES, "R2")} ${claim(REMEDIATION_RULES, "R3")}`,
+          a: `Your organisation. ${claim(REMEDIATION_RULES, "V2")}`,
           links: [{ href: "/security#remediation", label: "How changes are authorised" }],
         },
         {
           q: "What stays under my control?",
-          a: `${DATA_HANDLING[1]} ${claim(CUSTOMER_CONTROL, "R11")}`,
+          a: `${DATA_HANDLING[1]} ${claim(CUSTOMER_CONTROL, "V1")}`,
         },
         {
           q: "Where is my data stored?",
