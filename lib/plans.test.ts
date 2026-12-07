@@ -16,10 +16,13 @@ test("plan ids are exactly the ids the API accepts", () => {
   for (const [id, def] of Object.entries(PLANS)) assert.equal(def.id, id);
 });
 
-test("an unknown plan (for example a Stripe 'growth' or 'pro') fails closed to free", () => {
-  for (const id of STRIPE_WEBHOOK_PLAN_IDS.filter((i) => !API_ACCEPTED_PLAN_IDS.includes(i as never))) {
-    assert.equal(planFor(id).id, "free", `${id} must not resolve to a paid plan`);
+test("stripe webhook plan ids match valid paid API plan ids and unknown plans fail closed to free", () => {
+  for (const id of STRIPE_WEBHOOK_PLAN_IDS) {
+    assert.ok(API_ACCEPTED_PLAN_IDS.includes(id), `stripe webhook plan ${id} missing from API_ACCEPTED_PLAN_IDS`);
+    assert.notEqual(id, "free");
   }
+  assert.equal(planFor("growth").id, "free");
+  assert.equal(planFor("pro").id, "free");
   assert.equal(planFor(undefined).id, "free");
 });
 
