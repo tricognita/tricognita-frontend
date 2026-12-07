@@ -30,8 +30,9 @@
  * - Features marked false are not verified on staging or are not offered.
  *   Do not flip one to true without staging evidence.
  * - The public marketing site publishes no plan tiers or prices.
- * - The Stripe webhook accepts `starter | growth | pro | enterprise`; see
- *   STRIPE_PLAN_ALIASES and docs in the commercial-honesty report.
+ * - The Stripe webhook accepts `starter | professional | enterprise` (aligned with
+ *   API_ACCEPTED_PLAN_IDS paid tiers); unknown plans fail closed and
+ *   cancellations/payment failures downgrade back to `free`.
  */
 
 /** Plan quotas are display targets only; nothing enforces them. */
@@ -44,12 +45,11 @@ export const PLAN_QUOTAS_ENFORCED = false;
 export const API_ACCEPTED_PLAN_IDS = ["free", "starter", "professional", "enterprise"] as const;
 
 /**
- * Plan ids the Stripe webhook currently accepts (main.go validStripePlans).
- * "growth" and "pro" are NOT valid plan ids anywhere else; a subscription
- * written with them is unknown to the API identity layer and resolves to
- * `free` here (fail closed). Proposed API fix: accept "professional" instead.
+ * Plan ids the Stripe webhook accepts (main.go validStripePlans).
+ * Aligned with API_ACCEPTED_PLAN_IDS paid tiers; unrecognized metadata
+ * fails closed (HTTP 422 on webhook; resolves to `free` here).
  */
-export const STRIPE_WEBHOOK_PLAN_IDS = ["starter", "growth", "pro", "enterprise"] as const;
+export const STRIPE_WEBHOOK_PLAN_IDS = ["starter", "professional", "enterprise"] as const;
 
 import type { Plan } from "./rbac";
 
