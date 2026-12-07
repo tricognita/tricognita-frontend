@@ -170,7 +170,7 @@ export const PLAN: PlanStep[] = [
     id: "approval",
     title: "Approved change",
     people: `${SYNTHETIC.approver}, a named person in the example organisation, reviews and approves the one change.`,
-    aria: "Records the proposal and the approval by a named person other than the proposer.",
+    aria: "Records the proposal and the approval by an authorised reviewer.",
   },
   {
     id: "execution",
@@ -202,8 +202,8 @@ export const APPROVAL: Field[] = [
 ];
 
 export const APPROVAL_RULES = [
-  claim(REMEDIATION_RULES, "V2"),
-  claim(CUSTOMER_CONTROL, "V1"),
+  claim(REMEDIATION_RULES, "R2"),
+  claim(CUSTOMER_CONTROL, "R2"),
 ];
 
 /* ── 7. Remediation action ─────────────────────────────────────────────── */
@@ -238,7 +238,7 @@ export const OUTCOMES = [
   { label: REMEDIATION_VERDICT.UNVERIFIED.label, meaning: REMEDIATION_VERDICT.UNVERIFIED.meaning, thisSample: false },
 ];
 
-export const VERIFICATION_RULES = [claim(REMEDIATION_RULES, "V3")];
+export const VERIFICATION_RULES = [claim(REMEDIATION_RULES, "R5")];
 
 /** Verification's boundary, from the method (/how-we-work). */
 export const VERIFICATION_BOUNDARY = STAGES.find((s) => s.id === "verify")!.boundary;

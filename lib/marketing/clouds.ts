@@ -131,7 +131,7 @@ export const CLOUD_COPY: Record<CloudId, CloudCopy> = {
     access: [
       "Assessment uses a service principal with the built-in Reader role, on the subscription you choose.",
       "The software is not given write access and does not change your cloud.",
-      "A named person other than the proposer approves each proposed change.",
+      "An authorised reviewer approves each proposed change.",
       "You can remove access at any time.",
     ],
   },

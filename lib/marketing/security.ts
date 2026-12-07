@@ -24,38 +24,31 @@ export interface SecurityClaim {
   source: string;
 }
 
-/*
- * Sources "V1".."V5" are not claims-register rows. They record behaviour
- * observed on staging on 2026-12-06 (Azure, one real subscription, Reader
- * service principal). Add matching rows to MARKETING_CLAIMS_GUARDRAILS.md
- * before the register trace in marketing-security.test.ts is run in the
- * monorepo.
+/** Scope the beta to Reader access and customer-operated changes.
+ * Approval and verification are instructions for the customer. Do not
+ * promise automatic execution, separation enforcement or scheduled checks.
  */
-
-/** What stays under the customer's control. */
 export const CUSTOMER_CONTROL: SecurityClaim[] = [
-  { text: "Checking your controls needs read-only access: a Reader service principal on Azure.", source: "C7" },
-  { text: "The platform is not given write access to your cloud and does not change it. Your engineers apply changes.", source: "V1" },
-  { text: "A proposed change needs approval from a named person other than the person who proposed it.", source: "V2" },
+  { text: "For Azure assessments, grant Reader access on the subscription you want to check. Some checks may remain unavailable with this permission.", source: "C7" },
+  { text: "Keep write access with your engineers. Your team applies changes in the beta.", source: "R2" },
 ];
 
-/** How a change is proposed, approved and checked. */
 export const REMEDIATION_RULES: SecurityClaim[] = [
-  { text: "A proposed change needs approval from a named person other than the person who proposed it.", source: "V2" },
-  { text: "Your team applies the approved change. The platform records the proposal, the approval and who made them.", source: "V1" },
-  { text: "After your team applies a fix, the same check can be run again to see whether it passes.", source: "V3" },
+  { text: "Have an authorised reviewer approve each proposed change before your team applies it.", source: "R2" },
+  { text: "Use the audit log to review recorded proposals and approvals.", source: "E7" },
+  { text: "After your team applies a fix, request another assessment and compare the result for the same resource.", source: "R5" },
 ];
 
 /** How checks, evidence and the record of actions work. */
 export const EVIDENCE_CLAIMS: SecurityClaim[] = [
   { text: "Each control is checked by a defined rule. AI does not decide whether a control passes.", source: "A4" },
   { text: "If a control cannot be checked, we say so. It is never counted as passing.", source: "A5" },
-  { text: "Every check is saved as an evidence record: the control, the resources, the time and the result.", source: "E1" },
+  { text: "Evidence records identify the control, resource, time and result.", source: "E1" },
   { text: "Each evidence record is signed and linked to the one before it.", source: "E2" },
   { text: "When a record is opened, the product checks it still matches what was written.", source: "E3" },
   // E6 forbids "independently verifiable"; this is its approved wording.
   { text: "Tricognita verifies each record's integrity.", source: "E6" },
-  { text: "Every request, approval and change is recorded in a linked audit log.", source: "E7" },
+  { text: "The audit log links recorded actions. Keep a separate record of changes made outside Tricognita.", source: "E7" },
 ];
 
 /** How the platform itself controls access. */
@@ -65,11 +58,10 @@ export const PLATFORM_CLAIMS: SecurityClaim[] = [
     source: "S1",
   },
   {
-    text: "Invite your auditor with a read-only role. They can see controls and evidence, and cannot change anything.",
+    text: "Invite your auditor with a read-only role. They can review controls and evidence.",
     source: "S2",
   },
   { text: "Each organisation's data is kept separate.", source: "S3" },
-  { text: "Administrators must sign in with multi-factor authentication.", source: "V4" },
 ];
 
 /** Stated plainly, because customers ask (register S6, approved wording). */
@@ -92,7 +84,7 @@ export const NOT_CLAIMED: string[] = [
 export const CHANGE_FLOW = [
   { step: "Find", body: "A defined check shows a control failing on a resource, with the value observed and the value expected." },
   { step: "Propose", body: "A change is proposed: what changes, on which resource, and how to roll it back." },
-  { step: "Approve", body: "A named person other than the proposer approves it." },
+  { step: "Approve", body: "An authorised reviewer approves it." },
   { step: "Apply", body: "Your engineers make the change. The platform does not." },
   { step: "Verify", body: "The same check is run again, and the result is recorded." },
 ];

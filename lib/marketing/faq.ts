@@ -150,11 +150,11 @@ export function buildFaq(): FaqSection[] {
         },
         {
           q: `Does ${aria} make changes automatically?`,
-          a: `No. ${claim(CUSTOMER_CONTROL, "V1")} ${claim(REMEDIATION_RULES, "V2")}`,
+          a: `No. ${claim(CUSTOMER_CONTROL, "R2")} ${claim(REMEDIATION_RULES, "R2")}`,
         },
         {
           q: `How does ${aria} verify a fix?`,
-          a: `${claim(REMEDIATION_RULES, "V3")} Only a passing check marks the control remediated.`,
+          a: `${claim(REMEDIATION_RULES, "R5")}`,
         },
         {
           q: `What evidence does ${aria} produce?`,
@@ -270,17 +270,17 @@ export function buildFaq(): FaqSection[] {
       items: [
         {
           q: "What access do you need?",
-          a: `${claim(CUSTOMER_CONTROL, "C7")} ${claim(CUSTOMER_CONTROL, "V1")}`,
+          a: `${claim(CUSTOMER_CONTROL, "C7")} ${claim(CUSTOMER_CONTROL, "R2")}`,
           links: [{ href: "/security#access", label: "Access" }],
         },
         {
           q: "Who authorizes changes?",
-          a: `Your organisation. ${claim(REMEDIATION_RULES, "V2")}`,
+          a: `Your organisation. ${claim(REMEDIATION_RULES, "R2")}`,
           links: [{ href: "/security#remediation", label: "How changes are authorised" }],
         },
         {
           q: "What stays under my control?",
-          a: `${DATA_HANDLING[1]} ${claim(CUSTOMER_CONTROL, "V1")}`,
+          a: `${DATA_HANDLING[1]} ${claim(CUSTOMER_CONTROL, "R2")}`,
         },
         {
           q: "Where is my data stored?",

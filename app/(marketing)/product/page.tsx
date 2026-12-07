@@ -84,7 +84,7 @@ const LIFECYCLE = [
   {
     stage: "Fix",
     points: [
-      "Records the proposed change and its approval by a named person other than the proposer.",
+      "Records the proposed change and its approval by an authorised reviewer.",
       "Tracks the change your own engineers apply. The platform does not change your cloud.",
     ],
   },
@@ -100,7 +100,7 @@ const LIFECYCLE = [
 
 const REMEDIATION_STEPS = [
   { title: "Proposal", body: "A change is proposed for one failing control on one resource." },
-  { title: "Named approval", body: "A named person other than the proposer approves it." },
+  { title: "Named approval", body: "An authorised reviewer approves it." },
   { title: "Your team applies it", body: "Your engineers make the change in your cloud. The platform does not." },
   { title: "Verification", body: "The same check is run again to confirm the result." },
   { title: "Recorded result", body: "The proposal, approval, change and result are saved as signed records." },

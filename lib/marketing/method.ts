@@ -54,7 +54,7 @@ export const STAGES: MethodStage[] = [
       "Build security into new architecture and platforms",
     ],
     serviceIds: ["remediation-hardening", "secure-cloud-engineering", "kubernetes-security"],
-    aria: `${PRODUCT_DISPLAY_NAME} records the approval and tracks the changes your engineers make. A named person other than the proposer approves every change. The platform does not change your cloud.`,
+    aria: `${PRODUCT_DISPLAY_NAME} records the approval and tracks the changes your engineers make. An authorised reviewer approves every change. The platform does not change your cloud.`,
     capabilityIds: ["approval-model", "fixes-azure", "fixes-aws", "customer-applied-fixes"],
     boundary: "There are no automated fixes today. Every change is made by people.",
   },

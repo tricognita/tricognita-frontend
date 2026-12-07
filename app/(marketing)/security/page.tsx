@@ -173,7 +173,7 @@ export default function SecurityPage() {
         id="remediation"
         eyebrow="Changes"
         title="How a change is authorised"
-        intro={<p>Every proposed change follows the same path. A named person other than the proposer approves it, and your engineers apply it.</p>}
+        intro={<p>Every proposed change follows the same path. An authorised reviewer approves it, and your engineers apply it.</p>}
       >
         <ol aria-label="Change flow" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {CHANGE_FLOW.map((f, i) => (

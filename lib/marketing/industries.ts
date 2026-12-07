@@ -232,7 +232,7 @@ export const INDUSTRIES: Record<IndustryId, Industry> = {
       },
       {
         challenge: "Remediation accountability",
-        response: "Every change needs approval from a named person other than the proposer, and the request, approval and result are recorded.",
+        response: "Every change needs approval from an authorised reviewer, and the request, approval and result are recorded.",
         serviceIds: ["remediation-hardening"],
         capabilityIds: ["approval-model", "closure-record"],
       },

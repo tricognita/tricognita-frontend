@@ -299,7 +299,7 @@ export const PRODUCT_CAPABILITIES: readonly Capability[] = [
     publicState: "launching",
     implementationStatus: "available",
     gates: ["PR"],
-    summary: "A proposed change needs approval from a named person other than the proposer. Proposals, approvals and who made them are recorded.",
+    summary: "A proposed change needs approval from an authorised reviewer. Proposals, approvals and who made them are recorded.",
   },
   {
     // Register P5. Individually validated Azure actions only; off by default per organisation.
