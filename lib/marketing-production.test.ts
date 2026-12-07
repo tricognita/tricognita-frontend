@@ -30,6 +30,7 @@ const pageExists = (href: string) => existsSync(join(MARKETING, pathOf(href), "p
 
 /** The frozen public route set. */
 const CANONICAL = [
+  "/legal/open-source",
   "/", "/product", "/about", "/services", "/pricing", "/cloud", "/cloud/aws", "/cloud/azure", "/cloud/google-cloud",
   "/industries", "/industries/saas", "/industries/fintech", "/contact", "/how-we-work", "/security", "/faq", "/sample-report",
   ...["cloud-security-assessment", "penetration-testing", "remediation-hardening", "security-retainer", "devsecops",

@@ -28,7 +28,12 @@ const BANNED: [RegExp, string][] = [
 ];
 
 test("removed over-claims do not return", () => {
-  for (const { f, t } of SRC) for (const [re, why] of BANNED) assert.ok(!re.test(t), `${f.replace(process.cwd(), "")}: ${why}`);
+  for (const { f, t } of SRC) for (const [re, why] of BANNED) {
+    // Attribution is mandatory on this single legal page. Other claims remain guarded.
+    const source = f === join(ROOTS[0], "legal", "open-source", "page.tsx") && why === "upstream scanner named"
+      ? t.replace(/prowler/gi, "") : t;
+    assert.ok(!re.test(source), `${f.replace(process.cwd(), "")}: ${why}`);
+  }
 });
 
 test("the registry keeps AWS, Google Cloud and fixes out of Launching", () => {

@@ -57,7 +57,7 @@ const ROLE_ARN = /^arn:aws:iam::\d{12}:role\/[\w+=,.@/-]+$/;
 const GUID = /^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$/;
 
 export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => void; onClose: () => void }) {
-  const [provider, setProvider] = useState<Provider>("aws");
+  const [provider, setProvider] = useState<Provider>("azure");
   const [step, setStep] = useState<Step>({ kind: "idle" });
 
   // AWS
@@ -187,13 +187,14 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
               aria-selected={provider === p}
               variant={provider === p ? "secondary" : "ghost"}
               size="sm"
-              disabled={busy}
+              disabled={busy || p === "aws"}
               onClick={() => {
+                if (p === "aws") return;
                 setProvider(p);
                 setStep({ kind: "idle" });
               }}
             >
-              {p === "aws" ? "Amazon Web Services" : "Microsoft Azure"}
+              {p === "aws" ? "AWS (unavailable in beta)" : "Microsoft Azure"}
             </Button>
           ))}
         </HStack>

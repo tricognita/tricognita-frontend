@@ -350,6 +350,7 @@ export default function SecurityPage() {
             How {PRODUCT_DISPLAY_NAME} works <span aria-hidden="true">&nbsp;→</span>
           </Link>
         </p>
+        <p className="mt-4 text-sm"><Link className={LINK} href="/legal/open-source">Open-source notices</Link></p>
       </Section>
 
       <CtaBand
