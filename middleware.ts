@@ -167,7 +167,7 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
 
     // Password right, but a new authenticator must be enrolled first (after an MFA reset):
     // enrol, see yourself, sign out, nothing else. The Go API refuses these tokens as well.
-    if (session.mfaEnrol && !enrolOnlyMayCallApi(pathname)) {
+    if (session.mfaEnrol && !enrolOnlyMayCallApi(pathname, session.mustReset === true && process.env.IDENTITY_SOURCE === "postgres")) {
       return sec(NextResponse.json(
         { error: "mfa_enrolment_required", message: "Set up two-step sign-in before using the API." },
         { status: 403 }

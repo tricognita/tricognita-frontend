@@ -15,7 +15,13 @@ export const ENROL_PAGE = "/dashboard/account/security";
 
 const ENROL_ONLY_API = new Set(["/api/auth/mfa", "/api/auth/me", "/api/auth/logout"]);
 
-export function enrolOnlyMayCallApi(pathname: string): boolean {
+// A newly invited admin can owe both steps. Rotate first, then sign in
+// again for enrolment. Only the Go identity path invalidates the session
+// on rotation instead of issuing a replacement without the enrolment flag.
+export function enrolOnlyMayCallApi(pathname: string, mustRotateFirst = false): boolean {
+  if (mustRotateFirst) {
+    return pathname === "/api/auth/reset-password" || pathname === "/api/auth/me" || pathname === "/api/auth/logout";
+  }
   return ENROL_ONLY_API.has(pathname);
 }
 
