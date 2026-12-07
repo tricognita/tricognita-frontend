@@ -1,7 +1,8 @@
 import { test, expect, request } from "@playwright/test";
 import { createHmac, randomBytes } from "node:crypto";
 import { BASE } from "../support/env";
-import { PERSONAS, PERSONA_PW } from "../support/personas";
+import { PERSONAS, PERSONA_PW, mfaSecretFor } from "../support/personas";
+import { totp } from "../support/totp";
 import { newClient, login, get, post, createSettledUser } from "../support/api";
 import { signedIn } from "../support/browser";
 import { NEW_PW } from "../support/env";
@@ -42,6 +43,9 @@ test.describe("session expiry and refresh", () => {
     await page.locator("#email").fill(A.email);
     await page.locator("#password").fill(PERSONA_PW);
     await page.getByRole("button", { name: "Sign in to Tricognita" }).click();
+    await expect(page.locator("#mfaCode")).toBeVisible();
+    await page.locator("#mfaCode").fill(await totp(mfaSecretFor(A.email)!));
+    await page.getByRole("button", { name: "Verify" }).click();
     await page.waitForURL(/\/dashboard/);
   });
 

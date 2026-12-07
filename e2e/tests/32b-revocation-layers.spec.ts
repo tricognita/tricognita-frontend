@@ -6,12 +6,12 @@ import { goClient } from "../support/go";
 import { mintJit } from "../support/jit";
 
 // LOCAL. Which layer ends a session voided by an MFA reset, made deterministic. The edge caches each account's
-// liveness profile for 2 s (lib/session-live.ts TTL_MS), so the FIRST request after a reset is refused either by the
-// edge (fresh lookup: 401 session_revoked, cookies cleared) or, inside the 2 s window, by the Go API (the token's
+// liveness profile for TTL_MS (lib/session-live.ts, 10 s after PERF-1), so the FIRST request after a reset is refused either by the
+// edge (fresh lookup: 401 session_revoked, cookies cleared) or, inside the TTL window, by the Go API (the token's
 // `sat` predates the cut-off). Spec 32 used to assume the second case and then expect /me to say "session_revoked"
 // on a cookie the edge had already cleared; that only held when the run was fast enough to hit the stale cache.
 
-const CACHE_TTL_MS = 2_000;
+const CACHE_TTL_MS = 10_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const stamp = Date.now();
 
@@ -32,7 +32,7 @@ async function mfaAdminWithSession(tag: string) {
 test("edge: once the cached profile has expired, the first request after a reset is refused at the edge and the cookie is cleared", async () => {
   const s = await mfaAdminWithSession("edge");
   expect((await post(s.admin, "/api/auth/admin-reset-mfa", { userId: s.userId, confirm: s.email })).status).toBe(200);
-  await sleep(CACHE_TTL_MS + 300);
+  await sleep(CACHE_TTL_MS + 500);
   const data = await get(s.before, "/api/controls");
   expect(data.status).toBe(401);
   expect(data.body.reason, JSON.stringify(data.body)).toBe("session_revoked");

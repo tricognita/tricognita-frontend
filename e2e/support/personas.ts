@@ -14,9 +14,17 @@ export const PERSONAS: Record<string, Persona> = {
 export { PERSONA_PW };
 
 const STATE = path.join(__dirname, "..", ".auth", "state.json");
-export type State = { platformMfaSecret?: string; platformPw?: string; userIds?: Record<string, string> };
+export type State = {
+  platformMfaSecret?: string;
+  platformPw?: string;
+  userIds?: Record<string, string>;
+  mfaSecrets?: Record<string, string>;
+};
 export function readState(): State {
   try { return JSON.parse(fs.readFileSync(STATE, "utf8")); } catch { return {}; }
+}
+export function mfaSecretFor(email: string): string | undefined {
+  return readState().mfaSecrets?.[email.toLowerCase()];
 }
 export function writeState(s: State) {
   fs.mkdirSync(path.dirname(STATE), { recursive: true });

@@ -27,8 +27,6 @@ test.describe.serial("A3 enrolment -> A2 challenge -> disable", () => {
 
   test("enrol from the product dashboard: a wrong code is refused, the right code turns it on", async ({ page }) => {
     await uiSignIn(page, user.email, NEW_PW);
-    await page.waitForURL(/\/dashboard\/overview/);
-    await page.getByRole("link", { name: "Account security" }).click();
     await page.waitForURL(/\/dashboard\/account\/security/);
     await expect(page.getByText("Two-step sign-in").first()).toBeVisible();
     await expect(page.getByText("Off", { exact: true })).toBeVisible();
@@ -45,8 +43,8 @@ test.describe.serial("A3 enrolment -> A2 challenge -> disable", () => {
 
     await page.getByLabel("6-digit code").fill(await totp(secret));
     await page.getByRole("button", { name: "Turn on" }).click();
+    await page.waitForURL(/\/login\?mfa=enrolled/);
     await expect(page.getByRole("status").filter({ hasText: /Two-step sign-in is on/i })).toBeVisible();
-    await expect(page.getByText("On", { exact: true })).toBeVisible();
   });
 
   test("after enrolment, sign-in asks for a code: wrong code refused, right code accepted", async ({ page }) => {

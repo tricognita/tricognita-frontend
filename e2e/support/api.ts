@@ -1,5 +1,6 @@
 import { request, type APIRequestContext } from "@playwright/test";
 import { BASE } from "./env";
+import { mfaSecretFor } from "./personas";
 import { totp } from "./totp";
 
 export type Json = Record<string, any>;
@@ -19,9 +20,10 @@ export async function get(c: APIRequestContext, path: string) {
 }
 
 export async function login(c: APIRequestContext, email: string, password: string, mfaSecret?: string) {
+  const secret = mfaSecret ?? mfaSecretFor(email);
   let r = await post(c, "/api/auth/login", { email, password });
-  if (r.body.mfa_required && mfaSecret) {
-    r = await post(c, "/api/auth/login", { email, password, mfaCode: await totp(mfaSecret) });
+  if (r.body.mfa_required && secret) {
+    r = await post(c, "/api/auth/login", { email, password, mfaCode: await totp(secret) });
   }
   return r;
 }

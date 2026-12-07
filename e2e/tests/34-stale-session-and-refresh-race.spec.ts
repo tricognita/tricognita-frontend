@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { PERSONAS, PERSONA_PW } from "../support/personas";
 import { NEW_PW } from "../support/env";
-import { newClient, login, post, get, createSettledUser, cookieValue, refreshWith } from "../support/api";
+import { newClient, login, post, get, enrolMfa, createSettledUser, cookieValue, refreshWith } from "../support/api";
 
 // INDEPENDENT REVIEW PROBES (real Go + Postgres + Redis). Two questions:
 //  1. After a session is voided (demotion, deactivation, password reset), can the STALE cookie still drive the
@@ -34,9 +34,11 @@ for (const [name, run] of EVENTS) {
     const admin = await adminClient();
     const email = `stale.${name.replace(/\W+/g, "")}.${stamp}@acme.e2e.test`;
     const u = await createSettledUser(admin, { name: `Stale ${stamp}`, email, role: "ADMIN", password: NEW_PW });
+    const secret = await enrolMfa(u.client);
+    expect((await login(u.client, email, NEW_PW, secret)).status).toBe(200);
     expect((await get(u.client, "/api/auth/users")).status, "baseline: the ADMIN can list users").toBe(200);
     const stale = await newClient();
-    expect((await login(stale, email, NEW_PW)).status).toBe(200);
+    expect((await login(stale, email, NEW_PW, secret)).status).toBe(200);
     await run(admin, u.id);
     // The edge caches an account's liveness for up to 2 s (lib/session-live.ts): that is the documented bound.
     await new Promise((r) => setTimeout(r, 2300));
