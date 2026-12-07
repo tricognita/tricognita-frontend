@@ -1,3 +1,4 @@
+import { DemoBanner } from "./components/DemoBanner";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Fraunces } from "next/font/google";
 import "./globals.css";
@@ -69,6 +70,7 @@ export default function RootLayout({
         <ThemeScript />
       </head>
       <body className="min-h-full flex flex-col">
+        <DemoBanner mode={process.env.NEXT_PUBLIC_DEMO_MODE} />
         <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
