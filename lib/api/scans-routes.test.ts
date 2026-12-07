@@ -94,12 +94,13 @@ test("an upstream 404 (older API) is relayed as 404 so the screen can say 'not e
   assert.equal((await engines()).status, 404);
 });
 
-test("export relays the server's file for csv or json only", async () => {
+test("export relays the server's file for csv or json only and forwards X-Attribution", async () => {
   reset();
   const exp = (await import("../../app/api/scans/[id]/export/route")).GET;
   await exp(new Request(`http://localhost/x?format=csv`), ctx(SCAN_ID));
   assert.equal(calls[0].path, `/api/scans/${SCAN_ID}/export?format=csv`);
   assert.deepEqual(calls[0].raw?.contentTypes, ["text/csv"]);
+  assert.deepEqual(calls[0].raw?.passHeaders, ["Content-Disposition", "X-Attribution"]);
   assert.equal((await exp(new Request(`http://localhost/x?format=xlsx`), ctx(SCAN_ID))).status, 400);
 });
 

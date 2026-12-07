@@ -35,7 +35,6 @@ const MIN_PLAN: Partial<Record<Capability, Plan>> = {
   viewAiSecurity:    "professional",
   managePolicies:    "enterprise",
   viewApiKeys:       "enterprise",
-  viewAlertRoutes:   "enterprise",
 };
 
 // ─── Capability Definitions ────────────────────────────────────────────────
@@ -151,9 +150,9 @@ const CAPABILITIES: Record<Capability, Role[]> = {
   manageExceptions:    ["ADMIN", "SECOPS", "SOC_LEAD"],
   viewOperations:      ["ADMIN", "SECOPS", "SOC_LEAD"],
 
-  // Administration.
+  // Administration + alert routing (AUD-15: matches MUTATION_POLICY / Go TierOperator).
   manageCloudAccounts: ["ADMIN"],
-  manageAlertRoutes:   ["ADMIN"],
+  manageAlertRoutes:   ["ADMIN", "SECOPS"],
   manageApiKeys:       ["ADMIN"],
 };
 

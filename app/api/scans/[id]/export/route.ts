@@ -24,7 +24,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
           : Response.json({ error: f.error }, { status: 400 }),
     raw: {
       contentTypes: format === "csv" ? ["text/csv"] : ["application/json"],
-      passHeaders: ["Content-Disposition"],
+      passHeaders: ["Content-Disposition", "X-Attribution"],
     },
   });
 }

@@ -8,7 +8,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { canDo } from "./rbac";
+import { canAccess, canDo } from "./rbac";
 
 test("runVerification is offered to operational roles, not read-only ones", () => {
   for (const role of ["ADMIN", "SECOPS", "SOC_LEAD", "DEVSECOPS", "CLOUD_ENGINEER"] as const) {
@@ -40,4 +40,19 @@ test("an unknown or missing role gets nothing — fail closed, not fail open", (
   assert.equal(canDo(undefined, "runVerification"), false);
   assert.equal(canDo(null, "runVerification"), false);
   assert.equal(canDo("NOT_A_REAL_ROLE" as never, "runVerification"), false);
+});
+
+test("AUD-15: alert routes work for ADMIN and SECOPS across plans and deny AUDITOR/VIEWER/CLIENT", () => {
+  for (const cap of ["manageAlertRoutes", "viewAlertRoutes"] as const) {
+    assert.equal(canDo("ADMIN", cap), true);
+    assert.equal(canDo("SECOPS", cap), true);
+    for (const plan of ["free", "starter", "professional", "enterprise"] as const) {
+      assert.equal(canAccess({ role: "ADMIN", plan }, cap), true, `ADMIN ${plan} ${cap}`);
+      assert.equal(canAccess({ role: "SECOPS", plan }, cap), true, `SECOPS ${plan} ${cap}`);
+    }
+    for (const role of ["AUDITOR", "VIEWER", "CLIENT"] as const) {
+      assert.equal(canDo(role, cap), false, `${role} ${cap}`);
+      assert.equal(canAccess({ role, plan: "enterprise" }, cap), false, `${role} enterprise ${cap}`);
+    }
+  }
 });

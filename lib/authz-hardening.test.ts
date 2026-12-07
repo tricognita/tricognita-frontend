@@ -92,6 +92,17 @@ test("alert-route mutations need ADMIN or SECOPS; listing keeps its read policy"
   assert.equal(apiRequiredRoles("/api/alert-routes", "GET"), "any", "listing kept its read policy");
 });
 
+test("AUD-15: /dashboard/admin/alert-routes allows ADMIN and SECOPS while keeping other admin pages ADMIN-only", () => {
+  assert.equal(isRoleAllowed("/dashboard/admin/alert-routes", "ADMIN"), true);
+  assert.equal(isRoleAllowed("/dashboard/admin/alert-routes", "SECOPS"), true);
+  for (const role of [...LOW, "DESIGNER", "SOC_LEAD", "DEVSECOPS", "CLOUD_ENGINEER", "RED_TEAMER", "FINOPS_ANALYST"] as Role[]) {
+    assert.equal(isRoleAllowed("/dashboard/admin/alert-routes", role), false, `${role} must not open alert routes`);
+  }
+  for (const p of ["/dashboard/admin/users", "/dashboard/admin/api-keys", "/dashboard/admin/settings"]) {
+    assert.equal(isRoleAllowed(p, "SECOPS"), false, `SECOPS must not open ${p}`);
+  }
+});
+
 // The Go API lives beside this app only in the monorepo; the standalone
 // frontend repository skips this cross-check and the monorepo enforces it.
 const GO_MAIN = join(ROOT, "..", "api", "main.go");
