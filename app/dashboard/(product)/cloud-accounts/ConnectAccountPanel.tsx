@@ -295,7 +295,8 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
         ) : (
           <VStack gap="sm">
             <p className="text-[var(--text-xs)] text-[var(--fg-muted)]">
-              Create a read-only service account with <code>roles/viewer</code> and{" "}
+              Create a read-only service account with <code>roles/cloudasset.viewer</code>,{" "}
+              <code>roles/iam.securityReviewer</code>, <code>roles/browser</code>, and{" "}
               <code>roles/serviceusage.serviceUsageConsumer</code> on the target project and paste its{" "}
               <code>service_account</code> JSON key. External/impersonated/executable credential blobs are refused, and
               the private key is sealed at rest under your organisation key.
