@@ -14,6 +14,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof
 const ALLOWED = [
   "provider", "label", "role_arn", "account_id", "regions",
   "azure_tenant_id", "azure_client_id", "azure_client_secret", "azure_subscription_id",
+  "gcp_project_id", "gcp_service_account_key",
 ] as const;
 
 export async function GET(): Promise<Response> {

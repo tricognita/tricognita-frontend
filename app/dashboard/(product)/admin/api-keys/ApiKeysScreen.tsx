@@ -61,7 +61,7 @@ const INPUT =
   "rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 text-[var(--text-sm)] text-[var(--fg)] w-full";
 const LABEL = "text-[10px] uppercase tracking-wide text-[var(--fg-subtle)]";
 
-function KeyRow({ k, onChanged }: { k: ApiKeyRow; onChanged: () => void }) {
+function KeyRow({ k, onChanged }: { k: ApiKeyRow; onChanged: () => void | Promise<unknown> }) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const status = apiKeyStatus(k);
@@ -122,7 +122,7 @@ function KeyRow({ k, onChanged }: { k: ApiKeyRow; onChanged: () => void }) {
             setError(null);
             try {
               await revokeApiKey(k.id);
-              onChanged();
+              await onChanged();
             } catch (e) {
               setError(e instanceof Error ? e.message : String(e));
             }
@@ -312,7 +312,12 @@ export function ApiKeysScreen({ apiBaseUrl }: { apiBaseUrl: string | null }) {
             <ul className="flex flex-col gap-2">
               {(keys.data ?? []).map((k) => (
                 <li key={k.id}>
-                  <KeyRow k={k} onChanged={() => void keys.mutate()} />
+                  <KeyRow
+                    k={k}
+                    onChanged={() =>
+                      keys.mutate((prev) => (prev ?? []).filter((x) => x.id !== k.id), { revalidate: true })
+                    }
+                  />
                 </li>
               ))}
             </ul>
