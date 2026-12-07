@@ -40,7 +40,7 @@ const STAGES: { name: string; people: string; software: string }[] = [
   {
     name: "Fix",
     people: "We plan each fix with your engineers and help apply it safely, with a rollback plan.",
-    software: "The platform records the proposed change and its approval by a named person other than the proposer. Your team applies the change; the platform does not change your cloud.",
+    software: "The platform records the proposed change and its approval by an authorised reviewer. Your team applies the change; the platform does not change your cloud.",
   },
   {
     name: "Verify",
@@ -316,8 +316,7 @@ export default function HomePage() {
           <div className="rounded-2xl border border-hair bg-surface p-6">
             <h3 className="text-base font-semibold text-fg">You approve every change</h3>
             <p className="mt-2 text-sm leading-relaxed text-muted">
-              The platform does not change your cloud. A proposed change needs approval from a named person other than
-              the proposer, and every proposal and approval is recorded with who made it.
+              The platform does not change your cloud. A proposed change needs approval from an authorised reviewer, and every proposal and approval is recorded with who made it.
             </p>
           </div>
           <div className="rounded-2xl border border-hair bg-surface p-6">

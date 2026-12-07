@@ -16,7 +16,8 @@ const PAGES: Array<[string, Record<Who, boolean>]> = [
   ["/dashboard/account/security", { adminA: true, secopsA: true, viewerA: true }],
   ["/dashboard/audit-trail", { adminA: true, secopsA: true, viewerA: false }],
   ["/dashboard/admin/users", { adminA: true, secopsA: false, viewerA: false }],
-  ["/dashboard/admin/alert-routes", { adminA: true, secopsA: false, viewerA: false }],
+  // AUD-15: SECOPS has alert-route management access alongside ADMIN.
+  ["/dashboard/admin/alert-routes", { adminA: true, secopsA: true, viewerA: false }],
   ["/dashboard/admin/api-keys", { adminA: true, secopsA: false, viewerA: false }],
   ["/dashboard/admin/settings", { adminA: true, secopsA: false, viewerA: false }],
   // operator consoles: closed to every customer role, including a customer's own ADMIN

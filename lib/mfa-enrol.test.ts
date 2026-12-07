@@ -23,3 +23,11 @@ test("a session issued before the reset is void; after it, or with no reset on r
   assert.equal(sessionVoidedByReset(1000, 1000), false);
   assert.equal(sessionVoidedByReset(1001, 1000), false);
 });
+
+test("a temporary password must rotate before MFA enrolment without granting product access", () => {
+  for (const path of ["/api/auth/reset-password", "/api/auth/me", "/api/auth/logout"])
+    assert.equal(enrolOnlyMayCallApi(path, true), true, path);
+  for (const path of ["/api/auth/mfa", "/api/auth/refresh", "/api/auth/admin-reset-password", "/api/scans", "/api/organisations"])
+    assert.equal(enrolOnlyMayCallApi(path, true), false, path);
+  assert.equal(enrolOnlyMayCallApi("/api/auth/reset-password", false), false);
+});

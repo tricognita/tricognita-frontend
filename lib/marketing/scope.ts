@@ -71,7 +71,7 @@ export const MANUAL_VS_AUTOMATED: WorkSplit[] = [
   { task: "Recording evidence and an audit trail", who: "Software", note: "Signed, linked records; every request, approval and change is logged." },
   { task: "Re-checking a control after a change", who: "Software", note: "Run on demand. A control that passed and now fails shows as drifted." },
   { task: "Exporting findings", who: "Software", note: "CSV or JSON." },
-  { task: "Approving a proposed change", who: "Your team", note: "A named person other than the proposer." },
+  { task: "Approving a proposed change", who: "Your team", note: "An authorised reviewer." },
   { task: "Applying a fix in your cloud", who: "Your team", note: "The software does not change your cloud. Our engineers help when you engage us." },
   { task: "Deciding what to fix first, and how", who: "Our engineers", note: "Remediation guidance comes from people in an engagement, not from the software." },
   { task: "Automated fixes", who: "Not offered", note: "Not available." },

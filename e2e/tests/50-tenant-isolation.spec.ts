@@ -15,7 +15,7 @@ async function client(who: keyof typeof PERSONAS) {
   expect(r.status).toBe(200);
   // The Go API takes the BFF-minted token, not the browser cookie: mint an equivalent one for the persona.
   const p = PERSONAS[who];
-  const token = mintJit({ sub: p.email, tenant: p.tenant, role: p.role });
+  const token = mintJit({ sub: p.email, tenant: p.tenant, role: p.role, mfa: p.role === "ADMIN" || p.role === "SECOPS" });
   return { c, token };
 }
 

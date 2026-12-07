@@ -168,7 +168,7 @@ export function OverviewScreen() {
               variant="secondary"
               size="sm"
               disabled
-              title="A whole-baseline run is not available yet. Use Verify now on a resource or a cloud account; every control is also re-checked on schedule."
+              title="A whole-baseline run is not available yet. Use Verify now on a control or a cloud account to re-check on demand."
             >
               Run verification
             </Button>

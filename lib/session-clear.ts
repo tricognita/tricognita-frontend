@@ -2,9 +2,10 @@ import { sessionCookieName, refreshCookieName, REFRESH_COOKIE_PATH, LEGACY_REFRE
 
 /** Set-Cookie values that expire both auth cookies (the refresh cookie at its current and its earlier path). */
 export function clearedAuthCookieValues(): string[] {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
   return [
-    `${sessionCookieName()}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0; Secure`,
-    ...[REFRESH_COOKIE_PATH, LEGACY_REFRESH_COOKIE_PATH].map((path) => `${refreshCookieName()}=; HttpOnly; Path=${path}; SameSite=Strict; Max-Age=0; Secure`),
+    `${sessionCookieName()}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0${secure}`,
+    ...[REFRESH_COOKIE_PATH, LEGACY_REFRESH_COOKIE_PATH].map((path) => `${refreshCookieName()}=; HttpOnly; Path=${path}; SameSite=Strict; Max-Age=0${secure}`),
   ];
 }
 

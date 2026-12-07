@@ -171,8 +171,8 @@ test("a permission failure never presents as a healthy connection", () => {
 
 // ─── Capability gating ──────────────────────────────────────────────────────
 
-test("administration capabilities stay with the administrator", () => {
-  const adminOnly = ["manageUsers", "manageAlertRoutes", "manageApiKeys", "manageSettings", "manageCloudAccounts"] as const;
+test("administration capabilities stay with the administrator; alert routes allow ADMIN and SECOPS", () => {
+  const adminOnly = ["manageUsers", "manageApiKeys", "manageSettings", "manageCloudAccounts"] as const;
   for (const cap of adminOnly) {
     for (const role of ALL_ROLES) {
       assert.equal(
@@ -181,6 +181,13 @@ test("administration capabilities stay with the administrator", () => {
         `${cap} is ${role === "ADMIN" ? "granted to" : "withheld from"} ${role}`,
       );
     }
+  }
+  for (const role of ALL_ROLES) {
+    assert.equal(
+      canDo(role, "manageAlertRoutes"),
+      role === "ADMIN" || role === "SECOPS",
+      `manageAlertRoutes for ${role}`,
+    );
   }
 });
 

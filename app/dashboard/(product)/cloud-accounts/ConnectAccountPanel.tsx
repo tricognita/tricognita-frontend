@@ -23,7 +23,7 @@ import {
  * fixed or disconnected. Nothing here says "connected" before a test passed.
  */
 
-type Provider = "aws" | "azure";
+type Provider = "aws" | "azure" | "gcp";
 type Step =
   | { kind: "idle" }
   | { kind: "working"; what: string }
@@ -57,7 +57,7 @@ const ROLE_ARN = /^arn:aws:iam::\d{12}:role\/[\w+=,.@/-]+$/;
 const GUID = /^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$/;
 
 export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => void; onClose: () => void }) {
-  const [provider, setProvider] = useState<Provider>("aws");
+  const [provider, setProvider] = useState<Provider>("azure");
   const [step, setStep] = useState<Step>({ kind: "idle" });
 
   // AWS
@@ -71,6 +71,9 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
   const [subscriptionId, setSubscriptionId] = useState("");
+  // GCP
+  const [gcpProjectId, setGcpProjectId] = useState("");
+  const [gcpServiceAccountKey, setGcpServiceAccountKey] = useState("");
 
   useEffect(() => {
     if (provider !== "aws" || trust || trustError) return;
@@ -91,9 +94,12 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
     GUID.test(clientId.trim()) &&
     GUID.test(subscriptionId.trim()) &&
     clientSecret !== "";
+  const gcpValid = label.trim() !== "" && gcpProjectId.trim() !== "" && gcpServiceAccountKey.trim() !== "";
   // An AWS role can only be assumed if Tricognita knows which identity the role must trust;
   // the notice above says connecting is disabled without it, so it must actually be.
-  const canSubmit = !busy && (provider === "aws" ? awsValid && !!trust?.platformPrincipalArn : azureValid);
+  const canSubmit =
+    !busy &&
+    (provider === "aws" ? awsValid && !!trust?.platformPrincipalArn : provider === "azure" ? azureValid : gcpValid);
 
   const trustPolicy = trust
     ? JSON.stringify(
@@ -127,19 +133,27 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
               account_id: accountMatch?.[1],
               regions: [region.trim()],
             })
-          : await connectAccount({
-              provider: "azure",
-              label: label.trim(),
-              azure_tenant_id: tenantId.trim(),
-              azure_client_id: clientId.trim(),
-              azure_client_secret: clientSecret,
-              azure_subscription_id: subscriptionId.trim(),
-            }));
+          : provider === "azure"
+            ? await connectAccount({
+                provider: "azure",
+                label: label.trim(),
+                azure_tenant_id: tenantId.trim(),
+                azure_client_id: clientId.trim(),
+                azure_client_secret: clientSecret,
+                azure_subscription_id: subscriptionId.trim(),
+              })
+            : await connectAccount({
+                provider: "gcp",
+                label: label.trim(),
+                gcp_project_id: gcpProjectId.trim(),
+                gcp_service_account_key: gcpServiceAccountKey.trim(),
+              }));
     } catch (e) {
       setStep({ kind: "error", message: e instanceof Error ? e.message : String(e) });
       return;
     }
     setClientSecret("");
+    setGcpServiceAccountKey("");
     onChanged();
     setStep({ kind: "working", what: "Testing the connection against the provider" });
     try {
@@ -180,20 +194,21 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
         </HStack>
 
         <HStack gap="xs" role="tablist" aria-label="Provider">
-          {(["aws", "azure"] as const).map((p) => (
+          {(["aws", "azure", "gcp"] as const).map((p) => (
             <Button
               key={p}
               role="tab"
               aria-selected={provider === p}
               variant={provider === p ? "secondary" : "ghost"}
               size="sm"
-              disabled={busy}
+              disabled={busy || p === "aws"}
               onClick={() => {
+                if (p === "aws") return;
                 setProvider(p);
                 setStep({ kind: "idle" });
               }}
             >
-              {p === "aws" ? "Amazon Web Services" : "Microsoft Azure"}
+              {p === "aws" ? "AWS (unavailable in beta)" : p === "azure" ? "Microsoft Azure" : "Google Cloud"}
             </Button>
           ))}
         </HStack>
@@ -245,7 +260,7 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
               <input className={INPUT} value={region} onChange={(e) => setRegion(e.target.value)} autoComplete="off" spellCheck={false} />
             </Field>
           </VStack>
-        ) : (
+        ) : provider === "azure" ? (
           <VStack gap="sm">
             <p className="text-[var(--text-xs)] text-[var(--fg-muted)]">
               Create a service principal with the built-in <code>Reader</code> role on the subscription and enter
@@ -275,6 +290,33 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
             </Field>
             <Field label="Subscription ID">
               <input className={INPUT} value={subscriptionId} onChange={(e) => setSubscriptionId(e.target.value)} autoComplete="off" spellCheck={false} />
+            </Field>
+          </VStack>
+        ) : (
+          <VStack gap="sm">
+            <p className="text-[var(--text-xs)] text-[var(--fg-muted)]">
+              Create a read-only service account with <code>roles/viewer</code> and{" "}
+              <code>roles/serviceusage.serviceUsageConsumer</code> on the target project and paste its{" "}
+              <code>service_account</code> JSON key. External/impersonated/executable credential blobs are refused, and
+              the private key is sealed at rest under your organisation key.
+            </p>
+            <Field label="Project ID">
+              <input
+                className={INPUT}
+                value={gcpProjectId}
+                onChange={(e) => setGcpProjectId(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </Field>
+            <Field label="Service account key (JSON)" hint="Must be type service_account.">
+              <textarea
+                className={`${INPUT} min-h-24`}
+                value={gcpServiceAccountKey}
+                onChange={(e) => setGcpServiceAccountKey(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+              />
             </Field>
           </VStack>
         )}

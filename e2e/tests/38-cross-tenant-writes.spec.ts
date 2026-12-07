@@ -17,7 +17,8 @@ import { mintJit } from "../support/jit";
 const A = PERSONAS.adminA.tenant, B = PERSONAS.adminB.tenant;
 const stamp = Date.now();
 const REFUSED = [403, 404];
-const tokenOf = (p: typeof PERSONAS.adminA) => mintJit({ sub: p.email, tenant: p.tenant, role: p.role });
+const tokenOf = (p: typeof PERSONAS.adminA) =>
+  mintJit({ sub: p.email, tenant: p.tenant, role: p.role, mfa: p.role === "ADMIN" || p.role === "SECOPS" });
 const resId = (urn: string) => "res-" + createHash("sha256").update(urn).digest("hex").slice(0, 12); // controls_read_api.go safeResourceRef
 const isJson = (r: APIResponse) => (r.headers()["content-type"] ?? "").includes("json");
 

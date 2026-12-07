@@ -34,33 +34,19 @@ test.describe("exceptions and organisation settings are explicitly unavailable (
 });
 
 test.describe("AWS is excluded from the beta (A10)", () => {
-  test("the Connect form cannot connect AWS: Save is disabled and the reason is stated", async ({ browser }) => {
+  test("the Connect form cannot connect AWS: the AWS tab is disabled and states it is unavailable in beta", async ({ browser }) => {
     const { page } = await signedIn(browser, "adminA");
     await page.goto("/dashboard/cloud-accounts");
     await page.getByRole("button", { name: /connect an account/i }).first().click();
-    await page.getByRole("tab", { name: "Amazon Web Services" }).click();
-    await expect(main(page).getByText(/Connecting is disabled/i)).toBeVisible({ timeout: 30_000 });
-    // Go answers 403 provider_not_enabled_in_beta for the whole AWS path while ENABLE_AWS_PROVIDER is unset:
-    // the panel says AWS is not part of the beta (not "not authorised", not a trust policy that cannot work).
-    await expect(main(page).getByText(/not part of this private beta/i)).toBeVisible();
-    await expect(page.getByLabel("Trust policy")).toHaveCount(0);
-    await page.getByRole("textbox", { name: /^Name/ }).fill("aws-should-not-connect");
-    await page.getByRole("textbox", { name: /Role ARN/ }).fill("arn:aws:iam::123456789012:role/x");
-    await expect(page.getByRole("button", { name: "Save and test connection" })).toBeDisabled();
+    const aws = page.getByRole("tab", { name: /AWS \(unavailable in beta\)/i });
+    await expect(aws).toBeDisabled();
+    await expect(aws).toHaveAttribute("aria-selected", "false");
+    const azure = page.getByRole("tab", { name: /Microsoft Azure/i });
+    await expect(azure).toHaveAttribute("aria-selected", "true");
     await shot(page, "A10-aws-connect-disabled");
   });
 
-  test("AWS is still offered as the FIRST, pre-selected provider (informational: scope says excluded)", async ({ browser }) => {
-    const { page } = await signedIn(browser, "adminA");
-    await page.goto("/dashboard/cloud-accounts");
-    await page.getByRole("button", { name: /connect an account/i }).first().click();
-    const aws = page.getByRole("tab", { name: "Amazon Web Services" });
-    const selected = (await aws.getAttribute("aria-selected")) === "true";
-    test.info().annotations.push({ type: "finding", description: `AWS tab present=${await aws.count()} preselected=${selected}; beta scope excludes AWS but the UI still offers it first (it is disabled with an explicit reason)` });
-    expect(await aws.count()).toBeGreaterThan(0);
-  });
-
-  test("the API refuses to store an AWS role while no platform identity exists, and stores nothing", async () => {
+  test("the API refuses to store an AWS role in beta, and stores nothing", async () => {
     const c = await newClient();
     await login(c, PERSONAS.adminA.email, PERSONA_PW);
     const label = `aws-probe-${Date.now()}`;
@@ -84,7 +70,7 @@ test.describe("automated remediation is OFF (A19)", () => {
     await shot(page, "A19-remediation-off");
   });
 
-  test("API: no automated fix is enabled; switching one on is refused (viewer/secops by role, admin without MFA), and nothing changes", async () => {
+  test("API: no automated fix is enabled; switching one on is refused (viewer/secops by role, admin by step-up/disabled), and nothing changes", async () => {
     const admin = await newClient();
     await login(admin, PERSONAS.adminA.email, PERSONA_PW);
     const before = await (await admin.get("/api/remediation/actions")).json();
@@ -93,7 +79,7 @@ test.describe("automated remediation is OFF (A19)", () => {
     expect(actions.filter((a) => a.enabled === true), "an automated fix is already enabled").toEqual([]);
     const name = actions[0]?.action ?? actions[0]?.id ?? "any-action";
     const adminPut = await admin.put(`/api/remediation/actions/${encodeURIComponent(name)}`);
-    expect([403, 404, 409], `admin without MFA -> ${adminPut.status()} ${await adminPut.text()}`).toContain(adminPut.status());
+    expect([403, 404, 409], `admin -> ${adminPut.status()} ${await adminPut.text()}`).toContain(adminPut.status());
     for (const who of ["secopsA", "viewerA"] as const) {
       const c = await newClient();
       await login(c, PERSONAS[who].email, PERSONA_PW);

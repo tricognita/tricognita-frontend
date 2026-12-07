@@ -63,6 +63,6 @@ export const ROLES_BY_CAPABILITY: Record<Capability, Role[]> = {
   manageExceptions:    ["ADMIN", "SECOPS", "SOC_LEAD"],
   viewOperations:      ["ADMIN", "SECOPS", "SOC_LEAD"],
   manageCloudAccounts: ["ADMIN"],
-  manageAlertRoutes:   ["ADMIN"],
+  manageAlertRoutes:   ["ADMIN", "SECOPS"],
   manageApiKeys:       ["ADMIN"],
 };

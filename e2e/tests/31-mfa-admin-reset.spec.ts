@@ -75,8 +75,6 @@ test.describe.serial("admin MFA reset -> password sign-in -> re-enrol", () => {
 
   test("the user re-enrols a NEW authenticator in the product UI (browser)", async ({ page }) => {
     await uiSignIn(page, user.email, NEW_PW);
-    await page.waitForURL(/\/dashboard\/overview/);
-    await page.getByRole("link", { name: "Account security" }).click();
     await page.waitForURL(/\/dashboard\/account\/security/);
     await expect(page.getByText("Off", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Set up two-step sign-in" }).click();
@@ -87,8 +85,8 @@ test.describe.serial("admin MFA reset -> password sign-in -> re-enrol", () => {
     expect(newSecret).not.toBe(oldSecret);
     await page.getByLabel("6-digit code").fill(await totp(newSecret));
     await page.getByRole("button", { name: "Turn on" }).click();
+    await page.waitForURL(/\/login\?mfa=enrolled/);
     await expect(page.getByRole("status").filter({ hasText: /Two-step sign-in is on/i })).toBeVisible();
-    await expect(page.getByText("On", { exact: true })).toBeVisible();
   });
 
   test("sign-in now asks for a code: the OLD authenticator is refused, the NEW one is accepted (browser)", async ({ page }) => {

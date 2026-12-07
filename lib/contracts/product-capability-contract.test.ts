@@ -87,10 +87,11 @@ test("engineering can act on its own cloud but cannot approve or administer", ()
   }
 });
 
-test("administration capabilities belong to ADMIN alone", () => {
-  for (const cap of ["manageCloudAccounts", "manageAlertRoutes", "manageApiKeys", "manageUsers"] as Capability[]) {
+test("administration capabilities belong to ADMIN alone; alert routes allow ADMIN and SECOPS", () => {
+  for (const cap of ["manageCloudAccounts", "manageApiKeys", "manageUsers", "manageSettings"] as Capability[]) {
     assert.deepEqual(ROLES_BY_CAPABILITY[cap], ["ADMIN"], `${cap} is admin-only`);
   }
+  assert.deepEqual([...ROLES_BY_CAPABILITY.manageAlertRoutes].sort(), ["ADMIN", "SECOPS"]);
 });
 
 test("rbac.ts and rbac-roster.ts agree for every capability", () => {

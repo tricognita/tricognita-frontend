@@ -92,6 +92,17 @@ test("alert-route mutations need ADMIN or SECOPS; listing keeps its read policy"
   assert.equal(apiRequiredRoles("/api/alert-routes", "GET"), "any", "listing kept its read policy");
 });
 
+test("AUD-15: /dashboard/admin/alert-routes allows ADMIN and SECOPS while keeping other admin pages ADMIN-only", () => {
+  assert.equal(isRoleAllowed("/dashboard/admin/alert-routes", "ADMIN"), true);
+  assert.equal(isRoleAllowed("/dashboard/admin/alert-routes", "SECOPS"), true);
+  for (const role of [...LOW, "DESIGNER", "SOC_LEAD", "DEVSECOPS", "CLOUD_ENGINEER", "RED_TEAMER", "FINOPS_ANALYST"] as Role[]) {
+    assert.equal(isRoleAllowed("/dashboard/admin/alert-routes", role), false, `${role} must not open alert routes`);
+  }
+  for (const p of ["/dashboard/admin/users", "/dashboard/admin/api-keys", "/dashboard/admin/settings"]) {
+    assert.equal(isRoleAllowed(p, "SECOPS"), false, `SECOPS must not open ${p}`);
+  }
+});
+
 // The Go API lives beside this app only in the monorepo; the standalone
 // frontend repository skips this cross-check and the monorepo enforces it.
 const GO_MAIN = join(ROOT, "..", "api", "main.go");
@@ -115,7 +126,8 @@ test("only ADMIN may create or delete API keys", () => {
   // The reviewed set of mutating route families. Adding one is a decision, so it fails here until it is made on purpose.
   // 2026-11-15 (founder decision: cloud-account credential administration is ADMIN only): /api/credentials added,
   // with /api/credentials/test kept at the operator roles.
-  assert.deepEqual(MUTATION_POLICY.map((p) => p.prefix).sort(), ["/api/alert-deliveries", "/api/alert-routes", "/api/api-keys", "/api/credentials", "/api/credentials/test", "/api/remediation/actions", "/api/reports"]);
+  // 2026-12-05 (Prowler integration contract section 4): /api/scans added; starting or cancelling a scan is ADMIN or SECOPS.
+  assert.deepEqual(MUTATION_POLICY.map((p) => p.prefix).sort(), ["/api/alert-deliveries", "/api/alert-routes", "/api/api-keys", "/api/credentials", "/api/credentials/test", "/api/remediation/actions", "/api/reports", "/api/scans"]);
 });
 
 // ── 2a. Switching an automated fix on or off for the organisation ──────────

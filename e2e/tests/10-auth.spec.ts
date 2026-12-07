@@ -1,8 +1,9 @@
 import { test, expect, request } from "@playwright/test";
 import { BASE } from "../support/env";
-import { PERSONAS, PERSONA_PW } from "../support/personas";
+import { PERSONAS, PERSONA_PW, mfaSecretFor } from "../support/personas";
 import { newClient, login, get } from "../support/api";
 import { shot } from "../support/browser";
+import { totp } from "../support/totp";
 
 // Matrix A1 (sign-in, session, sign-out). LOCAL: disposable Postgres + Go API + Next dev. Not a hosted result.
 const A = PERSONAS.adminA;
@@ -11,6 +12,14 @@ async function signInUi(page: import("@playwright/test").Page, email: string, pw
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(pw);
   await page.getByRole("button", { name: "Sign in to Tricognita" }).click();
+  const secret = mfaSecretFor(email);
+  if (secret) {
+    const mfa = page.locator("#mfaCode");
+    if (await mfa.waitFor({ state: "visible", timeout: 5000 }).then(() => true, () => false)) {
+      await mfa.fill(await totp(secret));
+      await page.getByRole("button", { name: "Verify" }).click();
+    }
+  }
 }
 
 test.describe("A1 sign-in / session / sign-out", () => {

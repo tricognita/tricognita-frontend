@@ -1,5 +1,5 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
-import { newClient, login, post, get, createSettledUser } from "../support/api";
+import { newClient, login, post, get, enrolMfa, createSettledUser } from "../support/api";
 import { PLATFORM_EMAIL, PERSONA_PW } from "../support/env";
 import { PERSONAS, readState } from "../support/personas";
 import { signedIn, shot } from "../support/browser";
@@ -61,6 +61,8 @@ test.describe("platform admin (platform tenant, MFA verified)", () => {
     expect((await login(c, NEW_ADMIN_EMAIL, tmp)).status).toBe(200);
     expect((await post(c, "/api/auth/reset-password", { password: PERSONA_PW })).status).toBe(200);
     expect((await login(c, NEW_ADMIN_EMAIL, PERSONA_PW)).status, "a completed forced change ends the session; sign in again").toBe(200);
+    const adminMfaSecret = await enrolMfa(c);
+    expect((await login(c, NEW_ADMIN_EMAIL, PERSONA_PW, adminMfaSecret)).status).toBe(200);
     newAdmin = { id, client: c };
     // the new organisation is in the platform inventory (the commercial view lists tenants that have users)
     expect(await (await platform.get("/api/admin/commercial")).text()).toContain(NEW_SLUG);

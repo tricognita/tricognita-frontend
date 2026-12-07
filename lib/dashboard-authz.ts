@@ -29,6 +29,8 @@ const ALL_ROLES: Role[] = ["ADMIN", "SECOPS", "AUDITOR", "VIEWER", "SOC_LEAD", "
 // A route listed here requires one of the listed roles. Routes NOT listed are
 // open to any authenticated role except DESIGNER (see DESIGNER_ROUTES).
 export const ROLE_ROUTES: Array<{ prefix: string; allow: Role[] }> = [
+  // ── Admin + SecOps alert routes (AUD-15: matches /api/alert-routes) ───────
+  { prefix: "/dashboard/admin/alert-routes",     allow: ["ADMIN", "SECOPS"] },
   // ── Admin-only ────────────────────────────────────────────────────────────
   { prefix: "/dashboard/users",                  allow: ["ADMIN"] },
   { prefix: "/dashboard/admin",                  allow: ["ADMIN"] },

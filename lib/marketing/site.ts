@@ -122,6 +122,7 @@ export const HEADER_NAV: HeaderItem[] = [
 export const HEADER_CTA: NavLink = { href: SCOPING_CALL_HREF, label: "Book a scoping call" };
 
 export const LEGAL_LINKS: NavLink[] = [
+  { href: "/legal/open-source", label: "Open-source notices" },
   { href: "/legal/privacy", label: "Privacy policy" },
   { href: "/legal/terms", label: "Terms of service" },
   { href: "/legal/dpa", label: "Data processing agreement" },
@@ -164,6 +165,7 @@ export const INDEXED_ROUTES: { path: string; priority: number }[] = [
   { path: "/cloud/aws", priority: 0.8 },
   { path: "/cloud/azure", priority: 0.8 },
   { path: "/cloud/google-cloud", priority: 0.8 },
+  { path: "/legal/open-source", priority: 0.3 },
   { path: "/security", priority: 0.7 },
   { path: "/pricing", priority: 0.7 },
   { path: "/faq", priority: 0.6 },

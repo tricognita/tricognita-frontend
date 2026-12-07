@@ -29,7 +29,7 @@ import {
   type AlertDelivery,
   type AlertDeliveryPage,
 } from "@/lib/api/alert-deliveries";
-import { canDo } from "@/lib/rbac";
+import { isAdminRole } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
 
 /**
@@ -135,7 +135,7 @@ function SendAgainForm({
 
 export function AlertDeliveriesScreen() {
   const { role, isLoading: sessionLoading } = useSession();
-  const mayRedrive = canDo(role, "manageAlertRoutes"); // ADMIN; the server decides again (and needs MFA)
+  const mayRedrive = isAdminRole(role); // ADMIN; the server decides again (and needs MFA)
   const [filter, setFilter] = useState<Filter>("attention");
   const [more, setMore] = useState<{ key: string; pages: AlertDeliveryPage[] }>({ key: "", pages: [] });
   const [loadingMore, setLoadingMore] = useState(false);

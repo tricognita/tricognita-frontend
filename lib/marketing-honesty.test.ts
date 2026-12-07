@@ -18,6 +18,7 @@ function files(dir: string): string[] {
 const SRC = ROOTS.flatMap(files).map((f) => ({ f, t: readFileSync(f, "utf8").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "") }));
 
 const BANNED: [RegExp, string][] = [
+  [/other than the proposer|other than the person who proposed|cannot approve their own/i, "unverified separation of approval duties"],
   [/applies a bounded fix|applies approved,? bounded fixes?|applies bounded fixes|makes the approved change itself/i, "software applies fixes (item 1)"],
   [/arn:aws:iam|read-only IAM role/i, "AWS role / account root (items 2, 10)"],
   [/Scheduled re-checks flag|re-checks? (controls )?on a schedule/i, "scheduled re-checks in present tense (item 3)"],
@@ -28,7 +29,12 @@ const BANNED: [RegExp, string][] = [
 ];
 
 test("removed over-claims do not return", () => {
-  for (const { f, t } of SRC) for (const [re, why] of BANNED) assert.ok(!re.test(t), `${f.replace(process.cwd(), "")}: ${why}`);
+  for (const { f, t } of SRC) for (const [re, why] of BANNED) {
+    // Attribution is mandatory on this single legal page. Other claims remain guarded.
+    const source = f === join(ROOTS[0], "legal", "open-source", "page.tsx") && why === "upstream scanner named"
+      ? t.replace(/prowler/gi, "") : t;
+    assert.ok(!re.test(source), `${f.replace(process.cwd(), "")}: ${why}`);
+  }
 });
 
 test("the registry keeps AWS, Google Cloud and fixes out of Launching", () => {

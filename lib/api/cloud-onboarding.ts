@@ -51,8 +51,14 @@ export interface ConnectAzure {
   azure_client_secret: string;
   azure_subscription_id: string;
 }
+export interface ConnectGcp {
+  provider: "gcp";
+  label: string;
+  gcp_project_id: string;
+  gcp_service_account_key: string;
+}
 
-export async function connectAccount(input: ConnectAws | ConnectAzure): Promise<{ id: string }> {
+export async function connectAccount(input: ConnectAws | ConnectAzure | ConnectGcp): Promise<{ id: string }> {
   const b = await apiPost<{ id: string }>("/api/credentials", "connect this account", input);
   return { id: b.id };
 }

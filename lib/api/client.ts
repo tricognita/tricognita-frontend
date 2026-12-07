@@ -163,7 +163,16 @@ export async function apiSend<T>(
   } catch (cause) {
     throw new ApiError(0, `${capability} could not be reached: ${String(cause)}`);
   }
-  if (res.status === 401 || res.status === 403) throw new ApiError(res.status, `not authorised to ${capability}`);
+  if (res.status === 401 || res.status === 403) {
+    let code: string | undefined;
+    try {
+      const b = (await res.json()) as { error?: unknown };
+      if (typeof b.error === "string") code = b.error;
+    } catch {
+      // No readable body: the refusal stands without a code.
+    }
+    throw new ApiError(res.status, `not authorised to ${capability}`, code);
+  }
   if (!res.ok) {
     let detail = `${res.status}`;
     try {
