@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseLiteralIp, resolveClientIp, UNATTRIBUTED } from "./client-ip";
 
-const SECRET = "edge-secret-0123456789abcdef";
+const SECRET = "edge-secret-0123456789abcdef"; // gitleaks:allow
 const h = (o: Record<string, string>) => ({ get: (n: string) => o[n.toLowerCase()] ?? null });
 
 test("a spoofed CF-Connecting-IP is ignored when no edge secret is configured", () => {
