@@ -15,6 +15,16 @@ const ALLOWED = [
   "provider", "label", "role_arn", "account_id", "regions",
   "azure_tenant_id", "azure_client_id", "azure_client_secret", "azure_subscription_id",
   "gcp_project_id", "gcp_service_account_key",
+  "cluster_name", "kubeconfig_content",
+  "oci_tenancy", "oci_user", "oci_fingerprint", "oci_key_content", "oci_home_region",
+  "alibaba_role_arn", "access_key_id", "secret_access_key",
+  "openstack_auth_url", "openstack_username", "openstack_password", "openstack_project_id", "openstack_region", "openstack_clouds_yaml",
+  "github_personal_access_token", "github_oauth_app_token", "github_app_id", "github_app_key_content", "github_repositories", "github_organizations",
+  "m365_region",
+  "cloudflare_api_token", "cloudflare_api_key", "cloudflare_api_email", "cloudflare_filter_zones", "cloudflare_filter_accounts",
+  "okta_org_domain", "okta_client_id", "okta_private_key", "okta_scopes",
+  "vercel_api_token", "vercel_team_id", "vercel_projects",
+  "googleworkspace_credentials", "googleworkspace_delegated_user",
 ] as const;
 
 export async function GET(): Promise<Response> {
@@ -42,7 +52,7 @@ export async function POST(req: Request): Promise<Response> {
       }
     })(),
     precheck: () => {
-      if (raw.length > 16_384) return Response.json({ error: "payload_too_large" }, { status: 413 });
+      if (raw.length > 96_000) return Response.json({ error: "payload_too_large" }, { status: 413 });
       try {
         if (!isObj(JSON.parse(raw))) throw new Error("not an object");
       } catch {

@@ -714,7 +714,10 @@ const CHECK_ID = /^[A-Za-z0-9_.-]{1,160}$/;
 const ENGINE = /^[a-z0-9_-]{1,32}$/;
 const SERVICE = /^[A-Za-z0-9_.-]{1,64}$/;
 const FRAMEWORK = /^[A-Za-z0-9 _.:()/-]{1,128}$/;
-const PROVIDERS = new Set(["aws", "azure", "gcp", "kubernetes", "m365", "github"]);
+const PROVIDERS = new Set([
+  "aws", "azure", "gcp", "kubernetes", "oraclecloud", "alibabacloud",
+  "openstack", "github", "m365", "cloudflare", "okta", "vercel", "googleworkspace",
+]);
 export const MAX_CHECKS = 2000;
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; error: string };

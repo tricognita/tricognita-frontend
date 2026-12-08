@@ -58,7 +58,32 @@ export interface ConnectGcp {
   gcp_service_account_key: string;
 }
 
-export async function connectAccount(input: ConnectAws | ConnectAzure | ConnectGcp): Promise<{ id: string }> {
+export type Tier2Provider = "kubernetes" | "oraclecloud" | "alibabacloud" | "openstack";
+export type Tier3Provider = "github" | "m365" | "cloudflare" | "okta" | "vercel" | "googleworkspace";
+export type ConnectProvider = "aws" | "azure" | "gcp" | Tier2Provider | Tier3Provider;
+
+export const BETA_CONNECT_PROVIDERS: readonly ConnectProvider[] = ["aws", "azure", "gcp"];
+export const TIER2_CONNECT_PROVIDERS: readonly Tier2Provider[] = ["kubernetes", "oraclecloud", "alibabacloud", "openstack"];
+export const TIER3_CONNECT_PROVIDERS: readonly Tier3Provider[] = ["github", "m365", "cloudflare", "okta", "vercel", "googleworkspace"];
+
+export function visibleConnectProviders(
+  tier2 = process.env.NEXT_PUBLIC_ENABLE_TIER2_PROVIDERS === "true",
+  tier3 = process.env.NEXT_PUBLIC_ENABLE_TIER3_PROVIDERS === "true",
+): ConnectProvider[] {
+  return [
+    ...BETA_CONNECT_PROVIDERS,
+    ...(tier2 ? TIER2_CONNECT_PROVIDERS : []),
+    ...(tier3 ? TIER3_CONNECT_PROVIDERS : []),
+  ];
+}
+
+export interface ConnectTier23 {
+  provider: Tier2Provider | Tier3Provider;
+  label: string;
+  [field: string]: string | string[] | undefined;
+}
+
+export async function connectAccount(input: ConnectAws | ConnectAzure | ConnectGcp | ConnectTier23): Promise<{ id: string }> {
   const b = await apiPost<{ id: string }>("/api/credentials", "connect this account", input);
   return { id: b.id };
 }
