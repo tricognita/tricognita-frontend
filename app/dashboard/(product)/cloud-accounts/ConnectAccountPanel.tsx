@@ -9,8 +9,10 @@ import {
   describeAssessment,
   runAssessment,
   testConnection,
+  visibleConnectProviders,
   type AssessmentSummary,
   type AwsTrust,
+  type ConnectProvider,
 } from "@/lib/api/cloud-onboarding";
 
 /**
@@ -23,7 +25,114 @@ import {
  * fixed or disconnected. Nothing here says "connected" before a test passed.
  */
 
-type Provider = "aws" | "azure" | "gcp";
+type Provider = ConnectProvider;
+type Tier23Field = {
+  key: string;
+  label: string;
+  hint?: string;
+  secret?: boolean;
+  multiline?: boolean;
+  csvList?: boolean;
+  placeholder?: string;
+  required?: boolean;
+};
+type Tier23Spec = { label: string; hint: string; fields: Tier23Field[] };
+
+const TIER23_SPECS: Record<Exclude<Provider, "aws" | "azure" | "gcp">, Tier23Spec> = {
+  kubernetes: {
+    label: "Kubernetes",
+    hint: "Paste inline read-only kubeconfig YAML (bearer/cert auth; exec plugins and host paths are refused).",
+    fields: [
+      { key: "cluster_name", label: "Cluster name" },
+      { key: "kubeconfig_content", label: "Kubeconfig YAML (inline)", multiline: true, secret: true, required: true },
+    ],
+  },
+  oraclecloud: {
+    label: "Oracle Cloud",
+    hint: "Provide inline OCI API-key credentials for a read-only IAM user; key files and instance principals are disabled.",
+    fields: [
+      { key: "oci_tenancy", label: "Tenancy OCID", required: true },
+      { key: "oci_user", label: "User OCID", required: true },
+      { key: "oci_fingerprint", label: "Key fingerprint", required: true },
+      { key: "oci_home_region", label: "Home region", placeholder: "ap-hyderabad-1", required: true },
+      { key: "oci_key_content", label: "Private key (PEM)", multiline: true, secret: true, required: true },
+    ],
+  },
+  alibabacloud: {
+    label: "Alibaba Cloud",
+    hint: "Provide a read-only RAM role ARN or paired read-only AccessKey credentials.",
+    fields: [
+      { key: "alibaba_role_arn", label: "RAM Role ARN (optional with keys)", placeholder: "acs:ram::1234567890123456:role/reader" },
+      { key: "access_key_id", label: "AccessKey ID", secret: true },
+      { key: "secret_access_key", label: "AccessKey Secret", secret: true },
+    ],
+  },
+  openstack: {
+    label: "OpenStack",
+    hint: "Provide HTTPS Keystone credentials and project ID (metadata and private/loopback URLs are rejected).",
+    fields: [
+      { key: "openstack_auth_url", label: "Keystone HTTPS Auth URL", required: true },
+      { key: "openstack_username", label: "Username", required: true },
+      { key: "openstack_password", label: "Password", secret: true, required: true },
+      { key: "openstack_project_id", label: "Project ID", required: true },
+      { key: "openstack_region", label: "Region", required: true },
+    ],
+  },
+  github: {
+    label: "GitHub",
+    hint: "Provide a read-only Personal Access Token (or OAuth token) plus comma-separated organizations or owner/repo targets.",
+    fields: [
+      { key: "github_personal_access_token", label: "Personal access token", secret: true, required: true },
+      { key: "github_organizations", label: "Organizations (comma-separated, optional)", csvList: true },
+      { key: "github_repositories", label: "Repositories owner/repo (comma-separated, optional)", csvList: true },
+    ],
+  },
+  m365: {
+    label: "Microsoft 365",
+    hint: "Microsoft Graph read-only app service principal (interactive browser and cert-file modes are disabled).",
+    fields: [
+      { key: "azure_tenant_id", label: "Tenant ID (GUID)", required: true },
+      { key: "azure_client_id", label: "Application (client) ID (GUID)", required: true },
+      { key: "azure_client_secret", label: "Client secret", secret: true, required: true },
+      { key: "m365_region", label: "Cloud region", placeholder: "M365Global | M365China | M365USGovernment" },
+    ],
+  },
+  cloudflare: {
+    label: "Cloudflare",
+    hint: "Provide a scoped read-only Cloudflare API Token and optional account/zone filters.",
+    fields: [
+      { key: "cloudflare_api_token", label: "API token", secret: true, required: true },
+      { key: "cloudflare_filter_accounts", label: "Account IDs (comma-separated, optional)", csvList: true },
+      { key: "cloudflare_filter_zones", label: "Zone IDs (comma-separated, optional)", csvList: true },
+    ],
+  },
+  okta: {
+    label: "Okta",
+    hint: "OAuth 2.0 Private-Key JWT on an Okta-managed domain (PEM or JSON JWK inline; file paths disabled).",
+    fields: [
+      { key: "okta_org_domain", label: "Org domain", placeholder: "dev-12345.okta.com", required: true },
+      { key: "okta_client_id", label: "Client ID", required: true },
+      { key: "okta_private_key", label: "Private key (PEM or JWK)", multiline: true, secret: true, required: true },
+    ],
+  },
+  vercel: {
+    label: "Vercel",
+    hint: "Provide a read-only Vercel Bearer token and optional team ID/project filters.",
+    fields: [
+      { key: "vercel_api_token", label: "API token", secret: true, required: true },
+      { key: "vercel_team_id", label: "Team ID or slug (optional)" },
+      { key: "vercel_projects", label: "Projects (comma-separated, optional)", csvList: true },
+    ],
+  },
+  googleworkspace: {
+    label: "Google Workspace",
+    hint: "Domain-wide delegation service_account JSON plus a Workspace admin email to impersonate.",
+    fields: [
+      { key: "googleworkspace_delegated_user", label: "Delegated admin email", required: true },
+      { key: "googleworkspace_credentials", label: "Service account JSON", multiline: true, secret: true, required: true },
+    ],
+  },
+};
 type Step =
   | { kind: "idle" }
   | { kind: "working"; what: string }
@@ -74,6 +183,10 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
   // GCP
   const [gcpProjectId, setGcpProjectId] = useState("");
   const [gcpServiceAccountKey, setGcpServiceAccountKey] = useState("");
+  // Tier 2 / Tier 3 declarative form state
+  const [tierFields, setTierFields] = useState<Record<string, string>>({});
+  const providers = visibleConnectProviders();
+  const tierSpec = provider !== "aws" && provider !== "azure" && provider !== "gcp" ? TIER23_SPECS[provider] : null;
 
   useEffect(() => {
     if (provider !== "aws" || trust || trustError) return;
@@ -97,9 +210,19 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
   const gcpValid = label.trim() !== "" && gcpProjectId.trim() !== "" && gcpServiceAccountKey.trim() !== "";
   // An AWS role can only be assumed if Tricognita knows which identity the role must trust;
   // the notice above says connecting is disabled without it, so it must actually be.
+  const tierValid =
+    tierSpec !== null &&
+    label.trim() !== "" &&
+    tierSpec.fields.every((f) => !f.required || (tierFields[f.key] ?? "").trim() !== "");
   const canSubmit =
     !busy &&
-    (provider === "aws" ? awsValid && !!trust?.platformPrincipalArn : provider === "azure" ? azureValid : gcpValid);
+    (provider === "aws"
+      ? awsValid && !!trust?.platformPrincipalArn
+      : provider === "azure"
+        ? azureValid
+        : provider === "gcp"
+          ? gcpValid
+          : tierValid);
 
   const trustPolicy = trust
     ? JSON.stringify(
@@ -142,18 +265,30 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
                 azure_client_secret: clientSecret,
                 azure_subscription_id: subscriptionId.trim(),
               })
-            : await connectAccount({
-                provider: "gcp",
-                label: label.trim(),
-                gcp_project_id: gcpProjectId.trim(),
-                gcp_service_account_key: gcpServiceAccountKey.trim(),
-              }));
+            : provider === "gcp"
+              ? await connectAccount({
+                  provider: "gcp",
+                  label: label.trim(),
+                  gcp_project_id: gcpProjectId.trim(),
+                  gcp_service_account_key: gcpServiceAccountKey.trim(),
+                })
+              : await connectAccount((() => {
+                  const payload: Record<string, unknown> = { provider, label: label.trim() };
+                  for (const f of TIER23_SPECS[provider].fields) {
+                    const raw = tierFields[f.key] ?? "";
+                    const val = f.secret && !f.multiline ? raw : raw.trim();
+                    if (!val) continue;
+                    payload[f.key] = f.csvList ? val.split(",").map((x) => x.trim()).filter(Boolean) : val;
+                  }
+                  return payload as Parameters<typeof connectAccount>[0];
+                })()));
     } catch (e) {
       setStep({ kind: "error", message: e instanceof Error ? e.message : String(e) });
       return;
     }
     setClientSecret("");
     setGcpServiceAccountKey("");
+    setTierFields({});
     onChanged();
     setStep({ kind: "working", what: "Testing the connection against the provider" });
     try {
@@ -193,8 +328,8 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
           </Button>
         </HStack>
 
-        <HStack gap="xs" role="tablist" aria-label="Provider">
-          {(["aws", "azure", "gcp"] as const).map((p) => (
+        <HStack gap="xs" role="tablist" aria-label="Provider" className="flex-wrap">
+          {providers.map((p) => (
             <Button
               key={p}
               role="tab"
@@ -208,7 +343,13 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
                 setStep({ kind: "idle" });
               }}
             >
-              {p === "aws" ? "AWS (unavailable in beta)" : p === "azure" ? "Microsoft Azure" : "Google Cloud"}
+              {p === "aws"
+                ? "AWS (unavailable in beta)"
+                : p === "azure"
+                  ? "Microsoft Azure"
+                  : p === "gcp"
+                    ? "Google Cloud"
+                    : TIER23_SPECS[p].label}
             </Button>
           ))}
         </HStack>
@@ -292,7 +433,7 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
               <input className={INPUT} value={subscriptionId} onChange={(e) => setSubscriptionId(e.target.value)} autoComplete="off" spellCheck={false} />
             </Field>
           </VStack>
-        ) : (
+        ) : provider === "gcp" ? (
           <VStack gap="sm">
             <p className="text-[var(--text-xs)] text-[var(--fg-muted)]">
               Create a read-only service account with <code>roles/cloudasset.viewer</code>,{" "}
@@ -319,6 +460,34 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
                 spellCheck={false}
               />
             </Field>
+          </VStack>
+        ) : (
+          <VStack gap="sm">
+            <p className="text-[var(--text-xs)] text-[var(--fg-muted)]">{tierSpec?.hint}</p>
+            {tierSpec?.fields.map((f) => (
+              <Field key={f.key} label={f.label} hint={f.hint}>
+                {f.multiline ? (
+                  <textarea
+                    className={`${INPUT} min-h-24`}
+                    value={tierFields[f.key] ?? ""}
+                    onChange={(e) => setTierFields((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                    placeholder={f.placeholder}
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                ) : (
+                  <input
+                    className={INPUT}
+                    type={f.secret ? "password" : "text"}
+                    value={tierFields[f.key] ?? ""}
+                    onChange={(e) => setTierFields((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                    placeholder={f.placeholder}
+                    autoComplete={f.secret ? "new-password" : "off"}
+                    spellCheck={false}
+                  />
+                )}
+              </Field>
+            ))}
           </VStack>
         )}
 

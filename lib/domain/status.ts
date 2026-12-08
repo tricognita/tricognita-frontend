@@ -97,7 +97,20 @@ export type ControlDomain =
   | "ACCOUNT"
   | "RESILIENCE";
 
-export type CloudProvider = "AWS" | "AZURE" | "GCP";
+export type CloudProvider =
+  | "AWS"
+  | "AZURE"
+  | "GCP"
+  | "KUBERNETES"
+  | "ORACLECLOUD"
+  | "ALIBABACLOUD"
+  | "OPENSTACK"
+  | "GITHUB"
+  | "M365"
+  | "CLOUDFLARE"
+  | "OKTA"
+  | "VERCEL"
+  | "GOOGLEWORKSPACE";
 
 /** What the product may honestly claim about a provider today. */
 export type ProviderReadiness = "SUPPORTED" | "IN_VALIDATION" | "NOT_AVAILABLE";
@@ -248,6 +261,16 @@ export const PROVIDER_LABEL: Record<CloudProvider, string> = {
   AWS: "AWS",
   AZURE: "Azure",
   GCP: "Google Cloud",
+  KUBERNETES: "Kubernetes",
+  ORACLECLOUD: "Oracle Cloud",
+  ALIBABACLOUD: "Alibaba Cloud",
+  OPENSTACK: "OpenStack",
+  GITHUB: "GitHub",
+  M365: "Microsoft 365",
+  CLOUDFLARE: "Cloudflare",
+  OKTA: "Okta",
+  VERCEL: "Vercel",
+  GOOGLEWORKSPACE: "Google Workspace",
 };
 
 /**
@@ -259,6 +282,16 @@ export const PROVIDER_READINESS: Record<CloudProvider, ProviderReadiness> = {
   AWS: "SUPPORTED",
   AZURE: "IN_VALIDATION",
   GCP: "NOT_AVAILABLE",
+  KUBERNETES: "IN_VALIDATION",
+  ORACLECLOUD: "IN_VALIDATION",
+  ALIBABACLOUD: "IN_VALIDATION",
+  OPENSTACK: "IN_VALIDATION",
+  GITHUB: "IN_VALIDATION",
+  M365: "IN_VALIDATION",
+  CLOUDFLARE: "IN_VALIDATION",
+  OKTA: "IN_VALIDATION",
+  VERCEL: "IN_VALIDATION",
+  GOOGLEWORKSPACE: "IN_VALIDATION",
 };
 
 export const PROVIDER_READINESS_LABEL: Record<ProviderReadiness, string> = {
