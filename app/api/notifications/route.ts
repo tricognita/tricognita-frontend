@@ -3,6 +3,7 @@ import { Redis } from "@upstash/redis";
 import { cookies } from "next/headers";
 import { verifySession, sessionCookieName } from "@/lib/auth";
 import { ADMIN_NOTIF_KEY, tenantNotifKey } from "@/lib/notify";
+import { PLATFORM_TENANT } from "@/lib/tenant-assign";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,7 +34,10 @@ export async function GET(_req: NextRequest) {
     return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
   }
 
-  const isAdmin = session.role === "ADMIN";
+  // The cross-tenant key holds every tenant's events and the untenanted ones (invitations with their emails, contact
+  // forms, leads). It is the platform operator's alone: an ADMIN of a customer tenant is an administrator of THAT
+  // tenant and reads its tenant key like everyone else.
+  const isAdmin = session.role === "ADMIN" && session.tenantId === PLATFORM_TENANT;
 
   const redisUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
   const redisToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;

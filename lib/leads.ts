@@ -25,7 +25,11 @@
 import { createHash } from "node:crypto";
 import { Redis } from "@upstash/redis";
 
-export type LeadKind = "request_demo" | "pilot_application" | "waitlist" | "contact";
+import { type LeadKind } from "./lead-kinds";
+
+// Kinds, labels and the legacy request_demo policy live in lib/lead-kinds.ts
+// (pure, so the client-side admin inbox can share them).
+export { KIND_LABELS, LEAD_KINDS, LEGACY_LEAD_KINDS, kindLabel, type LeadKind } from "./lead-kinds";
 
 export type LeadStatus = "new" | "contacted" | "qualified" | "closed";
 
@@ -60,12 +64,6 @@ export interface LeadEntry {
   submitted_at: string;
 }
 
-export const LEAD_KINDS: readonly LeadKind[] = [
-  "request_demo",
-  "pilot_application",
-  "waitlist",
-  "contact",
-] as const;
 
 const INBOX_KEY = "tricognita:leads:inbox";
 const INBOX_CAP = 500;
@@ -194,6 +192,35 @@ export async function readLeads(limit = 200): Promise<LeadEntry[]> {
   }
 }
 
+/** Number of enquiries the inbox keeps; older ones are trimmed. */
+export const LEAD_INBOX_CAP = INBOX_CAP;
+
+/**
+ * readLeadsForExport — every enquiry still held by the inbox, in no particular order.
+ *
+ * Unlike readLeads (admin UI, best-effort) this NEVER turns a store failure into an empty list: it returns null when
+ * the store is not configured or cannot be read, so the Company OS export can answer 503 instead of "no new leads".
+ * An entry that is listed but unreadable also makes the whole read fail (null) rather than being skipped silently,
+ * because a skipped enquiry would be acknowledged by the cursor and lost.
+ */
+export async function readLeadsForExport(): Promise<LeadEntry[] | null> {
+  const redis = getRedis();
+  if (!redis) return null;
+  try {
+    const ids = (await redis.lrange(INBOX_KEY, 0, INBOX_CAP - 1)) as string[];
+    if (ids.length === 0) return [];
+    const raw = await redis.mget<(string | object | null)[]>(...ids.map(entryKey));
+    const out: LeadEntry[] = [];
+    for (const r of raw) {
+      if (!r) continue; // trimmed or expired between the two reads: not an error, the list is a moving window
+      out.push(typeof r === "string" ? JSON.parse(r) : (r as LeadEntry));
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * updateLeadStatus — founder triage action. Returns the updated entry
  * or null if the id is unknown.
@@ -221,13 +248,6 @@ export async function updateLeadStatus(
   return entry;
 }
 
-/** Display labels for the UI. */
-export const KIND_LABELS: Record<LeadKind, string> = {
-  request_demo: "Request demo",
-  pilot_application: "Pilot application",
-  waitlist: "Waitlist",
-  contact: "Contact",
-};
 
 export const STATUS_INTENT: Record<
   LeadStatus,

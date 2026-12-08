@@ -8,7 +8,7 @@
  *
  * H3 changes exactly ONE thing: the catch branch of isJtiRevoked when Redis is
  * unavailable. This script exercises that path deterministically — getRedis()
- * throws when Redis is unconfigured — across REVOCATION_FAIL_CLOSED on/off.
+ * throws when Redis is unconfigured — across REVOCATION_FAIL_CLOSED (default closed; only "false" opens).
  *
  * Coverage vs the approved requirement:
  *   - normal request (Redis unavailable, default)         → cases 1,2,6
@@ -38,29 +38,29 @@ function check(name: string, cond: boolean): void {
 async function run(): Promise<void> {
   const { isJtiRevoked } = await import("./lib/token-store");
 
-  // 1. Default (flag unset): fail OPEN — not revoked. Backward-compatible.
+  // 1. Default (flag unset): fail CLOSED (matches the Go API).
   delete process.env.REVOCATION_FAIL_CLOSED;
-  check("default (unset) → fail-open (false)", (await isJtiRevoked("jti-x")) === false);
+  check("default (unset) → fail-closed (true)", (await isJtiRevoked("jti-x")) === true);
 
   // 2. Flag explicitly "false": fail OPEN.
   process.env.REVOCATION_FAIL_CLOSED = "false";
   check('flag "false" → fail-open (false)', (await isJtiRevoked("jti-x")) === false);
 
-  // 3. Flag "true": fail CLOSED — un-checkable token treated as revoked.
+  // 3. Flag "true": fail CLOSED (same as default).
   process.env.REVOCATION_FAIL_CLOSED = "true";
   check('flag "true" → fail-closed (true)', (await isJtiRevoked("jti-x")) === true);
 
-  // 4. Strict parse: wrong case must NOT enable fail-closed (no silent weakening).
+  // 4. Strict parse: only exact "false" opens; wrong case stays closed.
   process.env.REVOCATION_FAIL_CLOSED = "TRUE";
-  check('flag "TRUE" (wrong case) → stays fail-open (false)', (await isJtiRevoked("jti-x")) === false);
+  check('flag "TRUE" (wrong case) → stays fail-closed (true)', (await isJtiRevoked("jti-x")) === true);
 
-  // 5. Strict parse: "1" is not "true".
+  // 5. Strict parse: "1" is not "false".
   process.env.REVOCATION_FAIL_CLOSED = "1";
-  check('flag "1" → stays fail-open (false)', (await isJtiRevoked("jti-x")) === false);
+  check('flag "1" → stays fail-closed (true)', (await isJtiRevoked("jti-x")) === true);
 
-  // 6. Toggle back to unset restores fail-open (no sticky module state).
+  // 6. Toggle back to unset restores fail-closed (no sticky module state).
   delete process.env.REVOCATION_FAIL_CLOSED;
-  check("toggle back to unset → fail-open (false)", (await isJtiRevoked("jti-x")) === false);
+  check("toggle back to unset → fail-closed (true)", (await isJtiRevoked("jti-x")) === true);
 
   // 7. Race/concurrency: isJtiRevoked is a stateless read of env + Redis; no
   //    shared mutable state, so concurrent calls are consistent.

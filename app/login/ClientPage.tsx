@@ -2,17 +2,14 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, Suspense } from "react";
+import { useEffect, useState, Suspense } from "react";
+import { shouldTryResume, tryRefreshOnce } from "@/lib/session-refresh";
 import { AUTH_INPUT, AUTH_INPUT_CENTER, AUTH_SUBMIT } from "@/app/components/ui/authStyles";
+import { loginErrorMessage } from "@/lib/login-messages";
+import { safeNext } from "@/lib/safe-next"; // same-origin post-login redirect only
+import { normalizeOtpInput, isSubmittableCode, OTP_NOT_DIGITS_HINT } from "@/lib/otp-input";
+import { formatRecoveryTyping, isSubmittableRecovery, normalizeRecoveryInput } from "@/lib/recovery-code";
 
-// Allow only same-origin absolute paths. Blocks "//evil.com", "/\evil.com",
-// "http://…", and any other attempt to break out of the app origin.
-function safeNext(raw: string | null): string {
-  if (!raw) return "/dashboard";
-  if (!raw.startsWith("/")) return "/dashboard";
-  if (raw.startsWith("//") || raw.startsWith("/\\")) return "/dashboard";
-  return raw;
-}
 
 function LoginForm() {
   const router = useRouter();
@@ -20,11 +17,28 @@ function LoginForm() {
   const next = safeNext(params.get("next"));
   const expired = params.get("expired") === "1";
   const deleted = params.get("deleted") === "1";
+  // Set by Account security after an enrolment that had to end the session: sign in again with a code.
+  const enrolled = params.get("mfa") === "enrolled";
+  // Set after new recovery codes were made: every session was ended on purpose.
+  const recoveryMade = params.get("mfa") === "recovery";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mfaCode, setMfaCode] = useState("");
+  const [codeHint, setCodeHint] = useState<string | null>(null);
   const [showMfa, setShowMfa] = useState(false);
+  const [useRecovery, setUseRecovery] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState("");
+
+  function onCodeChange(raw: string) {
+    const r = normalizeOtpInput(raw);
+    if (r.ok) {
+      setMfaCode(r.value);
+      setCodeHint(null);
+    } else {
+      setCodeHint(OTP_NOT_DIGITS_HINT); // keep the previous value; a pasted key or text is never submitted
+    }
+  }
   const [error, setError] = useState<string | null>(
     expired
       ? "Your session expired. Please sign in again."
@@ -33,30 +47,63 @@ function LoginForm() {
         : null,
   );
   const [loading, setLoading] = useState(false);
+  // AUD-12: middleware sends an expired session here with ?next=. The refresh cookie is scoped to /api/auth, so
+  // only this page can use it: try one refresh and, if the 7-day session is still good, go straight back.
+  const [resuming, setResuming] = useState(() => shouldTryResume(params));
+  useEffect(() => {
+    if (!resuming) return;
+    let cancelled = false;
+    void tryRefreshOnce().then((ok) => {
+      if (cancelled) return;
+      if (ok) router.replace(next);
+      else setResuming(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [resuming, router, next]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (showMfa && useRecovery && !isSubmittableRecovery(recoveryCode)) {
+      setCodeHint("A recovery code is 12 letters and numbers, for example ABCD-EFGH-JKLM.");
+      return;
+    }
+    if (showMfa && !useRecovery && !isSubmittableCode(mfaCode)) {
+      setCodeHint(OTP_NOT_DIGITS_HINT);
+      return;
+    }
     setError(null);
     setLoading(true);
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(showMfa ? { email, password, mfaCode } : { email, password }),
+        body: JSON.stringify(
+          showMfa
+            ? useRecovery
+              ? { email, password, recoveryCode: normalizeRecoveryInput(recoveryCode) }
+              : { email, password, mfaCode }
+            : { email, password },
+        ),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(body?.error || "Invalid credentials");
+        setError(loginErrorMessage(body?.error, res.headers.get("Retry-After")));
+        if (showMfa) { setMfaCode(""); setRecoveryCode(""); } // a refused code is spent or wrong either way; ask for the current one
         setLoading(false);
         return;
       }
       if (body.mfa_required) {
+        // The server decides: only it knows the account has two-step sign-in. No session exists yet.
         setShowMfa(true);
+        setMfaCode("");
         setError(null);
         setLoading(false);
         return;
       }
-      router.push(next);
+      // After a recovery code the phone is probably gone: go straight to making a fresh set instead of the dashboard.
+      router.push(useRecovery ? "/dashboard/account/security?recovery=used" : next);
       router.refresh();
     } catch {
       setError("Network error. Please try again.");
@@ -66,24 +113,65 @@ function LoginForm() {
 
   if (showMfa) {
     return (
-      <form onSubmit={onSubmit} className="space-y-4" noValidate>
+      <form onSubmit={onSubmit} className="space-y-4" noValidate aria-labelledby="mfa-heading">
+        <div>
+          <h2 id="mfa-heading" className="text-sm font-semibold text-zinc-100">Two-step sign-in</h2>
+          <p className="mt-1 text-xs text-zinc-400">
+            Open your authenticator app (for example Google Authenticator) and enter the 6-digit code shown for
+            Tricognita.
+          </p>
+        </div>
+        {useRecovery ? (
+          <div>
+            <label htmlFor="recoveryCode" className="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">
+              Recovery code
+            </label>
+            <input
+              id="recoveryCode"
+              name="recovery-code"
+              type="text"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              maxLength={14}
+              required
+              autoFocus
+              value={recoveryCode}
+              onChange={(e) => { setRecoveryCode(formatRecoveryTyping(e.target.value)); setCodeHint(null); }}
+              aria-describedby={codeHint ? "mfaCode-hint" : undefined}
+              aria-invalid={codeHint ? true : undefined}
+              className={AUTH_INPUT_CENTER}
+              placeholder="ABCD-EFGH-JKLM"
+            />
+            {codeHint && <p id="mfaCode-hint" className="mt-2 text-xs text-amber-300">{codeHint}</p>}
+          </div>
+        ) : (
         <div>
           <label htmlFor="mfaCode" className="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">
-            Authenticator Code
+            Authenticator code
           </label>
           <input
             id="mfaCode"
+            name="one-time-code"
             type="text"
             inputMode="numeric"
-            pattern="[0-9]*"
-            maxLength={6}
+            autoComplete="one-time-code"
+            pattern="[0-9]{6}"
+            maxLength={7 /* allows "123 456" to be pasted; normalised to 6 digits */}
             required
+            autoFocus
             value={mfaCode}
-            onChange={(e) => setMfaCode(e.target.value)}
+            onChange={(e) => onCodeChange(e.target.value)}
+            aria-describedby={codeHint ? "mfaCode-hint" : undefined}
+            aria-invalid={codeHint ? true : undefined}
             className={AUTH_INPUT_CENTER}
             placeholder="000000"
           />
+          {codeHint && (
+            <p id="mfaCode-hint" className="mt-2 text-xs text-amber-300">{codeHint}</p>
+          )}
         </div>
+        )}
         {error && (
           <div role="alert" className="rounded-lg border border-red-800/60 bg-red-950/40 px-3 py-2 text-xs text-red-300">
             {error}
@@ -91,14 +179,24 @@ function LoginForm() {
         )}
         <button
           type="submit"
-          disabled={loading || mfaCode.length !== 6}
+          disabled={loading || (useRecovery ? !isSubmittableRecovery(recoveryCode) : !isSubmittableCode(mfaCode))}
           className={AUTH_SUBMIT}
         >
           {loading ? "Verifying…" : "Verify"}
         </button>
         <button
           type="button"
-          onClick={() => setShowMfa(false)}
+          onClick={() => { setUseRecovery((v) => !v); setMfaCode(""); setRecoveryCode(""); setCodeHint(null); setError(null); }}
+          className="w-full text-xs text-zinc-300 underline hover:text-zinc-100"
+        >
+          {useRecovery ? "Use my authenticator app instead" : "Lost your phone? Use a recovery code"}
+        </button>
+        <p className="text-[11px] text-zinc-500">
+          No recovery codes either? Ask an administrator of your organisation to reset your two-step sign-in.
+        </p>
+        <button
+          type="button"
+          onClick={() => { setShowMfa(false); setUseRecovery(false); setMfaCode(""); setRecoveryCode(""); setCodeHint(null); setError(null); }}
           className="w-full text-xs text-zinc-500 hover:text-zinc-400 mt-2"
         >
           Back to login
@@ -107,8 +205,26 @@ function LoginForm() {
     );
   }
 
+  if (resuming) {
+    return (
+      <p role="status" className="text-sm text-zinc-400">
+        Resuming your session…
+      </p>
+    );
+  }
+
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
+      {enrolled && !error && (
+        <div role="status" className="rounded-lg border border-emerald-800/60 bg-emerald-950/40 px-3 py-2 text-xs text-emerald-300">
+          Two-step sign-in is on. Sign in again: you will be asked for a code from your authenticator app.
+        </div>
+      )}
+      {recoveryMade && !error && (
+        <div role="status" className="rounded-lg border border-emerald-800/60 bg-emerald-950/40 px-3 py-2 text-xs text-emerald-300">
+          New recovery codes are ready and you were signed out everywhere. Sign in again with your password and a code.
+        </div>
+      )}
       <div>
         <label htmlFor="email" className="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">
           Work Email
@@ -201,7 +317,7 @@ export default function LoginPage() {
             </span>
             <h1 className="text-2xl font-bold text-zinc-50">Welcome back</h1>
             <p className="mt-2 text-sm text-zinc-400">
-              Sign in to access the ARIA control plane.
+              Sign in to access the Tricognita control plane.
             </p>
           </div>
 
@@ -212,7 +328,7 @@ export default function LoginPage() {
           </div>
 
           <p className="mt-6 text-center text-[11px] text-zinc-600">
-            Protected by JIT-signed sessions · SOC 2 Type II · ISO 27001
+            Protected by signed sessions · Multi-factor authentication supported
           </p>
         </div>
       </main>
