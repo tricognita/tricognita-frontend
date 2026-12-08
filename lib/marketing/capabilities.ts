@@ -21,13 +21,10 @@
  */
 
 /* ── Product naming ─────────────────────────────────────────────────────────
- * Founder decision, 2026-09-25: the public product name is ARIA. It names the
- * E1 cloud-control product only (evaluation, approved bounded remediation, fix
- * tracking, verification, scheduled re-checks and drift, signed evidence,
- * closure records). It never refers to the separate internal incident-response
- * engine, which stays unpublished. Pages render the name from here only.
- * Trademark clearance is not recorded as complete. */
-export const PRODUCT_DISPLAY_NAME = "ARIA";
+ * Founder directive, 2026-12-08: unify customer-facing branding under the
+ * Tricognita identity (superseding 2026-09-25 interim "ARIA" sub-brand). Pages
+ * render the name from here only. */
+export const PRODUCT_DISPLAY_NAME = "Tricognita Cloud";
 export const PRODUCT_NAME_TRADEMARK_CLEARED = false;
 /** What the product does, in one line. */
 export const PRODUCT_DESCRIPTOR = "Cloud control assessment, verification and evidence";

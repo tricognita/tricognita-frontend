@@ -185,6 +185,6 @@ test("service pages link only to real pages and do not duplicate /product", () =
   assert.ok(!/CapabilityList|sample-record|VerificationPanel|EvidenceChain|STAGES|LIFECYCLE/.test(COMPONENT), "service pages repeat product content");
   const aria = COMPONENT.slice(COMPONENT.indexOf('id="aria"'), COMPONENT.indexOf('id="coverage"'));
   assert.ok(aria.length > 0 && aria.length < 2600, `the product section is ${aria.length} characters`);
-  assert.equal(PRODUCT_DISPLAY_NAME, "ARIA");
+  assert.equal(PRODUCT_DISPLAY_NAME, "Tricognita Cloud");
   assert.equal(SERVICES.filter((s) => (SERVICE_PAGE_IDS as readonly string[]).includes(s.id)).length, 9);
 });

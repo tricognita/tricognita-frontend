@@ -175,7 +175,7 @@ test("founder facts are exactly the approved title and credentials", () => {
 });
 
 test("the public product name is ARIA, from config only", () => {
-  assert.equal(PRODUCT_DISPLAY_NAME, "ARIA");
+  assert.equal(PRODUCT_DISPLAY_NAME, "Tricognita Cloud");
   // Clearance is tracked separately from the founder's naming decision.
   assert.equal(typeof PRODUCT_NAME_TRADEMARK_CLEARED, "boolean");
   assert.ok(homeCode.includes("PRODUCT_DISPLAY_NAME"));
@@ -935,7 +935,7 @@ test("no public marketing page publishes gate names or prohibited positioning", 
     const code = strip(readFileSync(f, "utf8"));
     for (const re of banned) assert.ok(!re.test(code), `${f.replace(process.cwd(), "")} matches ${re}`);
   }
-  assert.equal(PRODUCT_DISPLAY_NAME, "ARIA");
+  assert.equal(PRODUCT_DISPLAY_NAME, "Tricognita Cloud");
   if (!GATES_PASSED.includes("G-GCP")) {
     assert.notEqual(cloudById("gcp").servicesState, "available");
     assert.notEqual(renderedState(capabilityById("evaluation-gcp")!), "available");
