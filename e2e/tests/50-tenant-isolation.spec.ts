@@ -36,7 +36,7 @@ test.describe("A6 tenant isolation", () => {
     const statuses: Record<string, number> = {};
     statuses.patchRole = (await a.c.patch(`/api/auth/users/${idB}`, { data: { role: "ADMIN" } })).status();
     statuses.disable = (await a.c.patch(`/api/auth/users/${idB}`, { data: { status: "deactivated" } })).status();
-    statuses.reset = (await a.c.post("/api/auth/admin-reset-password", { data: { userId: idB, tempPassword: "Attacker-Temp-Pw-1234" } })).status();
+    statuses.reset = (await a.c.post("/api/auth/admin-reset-password", { data: { userId: idB, tempPassword: "Attacker-Temp-Pw-1234" } })).status(); // gitleaks:allow
     statuses.remove = (await a.c.delete(`/api/auth/users/${idB}`)).status();
     statuses.inviteIntoB = (await a.c.post("/api/auth/users", { data: { email: "intruder@globex.e2e.test", name: "Intruder", role: "ADMIN", tenantId: TENANT_B.slug } })).status();
     for (const k of ["patchRole", "disable", "reset", "remove"]) expect([403, 404], `${k} -> ${statuses[k]}`).toContain(statuses[k]);
