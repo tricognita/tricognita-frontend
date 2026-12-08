@@ -317,7 +317,7 @@ export default function LoginPage() {
             </span>
             <h1 className="text-2xl font-bold text-zinc-50">Welcome back</h1>
             <p className="mt-2 text-sm text-zinc-400">
-              Sign in to access the ARIA control plane.
+              Sign in to access the Tricognita control plane.
             </p>
           </div>
 
