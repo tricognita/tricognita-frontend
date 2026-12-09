@@ -30,3 +30,12 @@ test("each of these handlers also refuses a non-platform tenant itself (defence 
     assert.ok(/tenantId\s*!==\s*PLATFORM_TENANT/.test(src), `${f} compares the session tenant`);
   }
 });
+
+test("the legacy /api/export never reads a report from the server's disk and points at the live exports", () => {
+  const src = readFileSync(join(ROOT, "app/api/export/route.ts"), "utf8");
+  assert.ok(!/from "fs"|readFile|FLEET-EXECUTIVE-REPORT/.test(src), "app/api/export reads a file that a serverless bundle does not have");
+  assert.ok(/status:\s*410/.test(src), "app/api/export does not answer 410 Gone");
+  for (const live of ["/dashboard/reports", "/api/reports/{id}/download", "/api/scans/{id}/export"]) {
+    assert.ok(src.includes(live), `app/api/export does not point at ${live}`);
+  }
+});

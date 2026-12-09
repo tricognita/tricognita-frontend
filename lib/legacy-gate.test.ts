@@ -55,6 +55,12 @@ test("sub-paths and trailing slashes of a gated route are gated; lookalikes are 
   assert.deepEqual(legacyDecision("/dashboard/compliance/x"), { kind: "redirect", to: "/dashboard/controls" });
 });
 
+test("the bare /dashboard/evidence URL lands on the live evidence screen, not the unavailable page", () => {
+  assert.deepEqual(legacyDecision("/dashboard/evidence"), { kind: "redirect", to: "/dashboard/reports/evidence" });
+  assert.deepEqual(legacyDecision("/dashboard/evidence/"), { kind: "redirect", to: "/dashboard/reports/evidence" });
+  assert.equal(legacyDecision("/dashboard/evidencex").kind, "unavailable");
+});
+
 test("product pages and the front door pass", () => {
   for (const r of ["/dashboard", "/dashboard/overview", "/dashboard/controls/c-1", "/dashboard/findings/f1", "/dashboard/reports/evidence", "/dashboard/account/security", "/dashboard/admin/users", "/dashboard/alert-deliveries", "/dashboard/beta-unavailable"]) {
     assert.equal(legacyDecision(r).kind, "allow", r);

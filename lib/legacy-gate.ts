@@ -44,6 +44,8 @@ export const LEGACY_REDIRECTS: Readonly<Record<string, string>> = {
   "/dashboard/audit-trail-legacy": "/dashboard/audit-trail",
   "/dashboard/credentials": "/dashboard/cloud-accounts",
   "/dashboard/exports": "/dashboard/reports",
+  // No page of its own: a guessed or bookmarked URL for the evidence screen.
+  "/dashboard/evidence": "/dashboard/reports/evidence",
   "/dashboard/users": "/dashboard/admin/users",
   "/dashboard/settings": "/dashboard/admin/settings",
   "/dashboard/alert-routes": "/dashboard/admin/alert-routes",
