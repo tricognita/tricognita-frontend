@@ -66,6 +66,20 @@ test.describe.serial("TRI-UX-GAPS-01 on staging", () => {
       await u.client.dispose();
     }
     await c.dispose();
+    // Privileged roles are sent to MFA enrolment before any other page (C4): enrol where the server asks for it.
+    for (const key of ["secops", "viewer"] as const) {
+      const w = cr[key]!;
+      if (w.mfaSecret) continue;
+      const u = await newClient();
+      const l = await login(u, w.email, w.password);
+      expect(l.status, `${key} sign-in`).toBe(200);
+      if (l.body.mfa_enrol_required) {
+        w.mfaSecret = await enrolMfa(u);
+        save(cr);
+      }
+      test.info().annotations.push({ type: "mfa", description: `${key}: enrolment required=${Boolean(l.body.mfa_enrol_required)}` });
+      await u.dispose();
+    }
   });
 
   for (const key of ["admin", "secops", "viewer"] as const) {
