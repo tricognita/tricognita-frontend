@@ -42,6 +42,7 @@ import {
   primaryId,
   reasonText,
   summaryRows,
+  resultUnitsNote,
   type CoverageEntry,
   type ResultFilters,
   type ResultsPage,
@@ -316,6 +317,8 @@ function ScanProgress({ scan, note }: { scan: Scan; note: string | null }) {
 }
 
 function ScanSummaryCards({ scan }: { scan: Scan }) {
+  // Same SWR key as the Coverage tab, so this is one shared request; the note degrades to the results-only wording.
+  const cov = useSWR(`scan-coverage:${scan.id}`, () => fetchCoverage(scan.id), { revalidateOnFocus: false, shouldRetryOnError: false });
   if (!scan.summary) return null;
   const rows = summaryRows(scan.summary);
   const clean = isCleanPass(scan.summary);
@@ -326,6 +329,7 @@ function ScanSummaryCards({ scan }: { scan: Scan }) {
           <KPI key={r.verdict} label={r.label} value={r.count} intent={r.count > 0 ? r.intent : "neutral"} />
         ))}
       </div>
+      <p className="text-[var(--text-xs)] text-[var(--fg-muted)]">{resultUnitsNote(scan.summary, cov.data ?? null)}</p>
       <p className="text-[var(--text-xs)] text-[var(--fg-muted)]">
         {clean
           ? "Every expected check ran and passed."
@@ -662,7 +666,7 @@ function CoveragePanel({ scanId }: { scanId: string }) {
   return (
     <VStack gap="md">
       <p className="text-[var(--text-sm)] text-[var(--fg)]">
-        {c.expected} checks were expected for this account.{" "}
+        {c.expected} checks were expected for this account. Coverage counts checks; the Results tab counts results (one per check per resource).{" "}
         {notRun > 0
           ? `${notRun} of them have no result (not assessed or error); each says why below.`
           : "Every expected check produced a result."}

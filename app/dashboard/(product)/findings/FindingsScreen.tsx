@@ -58,7 +58,7 @@ export function FindingsScreen() {
     <VStack gap="lg">
       <PageHeader
         title="Findings"
-        description="Each finding is one resource failing one control, with the steps that resolve it."
+        description="Each finding is one resource failing one control, with the steps that resolve it. This is not the scan result count: a scan counts every check on every resource."
         meta={
           findings.data ? (
             <span>

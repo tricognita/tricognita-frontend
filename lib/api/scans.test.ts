@@ -17,6 +17,7 @@ import {
   fetchScans,
   guardCsv,
   isCleanPass,
+  resultUnitsNote,
   isScansNotEnabled,
   parseCsv,
   pollScan,
@@ -344,4 +345,13 @@ test("export: an expired session (401) is refreshed once and the export retried;
   }) as typeof fetch;
   await assert.rejects(() => exportScan(SCAN_ID, "csv"), (e: ApiError) => e.status === 403);
   assert.deepEqual(calls, [`/api/scans/${SCAN_ID}/export?format=csv`]);
+});
+
+test("resultUnitsNote says results are per check per resource and contrasts coverage checks", () => {
+  const s = { pass: 53, fail: 125, notAssessed: 133, error: 0, muted: 0, manual: 5 };
+  const n = resultUnitsNote(s, { counts: { fail: 58 }, expected: 210 });
+  assert.match(n, /316 results in total/);
+  assert.match(n, /210 checks expected, 58 with at least one failed result/);
+  assert.doesNotMatch(resultUnitsNote(s, null), /Coverage tab/);
+  assert.match(resultUnitsNote({ ...s, pass: 1, fail: 0, notAssessed: 0, manual: 0 }, null), /1 result in total/);
 });

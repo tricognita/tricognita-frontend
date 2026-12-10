@@ -181,7 +181,7 @@ export function OverviewScreen() {
       <Section
         eyebrow="Current state"
         title="Controls"
-        description="Every control in your baseline, by its result at the last verification."
+        description="Every control in your baseline, by its result at the last verification. A control is a normalized requirement that maps to one or more engine checks, so these counts differ from scan results and findings."
       >
         <SectionBody
           query={controls}

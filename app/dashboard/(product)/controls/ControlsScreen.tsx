@@ -26,7 +26,7 @@ export function ControlsScreen() {
     <VStack gap="lg">
       <PageHeader
         title="Controls"
-        description="The cloud security controls Tricognita verifies for you, and whether each one holds right now."
+        description="The cloud security controls Tricognita verifies for you, and whether each one holds right now. Controls are Tricognita's normalized requirements; each maps to one or more engine checks, so control counts differ from scan result and check counts."
         meta={
           controls.data ? (
             <span>

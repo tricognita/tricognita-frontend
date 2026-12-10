@@ -459,6 +459,18 @@ export function summaryRows(s: ScanSummary): Array<{ verdict: Verdict; label: st
   return rows.map(([v, count]) => ({ verdict: v, label: VERDICT_DISPLAY[v].label, count, intent: VERDICT_DISPLAY[v].intent }));
 }
 
+/** Plain-language unit note for the scan result cards: they count results (one per check per resource), not checks. */
+export function resultUnitsNote(s: ScanSummary, cov: Pick<Coverage, "counts" | "expected"> | null): string {
+  const results = s.pass + s.fail + s.muted + s.error + s.notAssessed + s.manual;
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  let t = `These cards count results: one per check per resource (${plural(results, "result")} in total), so one check can account for many results.`;
+  if (cov && cov.expected > 0) {
+    const f = cov.counts.fail ?? 0;
+    t += ` The Coverage tab counts checks instead: ${plural(cov.expected, "check")} expected, ${f} with at least one failed result.`;
+  }
+  return t;
+}
+
 /** True only when every check that was expected actually ran and passed. A summary with no rows is not clean. */
 export function isCleanPass(s: ScanSummary | null): boolean {
   if (!s) return false;
