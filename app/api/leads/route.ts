@@ -87,6 +87,15 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
+  // Over-long fields are rejected, never silently truncated (same rule as lib/lead-guard.ts; acceptance LF-D1).
+  const limits: [unknown, number][] = [
+    [body.name, MAX_NAME_LEN], [body.email, MAX_FIELD_LEN], [body.company, MAX_FIELD_LEN],
+    [body.role, MAX_FIELD_LEN], [body.use_case, MAX_TEXT_LEN],
+  ];
+  if (limits.some(([v, max]) => typeof v === "string" && v.trim().length > max)) {
+    return Response.json({ error: "too_long", message: "One of the fields is too long." }, { status: 400 });
+  }
+
   // Required: name + email.
   const name = sanitizeShort(body.name, MAX_NAME_LEN);
   const email = sanitizeShort(body.email, MAX_FIELD_LEN)?.toLowerCase();

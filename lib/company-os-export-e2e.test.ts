@@ -124,3 +124,13 @@ test("store down after a successful authentication: 503, not an empty list", asy
 });
 
 test.after(() => { globalThis.fetch = realFetch; });
+
+test("an over-long enquiry field is rejected with 400 before anything is stored (acceptance LF-D1)", async () => {
+  for (const [field, len] of [["use_case", 2001], ["company", 201], ["name", 121]] as const) {
+    const res = await submit({ kind: "scoping_call", name: "Oversize Synthetic", email: "oversize@example.invalid", [field]: "x".repeat(len) });
+    assert.equal(res.status, 400, field);
+    assert.equal((await res.json()).error, "too_long", field);
+  }
+  const ok = await submit({ kind: "scoping_call", name: "Limit Synthetic", email: "limit@example.invalid", use_case: "x".repeat(2000) });
+  assert.ok(ok.status < 300, "a field exactly at the limit is still accepted");
+});
