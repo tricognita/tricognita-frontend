@@ -10,6 +10,7 @@
 /api/admin/ops	GET=ADMIN	POST=ADMIN	PLATFORM
 /api/admin/pilot-health	GET=ADMIN	POST=ADMIN	PLATFORM
 /api/admin/platform	GET=ADMIN	POST=ADMIN	PLATFORM
+/api/admin/platform/setup-link	GET=ADMIN	POST=ADMIN	PLATFORM
 /api/admin/platform/tenants	GET=ADMIN	POST=ADMIN	PLATFORM
 /api/admin/webhook-drain	GET=ADMIN	POST=ADMIN	PLATFORM
 /api/admin/webhooks	GET=ADMIN	POST=ADMIN	PLATFORM
@@ -66,6 +67,7 @@
 /api/auth/refresh	GET=public	POST=public
 /api/auth/register	GET=public	POST=public
 /api/auth/reset-password	GET=any	POST=any
+/api/auth/setup-password	GET=public	POST=public
 /api/auth/users	GET=ADMIN	POST=ADMIN
 /api/auth/users/x	GET=ADMIN	POST=ADMIN
 /api/cloud-accounts	GET=roles(10)	POST=roles(10)

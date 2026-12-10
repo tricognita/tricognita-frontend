@@ -22,6 +22,9 @@ export const PUBLIC_API = [
   "/api/auth/login",
   "/api/auth/register",
   "/api/auth/logout",
+  // First-admin activation: the one-time emailed token is the credential. The Origin allow-list still runs first
+  // (CSRF); the handler rate-limits by address and answers one generic error for any bad token.
+  "/api/auth/setup-password",
   // Refresh runs when the 15-minute access cookie has EXPIRED (it is gone from the browser), so it cannot
   // require a session cookie at the edge. The route authenticates itself: signed refresh token, present in
   // the Redis store (rotation / replay detection), account re-read from Go. The cookie is path-scoped and

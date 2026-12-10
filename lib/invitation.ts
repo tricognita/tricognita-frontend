@@ -66,3 +66,37 @@ export async function deliverInvitation(input: InviteInput, deps: { env: Env; se
     return { status: "failed", reason: "email_send_failed", link };
   }
 }
+
+export interface SetupLinkInput { name: string; email: string; token: string; sentBy: string }
+export interface SetupLinkOutcome extends InvitationOutcome {
+  /** The one-time setup link, present ONLY when the email did not go out, so the platform admin can hand it over. */
+  setupLink?: string;
+}
+
+/**
+ * First-admin activation: email the one-time link that lets an invited user choose their first password. The link
+ * carries a single-use token that expires in 72 hours; it is shown to the caller only when delivery did not succeed.
+ * It never throws and never logs the link.
+ */
+export async function deliverSetupLink(input: SetupLinkInput, deps: { env: Env; send: SendEmail }): Promise<SetupLinkOutcome> {
+  const base = resolveAppBaseUrl(deps.env);
+  if (!base.ok) return { status: "not_configured", reason: base.reason };
+  const setupLink = `${base.url}/setup-password?token=${encodeURIComponent(input.token)}`;
+  try {
+    const r = await deps.send({
+      from: INVITE_FROM,
+      to: [input.email],
+      subject: "[Tricognita] Set your Tricognita password",
+      text:
+        `Hi ${input.name},\n\n${input.sentBy} sent you a link to set your Tricognita password.\n\n` +
+        `Open ${setupLink}\n\n` +
+        `The link works once and expires in 72 hours. After you choose a password you sign in at ${base.url}/login, ` +
+        `and administrators are asked to set up two-step sign-in on first sign-in.\n\n` +
+        `If you were not expecting this, you can ignore this message; nothing changes until the link is used.`,
+    });
+    if (r.ok) return { status: "sent" };
+    return { status: r.reason === "not_configured" ? "not_configured" : "failed", reason: r.reason === "not_configured" ? "email_not_configured" : "email_send_failed", setupLink };
+  } catch {
+    return { status: "failed", reason: "email_send_failed", setupLink };
+  }
+}

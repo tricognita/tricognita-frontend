@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 const src = readFileSync(new URL("./users-go.ts", import.meta.url), "utf8");
 
 test("identity client always attaches acting headers", () => {
-  assert.match(src, /const acting = await actingHeaders\(opts\.authn === true\)/);
+  assert.match(src, /const acting = opts\.anonymous === true \? \{\} : await actingHeaders\(opts\.authn === true\)/);
   assert.match(src, /\.\.\.acting,/);
 });
 
@@ -15,6 +15,9 @@ test("only touchLogin is a pre-session (authn) call; the forced password change 
   assert.equal(authnCalls.length, 1);
   assert.match(src, /user\/login", \{ email \}, \{ authn: true \}/);
   assert.doesNotMatch(src, /mode: "complete_reset"[^\n]*authn/);
+  // the only session-less call is the one-time-token redemption; nothing else may opt out of the acting token
+  assert.equal((src.match(/\{ anonymous: true \}/g) ?? []).length, 1);
+  assert.match(src, /"setup-password", \{ token, password \}, \{ anonymous: true \}/);
 });
 
 test("acting tenant and role come from the verified session cookie, not from request input", () => {

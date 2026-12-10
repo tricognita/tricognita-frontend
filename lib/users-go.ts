@@ -80,11 +80,12 @@ async function call(
   method: "GET" | "POST",
   path: string,
   body?: unknown,
-  opts: { authn?: boolean } = {},
+  opts: { authn?: boolean; anonymous?: boolean } = {},
 ): Promise<{ status: number; data: Record<string, unknown> | null }> {
   const key = process.env.INTERNAL_SERVICE_KEY;
   if (!key) throw new IdentityUnavailableError("INTERNAL_SERVICE_KEY not configured");
-  const acting = await actingHeaders(opts.authn === true);
+  // anonymous: the one-time setup token is the credential (completeSetupPassword); Go reads no acting token there.
+  const acting = opts.anonymous === true ? {} : await actingHeaders(opts.authn === true);
   let res: Response;
   try {
     res = await fetch(`${GO_API}/api/internal/identity/${path}`, {
@@ -278,4 +279,30 @@ export async function mfaAdminDisable(id: string, actor: string): Promise<boolea
   if (status === 404) return false;
   // 5xx/transport already threw IdentityUnavailableError in call(); a 4xx is a refusal to surface.
   throw new Error(errCode(data));
+}
+
+/** Platform ADMIN only (Go refuses anyone else). Returns the raw one-time token ONCE; it is never stored here. */
+export async function mintSetupToken(target: { id?: string; email?: string }): Promise<
+  | { kind: "ok"; token: string; expiresAt: string; email: string; name: string; userId: string }
+  | { kind: "not_found" }
+  | { kind: "forbidden" }
+  | { kind: "not_awaiting_setup" }
+> {
+  const { status, data } = await call("POST", "user/setup-token", target);
+  if (status === 200 && typeof data?.token === "string") {
+    return { kind: "ok", token: data.token, expiresAt: String(data.expires_at ?? ""), email: String(data.email ?? ""), name: String(data.name ?? ""), userId: String(data.user_id ?? "") };
+  }
+  if (status === 404) return { kind: "not_found" };
+  if (status === 403 || status === 401) return { kind: "forbidden" };
+  if (status === 409) return { kind: "not_awaiting_setup" };
+  throw new IdentityUnavailableError(`setup token ${status}`);
+}
+
+/** No session: the one-time token is the credential. One generic refusal for every bad-token reason. */
+export async function completeSetupPassword(token: string, password: string): Promise<"ok" | "invalid_token" | "weak_password"> {
+  const { status, data } = await call("POST", "setup-password", { token, password }, { anonymous: true });
+  if (status === 200) return "ok";
+  if (status === 400 && errCode(data) === "weak_password") return "weak_password";
+  if (status === 400) return "invalid_token";
+  throw new IdentityUnavailableError(`setup password ${status}`);
 }
