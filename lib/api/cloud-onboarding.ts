@@ -66,6 +66,14 @@ export const BETA_CONNECT_PROVIDERS: readonly ConnectProvider[] = ["aws", "azure
 export const TIER2_CONNECT_PROVIDERS: readonly Tier2Provider[] = ["kubernetes", "oraclecloud", "alibabacloud", "openstack"];
 export const TIER3_CONNECT_PROVIDERS: readonly Tier3Provider[] = ["github", "m365", "cloudflare", "okta", "vercel", "googleworkspace"];
 
+/**
+ * Whether the Connect form offers AWS. Mirrors the API's ENABLE_AWS_PROVIDER on the same environment (set on
+ * staging only); the API still refuses AWS on its own when its flag is off, so this only un-hides the tab.
+ */
+export function awsConnectEnabled(flag = process.env.NEXT_PUBLIC_ENABLE_AWS_PROVIDER === "true"): boolean {
+  return flag;
+}
+
 export function visibleConnectProviders(
   tier2 = process.env.NEXT_PUBLIC_ENABLE_TIER2_PROVIDERS === "true",
   tier3 = process.env.NEXT_PUBLIC_ENABLE_TIER3_PROVIDERS === "true",

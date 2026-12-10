@@ -26,3 +26,10 @@ test("scan request validator and account adapter recognise all 13 providers", ()
   const bad = checkCreateBody(JSON.stringify({ cloud_account_id: id, engine: "prowler", provider: "evil_cloud" }));
   assert.equal(bad.ok, false);
 });
+
+test("AWS is offered in the Connect form only when the environment enables it (the API gate stays authoritative)", async () => {
+  const { awsConnectEnabled } = await import("./api/cloud-onboarding");
+  assert.equal(awsConnectEnabled(false), false);
+  assert.equal(awsConnectEnabled(true), true);
+  assert.equal(awsConnectEnabled(), process.env.NEXT_PUBLIC_ENABLE_AWS_PROVIDER === "true");
+});

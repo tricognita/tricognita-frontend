@@ -35,6 +35,7 @@ test.describe("exceptions and organisation settings are explicitly unavailable (
 
 test.describe("AWS is excluded from the beta (A10)", () => {
   test("the Connect form cannot connect AWS: the AWS tab is disabled and states it is unavailable in beta", async ({ browser }) => {
+    test.skip(process.env.NEXT_PUBLIC_ENABLE_AWS_PROVIDER === "true", "AWS is enabled on this environment (staging)");
     const { page } = await signedIn(browser, "adminA");
     await page.goto("/dashboard/cloud-accounts");
     await page.getByRole("button", { name: /connect an account/i }).first().click();

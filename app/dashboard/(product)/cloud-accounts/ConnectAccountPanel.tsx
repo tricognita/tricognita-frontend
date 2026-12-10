@@ -5,6 +5,7 @@ import { Button, Card, HStack, VStack } from "@/lib/ui";
 import {
   connectAccount,
   AWS_NOT_IN_BETA,
+  awsConnectEnabled,
   fetchAwsTrust,
   describeAssessment,
   runAssessment,
@@ -186,6 +187,7 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
   // Tier 2 / Tier 3 declarative form state
   const [tierFields, setTierFields] = useState<Record<string, string>>({});
   const providers = visibleConnectProviders();
+  const awsEnabled = awsConnectEnabled();
   const tierSpec = provider !== "aws" && provider !== "azure" && provider !== "gcp" ? TIER23_SPECS[provider] : null;
 
   useEffect(() => {
@@ -336,15 +338,17 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
               aria-selected={provider === p}
               variant={provider === p ? "secondary" : "ghost"}
               size="sm"
-              disabled={busy || p === "aws"}
+              disabled={busy || (p === "aws" && !awsEnabled)}
               onClick={() => {
-                if (p === "aws") return;
+                if (p === "aws" && !awsEnabled) return;
                 setProvider(p);
                 setStep({ kind: "idle" });
               }}
             >
               {p === "aws"
-                ? "AWS (unavailable in beta)"
+                ? awsEnabled
+                  ? "Amazon Web Services"
+                  : "AWS (unavailable in beta)"
                 : p === "azure"
                   ? "Microsoft Azure"
                   : p === "gcp"
