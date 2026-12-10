@@ -11,7 +11,9 @@ test("onboarding delegates credentials to the Azure-first product flow", () => {
   assert.doesNotMatch(page, /arn:aws|Security Admin|client_secret|will run|will email/i);
   const panel = read("app/dashboard/(product)/cloud-accounts/ConnectAccountPanel.tsx");
   assert.match(panel, /useState<Provider>\("azure"\)/);
-  assert.match(panel, /disabled=\{busy \|\| p === "aws"\}/);
+  // AWS stays disabled unless the environment enables it (staging only); the API gate remains authoritative.
+  assert.match(panel, /disabled=\{busy \|\| \(p === "aws" && !awsEnabled\)\}/);
+  assert.match(panel, /const awsEnabled = awsConnectEnabled\(\);/);
 });
 
 test("the attribution destination is discoverable and identifies the licence and adapted material", () => {
