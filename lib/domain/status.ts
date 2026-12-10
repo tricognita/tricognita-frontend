@@ -91,10 +91,11 @@ export type AccountConnection =
 /**
  * Whether a scan may be started on an account. PERMISSION_FAILURE means the account is readable but some controls
  * lack a permission; they come back Not assessed (never Passing), so scanning it is still honest and useful.
- * An unreadable (SCAN_FAILURE), disabled or never-verified account cannot be scanned.
+ * CONNECTING is a saved account whose role only the scan worker can verify (hosted AWS): the first scan is that
+ * verification, so it must be startable. An unreadable (SCAN_FAILURE) or disabled account cannot be scanned.
  */
 export function canStartScan(connection: AccountConnection): boolean {
-  return connection === "CONNECTED" || connection === "PERMISSION_FAILURE";
+  return connection === "CONNECTED" || connection === "PERMISSION_FAILURE" || connection === "CONNECTING";
 }
 
 export type ControlDomain =

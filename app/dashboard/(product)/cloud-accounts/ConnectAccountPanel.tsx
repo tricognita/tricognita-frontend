@@ -299,7 +299,9 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
         kind: "tested",
         ok: t.ok,
         id,
-        detail: t.ok
+        detail: t.ok && t.pendingVerification
+          ? `${t.message ?? "Saved."} Start a scan to verify it.`
+          : t.ok
           ? `Connected as ${t.identity ?? "the configured identity"}${t.accountId ? ` (${t.accountId})` : ""}.`
           : `Connection test failed: ${t.error ?? "no reason given"}`,
       });

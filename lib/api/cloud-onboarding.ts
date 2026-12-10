@@ -102,14 +102,17 @@ export interface ConnectionTest {
   error?: string;
   accountId?: string;
   identity?: string;
+  /** Saved, but only the first scan can verify it (hosted AWS role). Not a success claim. */
+  pendingVerification?: boolean;
+  message?: string;
 }
 
 export async function testConnection(id: string): Promise<ConnectionTest> {
-  const b = await apiPost<{ ok: boolean; error?: string; account_id?: string; identity?: string }>(
+  const b = await apiPost<{ ok: boolean; error?: string; account_id?: string; identity?: string; pending_verification?: boolean; message?: string }>(
     `/api/credentials/test/${encodeURIComponent(id)}`,
     "test this connection",
   );
-  return { ok: b.ok, error: b.error, accountId: b.account_id, identity: b.identity };
+  return { ok: b.ok, error: b.error, accountId: b.account_id, identity: b.identity, pendingVerification: b.pending_verification === true, message: b.message };
 }
 
 export interface AssessmentSummary {

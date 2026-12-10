@@ -8,6 +8,10 @@ test("a readable account can start a scan, even when some controls lack a permis
   assert.equal(canStartScan("PERMISSION_FAILURE"), true);
 });
 
-test("an unreadable, disabled or never-verified account cannot start a scan", () => {
-  for (const c of ["SCAN_FAILURE", "DISCONNECTED", "CONNECTING"] as const) assert.equal(canStartScan(c), false, c);
+test("a saved account awaiting its first verifying scan can start one (hosted AWS roles are verified by the scan)", () => {
+  assert.equal(canStartScan("CONNECTING"), true);
+});
+
+test("an unreadable or disabled account cannot start a scan", () => {
+  for (const c of ["SCAN_FAILURE", "DISCONNECTED"] as const) assert.equal(canStartScan(c), false, c);
 });
