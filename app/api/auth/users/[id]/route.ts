@@ -208,6 +208,8 @@ export async function PATCH(
       await setStatus(id, s);
     } catch (err) {
       if (err instanceof Error && err.message === "last_admin") return lastAdminResponse();
+      const refusal = identityRefusal(err);
+      if (refusal) return refusal;
       throw err;
     }
   }
@@ -216,6 +218,16 @@ export async function PATCH(
   const updated = await findById(id);
   if (!updated) return Response.json({ error: "not_found" }, { status: 404 });
   return Response.json({ user: sanitize(updated) });
+}
+
+/** A refusal from the identity service that an admin can understand: a clear 4xx, never a 500. Null = not one of those. */
+function identityRefusal(err: unknown): Response | null {
+  if (!(err instanceof Error)) return null;
+  if (err.message === "admin_required") return Response.json({ error: "admin_required" }, { status: 403 });
+  if (err.message === "invite_must_set_password" || err.message === "plan_managed_by_contract") {
+    return Response.json({ error: err.message }, { status: 409 });
+  }
+  return null;
 }
 
 // ── DELETE ────────────────────────────────────────────────────────────────────
@@ -242,6 +254,8 @@ export async function DELETE(
     return Response.json({ deleted: true });
   } catch (err) {
     if (err instanceof Error && err.message === "last_admin") return lastAdminResponse();
+    const refusal = identityRefusal(err);
+    if (refusal) return refusal;
     throw err;
   }
 }
