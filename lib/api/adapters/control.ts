@@ -151,7 +151,9 @@ export function toCloudAccount(dto: CloudAccountDTO): CloudAccount {
     // The backend sends a masked identifier or nothing at all; the product
     // never receives the full account number, so there is nothing to mask here.
     accountIdMasked: dto.accountIdMasked || "••••",
-    connection: oneOf(dto.connection, CONNECTIONS, "CONNECTING"),
+    // An unrecognised state must not fall back to a scannable one: CONNECTING would offer a scan on an account
+    // nobody can vouch for. SCAN_FAILURE is not scannable.
+    connection: oneOf(dto.connection, CONNECTIONS, "SCAN_FAILURE"),
     connectedAt: dto.connectedAt || undefined,
     lastVerifiedAt: dto.lastVerifiedAt || undefined,
     regions: dto.regions ?? [],

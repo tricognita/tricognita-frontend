@@ -12,6 +12,7 @@ import {
   toResource,
   toVerificationRun,
 } from "./control";
+import { canStartScan } from "../../domain/status";
 import type { ControlDTO, ControlResultDTO } from "../dto/control";
 
 function controlDTO(over: Partial<ControlDTO> = {}): ControlDTO {
@@ -143,5 +144,8 @@ test("a cloud account is never given a plausible-looking account number", () => 
   assert.deepEqual(a.regions, ["ap-south-1"]);
 
   const unknown = toCloudAccount({ id: "a", alias: "x", provider: "aws", connection: "WEIRD" });
-  assert.equal(unknown.connection, "CONNECTING", "an unknown connection is not reported as connected");
+  assert.equal(unknown.connection, "SCAN_FAILURE", "an unknown connection is not reported as connected");
+  assert.equal(canStartScan(unknown.connection), false, "an unknown connection is not scannable");
+  const missing = toCloudAccount({ id: "a", alias: "x", provider: "aws" } as never);
+  assert.equal(canStartScan(missing.connection), false, "a missing connection is not scannable");
 });
