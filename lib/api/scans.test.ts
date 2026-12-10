@@ -319,3 +319,29 @@ test("export: an API-supplied attribution survives the CSV guard and the JSON pa
   const out = await exportScan(SCAN_ID, "json");
   assert.equal(JSON.parse(out.text).attribution, attribution);
 });
+
+test("export: an expired session (401) is refreshed once and the export retried; a failed refresh or a 403 is not", async () => {
+  const calls: string[] = [];
+  let exportCalls = 0;
+  globalThis.fetch = (async (u: string | URL) => {
+    const url = String(u);
+    calls.push(url);
+    if (url === "/api/auth/refresh") return new Response("{}", { status: 200 });
+    exportCalls += 1;
+    return exportCalls === 1
+      ? new Response("{}", { status: 401 })
+      : new Response("check,title\r\nc1,ok\r\n", { status: 200, headers: { "Content-Type": "text/csv" } });
+  }) as typeof fetch;
+  const f = await exportScan(SCAN_ID, "csv");
+  assert.match(f.text, /c1,ok/);
+  assert.deepEqual(calls, [`/api/scans/${SCAN_ID}/export?format=csv`, "/api/auth/refresh", `/api/scans/${SCAN_ID}/export?format=csv`]);
+
+  // 403 is a real refusal: no refresh, no retry.
+  calls.length = 0;
+  globalThis.fetch = (async (u: string | URL) => {
+    calls.push(String(u));
+    return new Response("{}", { status: 403 });
+  }) as typeof fetch;
+  await assert.rejects(() => exportScan(SCAN_ID, "csv"), (e: ApiError) => e.status === 403);
+  assert.deepEqual(calls, [`/api/scans/${SCAN_ID}/export?format=csv`]);
+});

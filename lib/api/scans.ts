@@ -1,6 +1,7 @@
 import { isNotImplemented } from "@/lib/data/types";
 import { csvCell } from "@/lib/export-findings";
 import { ApiError, apiGet, apiSend } from "./client";
+import { tryRefreshOnce } from "@/lib/session-refresh";
 
 /**
  * Extended scans (INTEGRATION_CONTRACT.md sections 0b and 4): the browser's typed path to /api/scans and
@@ -683,9 +684,13 @@ export interface ScanExport {
 
 /** Downloads the server's export (all rows, no filter). An outage or an unreadable file is an error, never an empty file. */
 export async function exportScan(id: string, format: "csv" | "json"): Promise<ScanExport> {
+  const url = `/api/scans/${encodeURIComponent(id)}/export?format=${format}`;
   let res: Response;
   try {
-    res = await fetch(`/api/scans/${encodeURIComponent(id)}/export?format=${format}`, { credentials: "same-origin" });
+    res = await fetch(url, { credentials: "same-origin" });
+    // The 15-minute access token may have expired while the page stayed open: refresh once and retry.
+    // A 403 is a real refusal and is never retried.
+    if (res.status === 401 && (await tryRefreshOnce())) res = await fetch(url, { credentials: "same-origin" });
   } catch (cause) {
     throw new ApiError(0, `the export could not be reached: ${String(cause)}`);
   }

@@ -7,6 +7,7 @@ import { Badge, Button, Card, HStack, Skeleton, VStack } from "@/lib/ui";
 import { useCloudAccounts } from "@/lib/data";
 import { AWS_NOT_IN_BETA } from "@/lib/api/cloud-onboarding";
 import { ApiError } from "@/lib/api/client";
+import { canStartScan } from "@/lib/domain/status";
 import {
   ENGINE_DISPLAY_NAME,
   PROVIDER_STATUS_LABEL,
@@ -49,7 +50,7 @@ export function StartScanPanel({ onClose }: { onClose: () => void }) {
 
   const list = engines.data ?? [];
   const engine = list.find((e) => e.engine === engineName) ?? list[0];
-  const connected = (accounts.data ?? []).filter((a) => a.connection === "CONNECTED");
+  const connected = (accounts.data ?? []).filter((a) => canStartScan(a.connection));
   const account = connected.find((a) => a.id === accountId);
   const providerInfo = account && engine ? engine.providers.find((p) => p.provider === apiProvider(account.provider)) : undefined;
   const canStart = !!engine && !!account && !!providerInfo && !busy;
@@ -135,6 +136,12 @@ export function StartScanPanel({ onClose }: { onClose: () => void }) {
             {!accounts.error && connected.length === 0 && (
               <p className="text-[var(--text-xs)] text-[var(--fg)]">
                 No connected account. Connect one under Cloud accounts first.
+              </p>
+            )}
+            {account?.connection === "PERMISSION_FAILURE" && (
+              <p role="note" className="text-[var(--text-xs)] text-[var(--fg)]">
+                This account is missing a permission for some controls. They will be reported as Not assessed, never
+                Passing. {account.message}
               </p>
             )}
             {engine && (
