@@ -1,23 +1,8 @@
-import { createHmac, randomBytes } from "crypto";
 import { getRequiredEnv } from "./env";
 
 export type JITTier = "AUTO" | "OPERATOR" | "DUAL_CONTROL" | "CISO";
-const TOKEN_TTL_S = 900; // 15 min — matches Go tokenTTL in api/main.go:48
-
-function b64url(buf: Buffer | string): string {
-  const b = typeof buf === "string" ? Buffer.from(buf) : buf;
-  return b.toString("base64url");
-}
-
-export function issueJITToken(secret: string, tier: JITTier = "OPERATOR"): string {
-  const now = Math.floor(Date.now() / 1000);
-  const sub = "dashboard-" + randomBytes(8).toString("base64url");
-  const header = b64url('{"alg":"HS256","typ":"JIT"}');
-  const payload = b64url(JSON.stringify({ sub, tier, iat: now, exp: now + TOKEN_TTL_S }));
-  const body = `${header}.${payload}`;
-  const sig = b64url(createHmac("sha256", secret).update(body).digest());
-  return `${body}.${sig}`;
-}
+// issueJITToken was removed (contract F5): it had no callers, minted an untenanted OPERATOR token for a random
+// subject, and was a second minter beside lib/jit-token.ts getJitToken, which is now the only one.
 
 export function secretOrError(): { secret: string } | Response {
   try {
@@ -38,26 +23,7 @@ export function secretOrError(): { secret: string } | Response {
   }
 }
 
-function resolveGoApi(): string {
-  const isProd = process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production";
-  // Canonical env var: SENTINEL_API_URL.
-  // NEXT_PUBLIC_API_URL and ARIA_BACKEND_URL are deprecated — migrate to SENTINEL_API_URL.
-  const legacy = process.env.NEXT_PUBLIC_API_URL ?? process.env.ARIA_BACKEND_URL;
-  if (legacy && !process.env.SENTINEL_API_URL) {
-    console.warn(
-      "[jit-secret] NEXT_PUBLIC_API_URL / ARIA_BACKEND_URL are deprecated. " +
-        "Set SENTINEL_API_URL instead.",
-    );
-  }
-  const raw = (
-    process.env.SENTINEL_API_URL ??
-    legacy ??
-    (isProd ? "https://api.must-be-configured.invalid" : "http://localhost:8787")
-  ).trim();
-  if (!raw) return isProd ? "https://api.must-be-configured.invalid" : "http://localhost:8787";
-  const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
-  return withScheme.replace(/\/+$/, "");
-}
+import { resolveGoApi } from "./go-api-url";
 
 export const GO_API = resolveGoApi();
 
@@ -95,7 +61,16 @@ export async function goFetchAuthorized(path: string, init?: RequestInit): Promi
     return Response.json({ error: "unauthenticated", message: "Valid session required." }, { status: 401 });
   }
 
-  const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role });
+  let token: string;
+  try {
+    token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role, sat: session.sat, jti: session.jti, mfa: session.mfa === true });
+  } catch (e) {
+    const { isJitSessionUnavailable } = await import("@/lib/jit-token");
+    if (isJitSessionUnavailable(e)) {
+      return Response.json({ error: "session_check_unavailable" }, { status: 503, headers: { "Retry-After": "5" } });
+    }
+    throw e;
+  }
   const headers = new Headers(init?.headers);
   headers.set("Authorization", `Bearer ${token}`);
   headers.set("X-Initiated-By", session.email);

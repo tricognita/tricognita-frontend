@@ -79,13 +79,16 @@ export const GET = authedRoute(async ({ ctx, session, token }) => {
     };
     redis: { reachable: boolean; error?: string };
     tenants: TenantSummary[];
+    /** Whether `tenants` is a real inventory. The Go API has no tenant-list endpoint (/api/organizations is not
+     *  served; /api/platform/tenants only creates), so today this is "unsupported" and tenantCount is null, not 0. */
+    tenantInventory: "available" | "unsupported" | "unavailable";
     quotas: {
       scan: Awaited<ReturnType<typeof peekAllTenantsQuota>>;
       remediate: Awaited<ReturnType<typeof peekAllTenantsQuota>>;
     };
     recentEvents: AdminNotification[];
     aggregates: {
-      tenantCount: number;
+      tenantCount: number | null;
       scanQuotaInUseTenants: number;
       remediationQuotaInUseTenants: number;
     };
@@ -95,10 +98,11 @@ export const GET = authedRoute(async ({ ctx, session, token }) => {
     backend: { reachable: false },
     redis: { reachable: false },
     tenants: [],
+    tenantInventory: "unavailable",
     quotas: { scan: [], remediate: [] },
     recentEvents: [],
     aggregates: {
-      tenantCount: 0,
+      tenantCount: null,
       scanQuotaInUseTenants: 0,
       remediationQuotaInUseTenants: 0,
     },
@@ -172,7 +176,10 @@ export const GET = authedRoute(async ({ ctx, session, token }) => {
         ? body
         : body.organizations ?? body.tenants ?? [];
       out.tenants = list;
+      out.tenantInventory = "available";
       out.aggregates.tenantCount = list.length;
+    } else if (res.status === 404) {
+      out.tenantInventory = "unsupported";
     }
   } catch {
     // Tenant list is best-effort — Go may not have the endpoint yet.

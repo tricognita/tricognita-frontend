@@ -53,7 +53,7 @@ export default async function ResetPasswordPage() {
 
         <div className="text-center space-y-4">
           <p className="text-[10px] text-zinc-600 uppercase tracking-widest">
-            Tricognita Production Security Protocol v5.2
+            Tricognita Account Security
           </p>
           <div className="flex justify-center gap-4">
             <div className="h-1 w-8 bg-emerald-500/20 rounded-full" />

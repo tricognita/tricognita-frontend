@@ -16,14 +16,47 @@
  *
  * Pricing is documented in docs/PRICING_MODEL.md and is intentionally
  * NOT hard-coded here — pricing changes as we learn from pilots.
+ *
+ * ── What is actually enforced (audit 2026-12-06) ───────────────────────────
+ * - The API stores a plan per user/tenant and accepts exactly
+ *   `free | starter | professional | enterprise` (api identityPlans,
+ *   tenantPlans). It enforces NO plan quota and NO plan feature.
+ * - The only plan enforcement is the frontend capability gate in lib/rbac.ts
+ *   (MIN_PLAN): zero-trust / IaC / K8s / AI-security views need `professional`,
+ *   policies / API keys / alert routes need `enterprise`.
+ * - Quotas below are NOT enforced anywhere (PLAN_QUOTAS_ENFORCED). The only
+ *   live limits are per-tenant concurrency caps in lib/tenant-quota.ts,
+ *   identical for every plan.
+ * - Features marked false are not verified on staging or are not offered.
+ *   Do not flip one to true without staging evidence.
+ * - The public marketing site publishes no plan tiers or prices.
+ * - The Stripe webhook accepts `starter | professional | enterprise` (aligned with
+ *   API_ACCEPTED_PLAN_IDS paid tiers); unknown plans fail closed and
+ *   cancellations/payment failures downgrade back to `free`.
  */
+
+/** Plan quotas are display targets only; nothing enforces them. */
+export const PLAN_QUOTAS_ENFORCED = false;
+
+/**
+ * Plan ids the Go API accepts for users (identity_admin.go identityPlans).
+ * lib/plans.test.ts fails if PLANS and this list drift apart.
+ */
+export const API_ACCEPTED_PLAN_IDS = ["free", "starter", "professional", "enterprise"] as const;
+
+/**
+ * Plan ids the Stripe webhook accepts (main.go validStripePlans).
+ * Aligned with API_ACCEPTED_PLAN_IDS paid tiers; unrecognized metadata
+ * fails closed (HTTP 422 on webhook; resolves to `free` here).
+ */
+export const STRIPE_WEBHOOK_PLAN_IDS = ["starter", "professional", "enterprise"] as const;
 
 import type { Plan } from "./rbac";
 
 export type { Plan };
 
 export interface PlanQuotas {
-  /** Maximum scans initiated per calendar month. */
+  /** Maximum scans initiated per calendar month. Display target; NOT enforced (PLAN_QUOTAS_ENFORCED). */
   scans_per_month: number;
   /** Maximum exports generated per month. */
   exports_per_month: number;
@@ -112,7 +145,7 @@ export const PLANS: Record<Plan, PlanDefinition> = {
       siem_export: false,
       soc2_evidence_pack: false,
       executive_reporting: false,
-      attack_graph: true,
+      attack_graph: false,
       zero_trust: false,
       policy_management: false,
       priority_support: false,
@@ -125,7 +158,7 @@ export const PLANS: Record<Plan, PlanDefinition> = {
     tagline: "Production posture for small teams.",
     pricing_summary: "Bespoke per-team pricing during pilot phase.",
     good_fit_for:
-      "Teams of 5-20 managing one to three cloud accounts. Manual-approval remediation.",
+      "Small teams that need the FinOps and data-security views. Remediation is applied by your team.",
     quotas: {
       scans_per_month: 200,
       exports_per_month: 50,
@@ -136,14 +169,14 @@ export const PLANS: Record<Plan, PlanDefinition> = {
     },
     features: {
       autonomous_remediation: false,
-      ai_remediation: true,
-      multi_account: true,
+      ai_remediation: false,
+      multi_account: false,
       webhooks: true,
       slack_integration: true,
-      siem_export: true,
+      siem_export: false,
       soc2_evidence_pack: false,
-      executive_reporting: true,
-      attack_graph: true,
+      executive_reporting: false,
+      attack_graph: false,
       zero_trust: false,
       policy_management: false,
       priority_support: false,
@@ -156,7 +189,7 @@ export const PLANS: Record<Plan, PlanDefinition> = {
     tagline: "Mature security operations for growing organizations.",
     pricing_summary: "Annual contract — pricing reflects deployment scale.",
     good_fit_for:
-      "Security teams of 20-100 with active SOC operations across multiple cloud accounts.",
+      "Teams that need the zero-trust, IaC, Kubernetes and AI-security views. Terms are agreed per customer.",
     quotas: {
       scans_per_month: 1000,
       exports_per_month: 500,
@@ -167,14 +200,14 @@ export const PLANS: Record<Plan, PlanDefinition> = {
     },
     features: {
       autonomous_remediation: false,
-      ai_remediation: true,
-      multi_account: true,
+      ai_remediation: false,
+      multi_account: false,
       webhooks: true,
       slack_integration: true,
-      siem_export: true,
-      soc2_evidence_pack: true,
-      executive_reporting: true,
-      attack_graph: true,
+      siem_export: false,
+      soc2_evidence_pack: false,
+      executive_reporting: false,
+      attack_graph: false,
       zero_trust: true,
       policy_management: false,
       priority_support: false,
@@ -184,10 +217,10 @@ export const PLANS: Record<Plan, PlanDefinition> = {
   enterprise: {
     id: "enterprise",
     name: "Enterprise",
-    tagline: "Full platform with enterprise governance and support.",
+    tagline: "Adds policy management, API keys and alert routing.",
     pricing_summary: "Enterprise agreement — multi-year, custom terms.",
     good_fit_for:
-      "Regulated industries, large security organizations, MSSP-style operators (Phase 18+).",
+      "Organisations that need policy management, API keys and alert routing. Terms are agreed per customer.",
     quotas: {
       scans_per_month: 10_000,
       exports_per_month: 5_000,
@@ -197,19 +230,19 @@ export const PLANS: Record<Plan, PlanDefinition> = {
       overage_allowed: true,
     },
     features: {
-      autonomous_remediation: true,
-      ai_remediation: true,
-      multi_account: true,
+      autonomous_remediation: false,
+      ai_remediation: false,
+      multi_account: false,
       webhooks: true,
       slack_integration: true,
-      siem_export: true,
-      soc2_evidence_pack: true,
-      executive_reporting: true,
-      attack_graph: true,
+      siem_export: false,
+      soc2_evidence_pack: false,
+      executive_reporting: false,
+      attack_graph: false,
       zero_trust: true,
       policy_management: true,
-      priority_support: true,
-      customer_managed_kms: false, // BYOK in Phase 18+; honest until then
+      priority_support: false,
+      customer_managed_kms: false,
     },
   },
 };

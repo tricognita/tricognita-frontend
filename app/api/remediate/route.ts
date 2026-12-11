@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 import { cookies } from "next/headers";
 import { verifySession, sessionCookieName } from "@/lib/auth";
 import { secretOrError, GO_API } from "@/lib/jit-secret";
-import { getJitToken } from "@/lib/jit-token";
+import { getJitToken, isJitSessionUnavailable } from "@/lib/jit-token";
 
 // ─── INTENT GATE (CONSTRAINT-3) ───────────────────────────────────────────────
 // Server-side intent map mirroring auto-remediation.ts REMEDIATION_TYPE_INTENT.
@@ -13,6 +13,11 @@ const SECURITY_ENHANCING_TYPES = new Set([
   "REM-CT-001", // CloudTrail creation — audit blind-spot if reverted
   "REM-EC2-001", // IMDSv2 enforcement — SSRF vector if reverted
 ]);
+
+const APPROVAL_FLOW_REQUIRED = {
+  error: "approval_flow_required",
+  message: "This remediation needs human approval. Request it from the finding (Remediation > Request fix), where a second person approves it.",
+};
 
 export async function POST(request: Request): Promise<Response> {
   const jar = await cookies();
@@ -31,59 +36,50 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role });
+  let token: string;
+  try {
+    token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role, sat: session.sat, jti: session.jti, mfa: session.mfa === true });
+  } catch (e) {
+    if (isJitSessionUnavailable(e)) return Response.json({ error: "session_check_unavailable" }, { status: 503, headers: { "Retry-After": "5" } });
+    throw e;
+  }
 
   // ── Batch form: { specs: RemediationSpec[] } — fan out to single-spec routing ─
   if (spec && Array.isArray((spec as { specs?: unknown }).specs)) {
     const specs = (spec as { specs: Array<{ remediation_type: string; [k: string]: unknown }> }).specs;
     const results = await Promise.all(specs.map(async (s) => {
-      const isSecEnhancing = SECURITY_ENHANCING_TYPES.has(s.remediation_type);
-      const target = isSecEnhancing ? "/api/approvals" : "/api/remediate";
-      const body = isSecEnhancing ? { ...s, status: "PENDING_APPROVAL" } : s;
+      // Security-enhancing types are never executed here and cannot be queued here (see APPROVAL_FLOW_REQUIRED):
+      // reported as not done, never as queued.
+      if (SECURITY_ENHANCING_TYPES.has(s.remediation_type)) {
+        return { remediation_type: s.remediation_type, status: 409, error: APPROVAL_FLOW_REQUIRED.error, queued: false, ok: false };
+      }
       try {
-        const r = await fetch(`${GO_API}${target}`, {
+        const r = await fetch(`${GO_API}/api/remediate`, {
           method: "POST",
           headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-          body: JSON.stringify(body),
+          body: JSON.stringify(s),
         });
-        return { remediation_type: s.remediation_type, status: r.status, queued: isSecEnhancing, ok: r.ok };
+        return { remediation_type: s.remediation_type, status: r.status, queued: false, ok: r.ok };
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         return { remediation_type: s.remediation_type, error: msg, queued: false, ok: false };
       }
     }));
-    return Response.json({
-      executed: results.filter(r => !("error" in r) && !r.queued && r.ok),
-      queued:   results.filter(r => !("error" in r) && r.queued),
-      errors:   results.filter(r => "error" in r || !r.ok),
-    }, { status: 202 });
+    const executed = results.filter(r => !("error" in r) && r.ok);
+    const errors   = results.filter(r => "error" in r || !r.ok);
+    // 207-style truth in one code: 200 only when every spec was accepted upstream; otherwise 502 with the split.
+    return Response.json({ executed, queued: [], errors }, { status: errors.length === 0 ? 200 : 502 });
   }
 
   const remediationType = spec?.remediation_type as string | undefined;
 
-  // ── CONSTRAINT-3: SECURITY_ENHANCING → queue for manual approval ────────────
-  // Do NOT forward to the execute endpoint. Create a PENDING_APPROVAL record so
-  // a human operator can review and approve via the dashboard approvals panel.
+  // ── CONSTRAINT-3: SECURITY_ENHANCING → never executed from this route ────────
+  // These used to be POSTed to Go /api/approvals, which is WITHDRAWN (410: it listed and decided rows outside the
+  // tenant transaction). The supported, tenant-scoped, human-approved flow is POST /api/remediation (controlId +
+  // resourceUrn + action, resolved against this tenant's own assessment) -> approve by a different person ->
+  // execute. This legacy spec has no controlId/resourceUrn, so it cannot be translated without guessing: refuse.
   if (remediationType && SECURITY_ENHANCING_TYPES.has(remediationType)) {
-    let upstream: globalThis.Response;
-    try {
-      upstream = await fetch(`${GO_API}/api/approvals`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ ...spec, status: "PENDING_APPROVAL" }),
-      });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      return Response.json({ error: `Go API unreachable: ${msg}` }, { status: 502 });
-    }
-    const body = await upstream.json();
-    return Response.json(
-      { queued_for_approval: true, remediation_type: remediationType, ...body },
-      { status: upstream.ok ? 202 : upstream.status }
-    );
+    return Response.json({ ...APPROVAL_FLOW_REQUIRED, remediation_type: remediationType, queued_for_approval: false }, { status: 409 });
   }
 
   // ── CONFIGURATION_FIX / HYGIENE → execute immediately ───────────────────────
@@ -102,6 +98,6 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: `Go API unreachable: ${msg}` }, { status: 502 });
   }
 
-  const body = await upstream.json();
+  const body = await upstream.json().catch(() => ({ error: "upstream_non_json" }));
   return Response.json(body, { status: upstream.status });
 }

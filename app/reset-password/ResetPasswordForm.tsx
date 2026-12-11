@@ -50,6 +50,15 @@ export default function ResetPasswordForm({ email }: { email: string }) {
     }
   }
 
+  async function handleSignOut() {
+    setLoading(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      router.push("/login");
+    }
+  }
+
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <div>
@@ -99,13 +108,24 @@ export default function ResetPasswordForm({ email }: { email: string }) {
         </div>
       )}
 
-      <button
-        type="submit"
-        disabled={loading}
-        className="w-full bg-violet-600 hover:bg-violet-500 text-white font-bold py-3 px-6 rounded-lg transition-all transform active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        {loading ? "Committing Updates..." : "Secure Account & Continue"}
-      </button>
+      <div className="flex flex-col gap-2">
+        <button
+          type="submit"
+          disabled={loading}
+          className="w-full bg-violet-600 hover:bg-violet-500 text-white font-bold py-3 px-6 rounded-lg transition-all transform active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {loading ? "Committing Updates..." : "Secure Account & Continue"}
+        </button>
+
+        <button
+          type="button"
+          disabled={loading}
+          onClick={handleSignOut}
+          className="w-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 font-medium py-2.5 px-6 rounded-lg text-sm transition-colors disabled:opacity-50"
+        >
+          Sign out
+        </button>
+      </div>
 
       <p className="text-[9px] text-zinc-600 leading-relaxed">
         By proceeding, you authorize the encryption of these credentials and the 

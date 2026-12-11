@@ -11,9 +11,11 @@
 
 "use client";
 
-import useSWR from "swr";
+import { useEffect } from "react";
+import useSWR, { mutate } from "swr";
 import type { Role } from "./auth";
 import type { Plan } from "./rbac";
+import { nextSessionRetry } from "./session-state";
 
 interface MeResponse {
   authenticated: boolean;
@@ -23,6 +25,8 @@ interface MeResponse {
   plan?: Plan;
   modules?: string[];
   mfaEnabled?: boolean;
+  /** A reset left a new authenticator to enrol before any other access. */
+  mfaEnrolRequired?: boolean;
 }
 
 interface Session {
@@ -31,8 +35,16 @@ interface Session {
   tenantId: string | null;
   plan: Plan | null;
   modules: string[] | null;
+  /** null until known. */
+  mfaEnabled: boolean | null;
+  /** True when the account must enrol a new authenticator before anything else. */
+  mfaEnrolRequired: boolean;
   isLoading: boolean;
   isAuthenticated: boolean;
+  /** True when the session lookup itself failed (5xx / unreachable). Distinct from a known role lacking a capability. */
+  unavailable: boolean;
+  /** Re-ask the identity service (used by the "Try again" button on the unavailable state). */
+  retry: () => void;
 }
 
 const fetcher = async (url: string): Promise<MeResponse> => {
@@ -53,15 +65,37 @@ const fetcher = async (url: string): Promise<MeResponse> => {
  * - SWR key "/api/auth/me" is shared globally — all components share one fetch.
  */
 export function useSession(): Session {
-  const { data, isLoading } = useSWR<MeResponse>("/api/auth/me", fetcher, {
+  const { data, isLoading, error, mutate: revalidate } = useSWR<MeResponse>("/api/auth/me", fetcher, {
+    // Not on every focus: a healthy session is not re-read each time the tab is touched (each read is a profile
+    // lookup upstream). A FAILED lookup is retried on focus/visibility below.
     revalidateOnFocus: false,
-    revalidateOnReconnect: false,
+    revalidateOnReconnect: true,
     dedupingInterval: 10_000,
     // Revalidate every 5 minutes to catch session expiry — no lower than this
     refreshInterval: 5 * 60_000,
-    shouldRetryOnError: false,
-    errorRetryCount: 0,
+    // D-3: a slow or failed lookup is retried (bounded, with backoff) instead of being left as the final answer.
+    shouldRetryOnError: true,
+    onErrorRetry: (_err, _key, _config, retry, { retryCount }) => {
+      const delay = nextSessionRetry(retryCount);
+      if (delay === null) return;
+      setTimeout(() => void retry({ retryCount }), delay);
+    },
   });
+
+  // Retry when the user comes back to the tab, but only while the identity is unknown because the lookup failed.
+  const failed = !data && !!error;
+  useEffect(() => {
+    if (!failed) return;
+    const again = () => {
+      if (document.visibilityState === "visible") void revalidate();
+    };
+    document.addEventListener("visibilitychange", again);
+    window.addEventListener("focus", again);
+    return () => {
+      document.removeEventListener("visibilitychange", again);
+      window.removeEventListener("focus", again);
+    };
+  }, [failed, revalidate]);
 
   return {
     role: data?.authenticated && data?.role ? data.role : null,
@@ -69,7 +103,11 @@ export function useSession(): Session {
     tenantId: data?.tenantId ?? null,
     plan: data?.plan ?? null,
     modules: data?.modules ?? null,
+    mfaEnabled: data?.authenticated ? (data.mfaEnabled ?? false) : null,
+    mfaEnrolRequired: data?.authenticated === true && data.mfaEnrolRequired === true,
     isLoading,
     isAuthenticated: data?.authenticated === true,
+    unavailable: failed,
+    retry: () => { void mutate("/api/auth/me"); },
   };
 }

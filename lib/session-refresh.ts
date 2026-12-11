@@ -117,3 +117,52 @@ export function useSessionExpiry(isAuthenticated: boolean): void {
     })();
   }, [isAuthenticated, router]);
 }
+
+/** Refresh this long after the last one: well inside the 15-minute access token (AUD-12). */
+export const KEEPALIVE_INTERVAL_MS = 10 * 60_000;
+
+/**
+ * Whether the keep-alive should refresh now. Pure so it can be tested: refresh when the page is visible and the
+ * last refresh (or page load) is at least the interval ago.
+ */
+export function keepAliveDue(lastRefreshAt: number, now: number, visible: boolean): boolean {
+  return visible && now - lastRefreshAt >= KEEPALIVE_INTERVAL_MS;
+}
+
+/**
+ * useSessionKeepAlive — AUD-12. The access cookie lives 15 minutes and nothing renewed it while a user read one
+ * page, so the next navigation or fetch after that found no session and went to /login although the 7-day refresh
+ * token was valid. This renews it through the same single-flight /api/auth/refresh every 10 minutes while the page
+ * is visible, and at once when a tab that was hidden for longer comes back. A failed refresh does nothing here:
+ * the existing expiry handling and middleware decide what happens next. The refresh cookie keeps its narrow
+ * /api/auth path; middleware never sees it.
+ */
+export function useSessionKeepAlive(): void {
+  const lastRef = useRef(0);
+  useEffect(() => {
+    lastRef.current = Date.now(); // the page just loaded with a fresh or freshly checked session
+    let stopped = false;
+    const tick = async () => {
+      if (stopped || !keepAliveDue(lastRef.current, Date.now(), document.visibilityState === "visible")) return;
+      lastRef.current = Date.now(); // set first so overlapping ticks never refresh twice
+      await tryRefreshOnce();
+    };
+    const timer = setInterval(() => void tick(), 60_000);
+    const onVisible = () => void tick();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+}
+
+/**
+ * shouldTryResume — AUD-12: the login page tries one refresh only when middleware sent the user there from a page
+ * (?next=) and nothing says the session was ended on purpose (expired after a failed refresh, account deleted,
+ * MFA enrolment or recovery codes that end every session).
+ */
+export function shouldTryResume(params: { has(k: string): boolean; get(k: string): string | null }): boolean {
+  return params.has("next") && params.get("expired") !== "1" && params.get("deleted") !== "1" && !params.has("mfa");
+}

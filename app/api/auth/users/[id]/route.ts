@@ -1,5 +1,8 @@
+import { validateModules } from "@/lib/modules";
 import { cookies } from "next/headers";
 import { verifySession, sessionCookieName, ROLES, type Role } from "@/lib/auth";
+import { canSeeTenant } from "@/lib/tenant-assign";
+import { recordServerAuditEvent } from "@/lib/server-audit";
 import {
   updateRole, setStatus, sanitize, findByEmail, findById,
   updateModules, updatePlan, deleteUser,
@@ -12,14 +15,24 @@ export const dynamic = "force-dynamic";
 const PLANS: UserPlan[] = ["free", "starter", "professional", "enterprise"];
 
 async function requireAdmin(): Promise<
-  { ok: true; selfEmail: string; selfId: string } | Response
+  { ok: true; selfEmail: string; selfId: string; tenantId: string } | Response
 > {
   const jar = await cookies();
   const session = await verifySession(jar.get(sessionCookieName())?.value);
   if (!session) return Response.json({ error: "unauthenticated" }, { status: 401 });
   if (session.role !== "ADMIN") return Response.json({ error: "forbidden" }, { status: 403 });
   const self = await findByEmail(session.email);
-  return { ok: true, selfEmail: session.email, selfId: self?.id ?? "" };
+  return { ok: true, selfEmail: session.email, selfId: self?.id ?? "", tenantId: session.tenantId };
+}
+
+// An admin may only manage users in their own tenant (platform admins: all).
+// A user in another tenant is reported as not_found so its existence is not revealed.
+async function scopedTarget(gate: { tenantId: string }, id: string): Promise<Response | null> {
+  const target = await findById(id);
+  if (!target || !canSeeTenant(gate.tenantId, target.tenantId)) {
+    return Response.json({ error: "not_found" }, { status: 404 });
+  }
+  return null;
 }
 
 function lastAdminResponse(): Response {
@@ -27,6 +40,25 @@ function lastAdminResponse(): Response {
     { error: "last_admin", message: "Cannot downgrade last admin" },
     { status: 403 }
   );
+}
+
+// A body must be a JSON object that names only fields this endpoint changes. An unknown field (for example
+// {active:false}, which looks like a suspension) used to be ignored with a 200, so an administrator could believe an
+// account was suspended when nothing had changed. Refuse it instead.
+const UPDATABLE_FIELDS = ["role", "plan", "modules", "status"] as const;
+function rejectUnsupportedFields(body: unknown): Response | null {
+  if (body === null || typeof body !== "object" || Array.isArray(body)) {
+    return Response.json({ error: "invalid_body" }, { status: 400 });
+  }
+  const keys = Object.keys(body as Record<string, unknown>);
+  const unknown = keys.filter((k) => !(UPDATABLE_FIELDS as readonly string[]).includes(k));
+  if (unknown.length > 0) {
+    return Response.json({ error: "unsupported_field", fields: unknown.slice(0, 10), allowed: [...UPDATABLE_FIELDS] }, { status: 400 });
+  }
+  if (keys.every((k) => (body as Record<string, unknown>)[k] === undefined)) {
+    return Response.json({ error: "nothing_to_update" }, { status: 400 });
+  }
+  return null;
 }
 
 // ── PUT (existing — role / status / modules) ──────────────────────────────────
@@ -38,6 +70,8 @@ export async function PUT(
   const gate = await requireAdmin();
   if (gate instanceof Response) return gate;
   const { id } = await ctx.params;
+  const denied = await scopedTarget(gate, id);
+  if (denied) return denied;
 
   let body: { role?: string; status?: string; modules?: string[]; plan?: string };
   try {
@@ -45,6 +79,8 @@ export async function PUT(
   } catch {
     return Response.json({ error: "invalid_body" }, { status: 400 });
   }
+  const refused = rejectUnsupportedFields(body);
+  if (refused) return refused;
 
   const self = await findByEmail(gate.selfEmail);
 
@@ -57,6 +93,7 @@ export async function PUT(
     try {
       const updated = await updateRole(id, role);
       if (!updated) return Response.json({ error: "not_found" }, { status: 404 });
+      await recordServerAuditEvent({ email: gate.selfEmail, tenantId: gate.tenantId, role: "ADMIN" }, "role.changed", { target: updated.email, role });
       return Response.json({ user: sanitize(updated) });
     } catch (err) {
       if (err instanceof Error && err.message === "last_admin") return lastAdminResponse();
@@ -66,7 +103,7 @@ export async function PUT(
 
   if (body.status !== undefined) {
     const status = body.status;
-    if (status !== "active" && status !== "deactivated" && status !== "invite") {
+    if (status !== "active" && status !== "deactivated") {
       return Response.json({ error: "invalid_status" }, { status: 400 });
     }
     if (self && self.id === id && status === "deactivated") {
@@ -75,6 +112,7 @@ export async function PUT(
     try {
       const updated = await setStatus(id, status);
       if (!updated) return Response.json({ error: "not_found" }, { status: 404 });
+      await recordServerAuditEvent({ email: gate.selfEmail, tenantId: gate.tenantId, role: "ADMIN" }, "user.status_changed", { target: updated.email, status });
       return Response.json({ user: sanitize(updated) });
     } catch (err) {
       if (err instanceof Error && err.message === "last_admin") return lastAdminResponse();
@@ -83,7 +121,7 @@ export async function PUT(
   }
 
   if (body.modules !== undefined) {
-    if (!Array.isArray(body.modules) || !body.modules.every(m => typeof m === "string")) {
+    if (validateModules(body.modules) !== null) {
       return Response.json({ error: "invalid_modules" }, { status: 400 });
     }
     const updated = await updateModules(id, body.modules);
@@ -112,6 +150,8 @@ export async function PATCH(
   const gate = await requireAdmin();
   if (gate instanceof Response) return gate;
   const { id } = await ctx.params;
+  const denied = await scopedTarget(gate, id);
+  if (denied) return denied;
 
   let body: { role?: string; plan?: string; modules?: string[]; status?: string };
   try {
@@ -119,6 +159,8 @@ export async function PATCH(
   } catch {
     return Response.json({ error: "invalid_body" }, { status: 400 });
   }
+  const refused = rejectUnsupportedFields(body);
+  if (refused) return refused;
 
   const target = await findById(id);
   if (!target) return Response.json({ error: "not_found" }, { status: 404 });
@@ -148,7 +190,7 @@ export async function PATCH(
   }
 
   if (body.modules !== undefined) {
-    if (!Array.isArray(body.modules) || !body.modules.every(m => typeof m === "string")) {
+    if (validateModules(body.modules) !== null) {
       return Response.json({ error: "invalid_modules" }, { status: 400 });
     }
     await updateModules(id, body.modules);
@@ -166,6 +208,8 @@ export async function PATCH(
       await setStatus(id, s);
     } catch (err) {
       if (err instanceof Error && err.message === "last_admin") return lastAdminResponse();
+      const refusal = identityRefusal(err);
+      if (refusal) return refusal;
       throw err;
     }
   }
@@ -174,6 +218,16 @@ export async function PATCH(
   const updated = await findById(id);
   if (!updated) return Response.json({ error: "not_found" }, { status: 404 });
   return Response.json({ user: sanitize(updated) });
+}
+
+/** A refusal from the identity service that an admin can understand: a clear 4xx, never a 500. Null = not one of those. */
+function identityRefusal(err: unknown): Response | null {
+  if (!(err instanceof Error)) return null;
+  if (err.message === "admin_required") return Response.json({ error: "admin_required" }, { status: 403 });
+  if (err.message === "invite_must_set_password" || err.message === "plan_managed_by_contract") {
+    return Response.json({ error: err.message }, { status: 409 });
+  }
+  return null;
 }
 
 // ── DELETE ────────────────────────────────────────────────────────────────────
@@ -185,6 +239,8 @@ export async function DELETE(
   const gate = await requireAdmin();
   if (gate instanceof Response) return gate;
   const { id } = await ctx.params;
+  const denied = await scopedTarget(gate, id);
+  if (denied) return denied;
 
   // Prevent self-deletion
   if (gate.selfId && gate.selfId === id) {
@@ -194,9 +250,12 @@ export async function DELETE(
   try {
     const ok = await deleteUser(id);
     if (!ok) return Response.json({ error: "not_found" }, { status: 404 });
+    await recordServerAuditEvent({ email: gate.selfEmail, tenantId: gate.tenantId, role: "ADMIN" }, "user.removed", { target_id: id });
     return Response.json({ deleted: true });
   } catch (err) {
     if (err instanceof Error && err.message === "last_admin") return lastAdminResponse();
+    const refusal = identityRefusal(err);
+    if (refusal) return refusal;
     throw err;
   }
 }

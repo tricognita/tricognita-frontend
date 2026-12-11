@@ -13,6 +13,7 @@ import {
   type LifecycleAssessment,
   type LifecycleStage,
 } from "@/lib/lifecycle";
+import { isPlatformAdmin } from "@/lib/tenant-assign";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -50,7 +51,7 @@ interface StageBucket {
 }
 
 export const GET = authedRoute(async ({ ctx, session }) => {
-  if (session.role !== "ADMIN") {
+  if (!isPlatformAdmin(session)) {
     logRoute(ctx, "warn", "admin.commercial.forbidden", {
       actor_role: session.role,
     });

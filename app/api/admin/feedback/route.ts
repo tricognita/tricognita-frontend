@@ -5,6 +5,7 @@ import {
   type FeedbackStatus,
 } from "@/lib/feedback";
 import { emitTelemetry } from "@/lib/telemetry";
+import { isPlatformAdmin } from "@/lib/tenant-assign";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic";
 const VALID_OPS = new Set(["triage", "resolve"]);
 
 export const GET = authedRoute(async ({ ctx, session }) => {
-  if (session.role !== "ADMIN") {
+  if (!isPlatformAdmin(session)) {
     logRoute(ctx, "warn", "feedback.admin.forbidden", {
       actor_role: session.role,
     });
@@ -29,7 +30,7 @@ export const GET = authedRoute(async ({ ctx, session }) => {
 });
 
 export const PATCH = authedRoute(async ({ ctx, session, req }) => {
-  if (session.role !== "ADMIN") {
+  if (!isPlatformAdmin(session)) {
     logRoute(ctx, "warn", "feedback.admin.forbidden", {
       actor_role: session.role,
     });

@@ -12,24 +12,33 @@
  *   sec:events             → Redis LIST, capped at MAX_SEC_EVENTS
  */
 
-import { Redis } from "@upstash/redis";
+import type { Redis } from "@upstash/redis";
+import { makeRedis } from "./redis-client";
 
-const redisUrl   = process.env.UPSTASH_REDIS_REST_URL   ?? process.env.KV_REST_API_URL   ?? "";
-const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN ?? "";
+// Read lazily so the configuration is whatever the process has NOW (and tests can point the client at a fake
+// server); the client itself is built once per URL/token pair.
+function redisConfig(): { url: string; token: string } {
+  return {
+    url:   process.env.UPSTASH_REDIS_REST_URL   ?? process.env.KV_REST_API_URL   ?? "",
+    token: process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN ?? "",
+  };
+}
+function redisConfigured(): boolean {
+  const c = redisConfig();
+  return !!c.url && !!c.token;
+}
 
-// Fail loud on startup if Redis is not configured — this module requires it.
-// In dev, set UPSTASH_REDIS_REST_URL=redis://localhost:6379 or skip module import.
-let _redis: Redis | null = null;
+let _redis: { key: string; client: Redis } | null = null;
 function getRedis(): Redis {
-  if (_redis) return _redis;
-  if (!redisUrl || !redisToken) {
-    // Graceful degradation: no Redis = no revocation (insecure but non-crashing).
-    // Log a warning so the operator knows.
-    console.warn("[token-store] UPSTASH_REDIS_REST_URL not set — JTI revocation DISABLED");
+  const c = redisConfig();
+  if (!c.url || !c.token) {
+    // No Redis configured: callers decide (revocation follows REVOCATION_FAIL_CLOSED; refresh answers 503).
+    console.warn("[token-store] UPSTASH_REDIS_REST_URL not set — shared token state unavailable");
     throw new Error("redis_not_configured");
   }
-  _redis = new Redis({ url: redisUrl, token: redisToken });
-  return _redis;
+  const key = `${c.url}\n${c.token}\n${process.env.REDIS_TIMEOUT_MS ?? ""}`;
+  if (_redis?.key !== key) _redis = { key, client: makeRedis(c.url, c.token) };
+  return _redis.client;
 }
 
 // ─── JTI Revocation ───────────────────────────────────────────────────────────
@@ -40,41 +49,93 @@ const JTI_PREFIX = "jti:rev:";
  * Blacklist a JTI. Call on logout, forced session termination, or compromise detection.
  * TTL is set to the remaining life of the access token so the key self-cleans.
  */
-export async function revokeJti(jti: string, remainingTtlSeconds: number): Promise<void> {
-  const r = getRedis();
-  const ttl = Math.max(remainingTtlSeconds, 1);
-  await r.set(`${JTI_PREFIX}${jti}`, "1", { ex: ttl });
-}
+// In-process revocation list. Redis is the shared source of truth across instances; this
+// map makes revocation work at all when Redis is not configured (local development, a
+// single instance) and makes it immediate on the instance that handled the logout even if
+// Redis is slow or briefly down. It only ever ADDS revocations, so it cannot weaken the
+// Redis check. Bounded: expired entries are dropped, and the oldest go first when full.
+const MAX_LOCAL_REVOKED = 10_000;
+const localRevoked = new Map<string, number>(); // jti -> expiry (ms since epoch)
 
-/**
- * revocationFailClosed reports whether revocation should fail CLOSED when Redis
- * is unavailable. Default false (fail open — preserve availability and current
- * behaviour). Set REVOCATION_FAIL_CLOSED=true to prefer security over
- * availability: a token that cannot be checked is treated as revoked. Strict
- * parse — only the exact string "true" enables it, so a typo can never silently
- * weaken the control. See docs HARDENING_REGISTER H3.
- */
-function revocationFailClosed(): boolean {
-  return process.env.REVOCATION_FAIL_CLOSED === "true";
-}
-
-/**
- * Returns true if the JTI has been revoked. Fast path: Redis GET.
- * On Redis failure the result is governed by REVOCATION_FAIL_CLOSED:
- *   - unset / not "true" (default): returns FALSE (fail open — token allowed
- *     through, bounded by the 15-min access-token TTL). Preserves prior behaviour.
- *   - "true": returns TRUE (fail closed — an un-checkable token is treated as
- *     revoked and rejected). Prefers security over availability.
- */
-export async function isJtiRevoked(jti: string): Promise<boolean> {
-  try {
-    const r = getRedis();
-    const v = await r.get(`${JTI_PREFIX}${jti}`);
-    return v === "1";
-  } catch {
-    // Redis unavailable: fail open by default; fail closed when opted in.
-    return revocationFailClosed();
+function rememberLocally(jti: string, ttlSeconds: number, now = Date.now()): void {
+  if (localRevoked.size >= MAX_LOCAL_REVOKED) {
+    for (const [k, exp] of localRevoked) if (exp <= now) localRevoked.delete(k);
+    while (localRevoked.size >= MAX_LOCAL_REVOKED) {
+      const oldest = localRevoked.keys().next().value;
+      if (oldest === undefined) break;
+      localRevoked.delete(oldest);
+    }
   }
+  localRevoked.set(jti, now + ttlSeconds * 1000);
+}
+
+function revokedLocally(jti: string, now = Date.now()): boolean {
+  const exp = localRevoked.get(jti);
+  if (exp === undefined) return false;
+  if (exp <= now) {
+    localRevoked.delete(jti);
+    return false;
+  }
+  return true;
+}
+
+/** Test seam: forget every locally remembered revocation. */
+export function _resetLocalRevocations(): void {
+  localRevoked.clear();
+}
+
+/**
+ * Resolves true when the revocation reached the shared store (or no shared store is
+ * configured, so the in-process list is the only one there is); rejects when Redis is
+ * configured but could not be written, so the caller can say so. The local list is
+ * written first in every case.
+ */
+export async function revokeJti(jti: string, remainingTtlSeconds: number): Promise<void> {
+  const ttl = Math.max(remainingTtlSeconds, 1);
+  rememberLocally(jti, ttl);
+  if (!redisConfigured()) return; // no shared store configured: the local list is it
+  await getRedis().set(`${JTI_PREFIX}${jti}`, "1", { ex: ttl });
+}
+
+/**
+ * revocationFailClosed reports whether a token whose revocation status cannot be checked is REFUSED.
+ *
+ * Fails CLOSED by default, in every environment, matching the Go API (`os.Getenv("REVOCATION_FAIL_CLOSED") != "false"`):
+ * only the exact string "false" opens the gate (a deliberate, visible choice, e.g. local development without Redis).
+ * Unset, "true", "TRUE", "1" and typos are all closed. See HARDENING_REGISTER H3.
+ */
+export function revocationFailClosed(env: Record<string, string | undefined> = process.env): boolean {
+  return env.REVOCATION_FAIL_CLOSED !== "false";
+}
+
+/**
+ * Revocation status of an access-token jti:
+ *   "revoked"     — on the local list or in Redis;
+ *   "clear"       — Redis answered and it is not revoked;
+ *   "unavailable" — it could not be checked (Redis not configured, down, timed out, quota exhausted, rejected the
+ *                   request) AND the policy is fail closed. The caller refuses the request.
+ * When the policy is fail open an unanswerable check is "clear", bounded by the 15-minute access-token lifetime.
+ */
+export type RevocationState = "revoked" | "clear" | "unavailable";
+
+export async function checkJtiRevocation(jti: string): Promise<RevocationState> {
+  if (revokedLocally(jti)) return "revoked";
+  const unanswerable: RevocationState = revocationFailClosed() ? "unavailable" : "clear";
+  if (!redisConfigured()) return unanswerable;
+  try {
+    const v = await getRedis().get(`${JTI_PREFIX}${jti}`);
+    // The key's EXISTENCE is the revocation. Do not compare the value: @upstash/redis auto-deserializes the stored
+    // "1" into the number 1, and an earlier `v === "1"` therefore never matched (a Redis-recorded revocation was
+    // invisible to every instance but the one that held it in memory).
+    return v === null || v === undefined ? "clear" : "revoked";
+  } catch {
+    return unanswerable;
+  }
+}
+
+/** True when the jti must be refused: revoked, or unverifiable under fail closed. */
+export async function isJtiRevoked(jti: string): Promise<boolean> {
+  return (await checkJtiRevocation(jti)) !== "clear";
 }
 
 // ─── Refresh Tokens ───────────────────────────────────────────────────────────
@@ -106,25 +167,42 @@ async function refreshTokenKey(token: string): Promise<string> {
   return `rtk:${hex}`;
 }
 
+/**
+ * ttlSeconds caps the record's life at the session's absolute deadline (S3); it can only shorten the 7-day default.
+ * Rejects when Redis cannot be written: a refresh token that is not in the store can never be redeemed.
+ */
 export async function storeRefreshToken(
   token: string,
-  record: RefreshRecord
+  record: RefreshRecord,
+  ttlSeconds: number = RTK_TTL,
 ): Promise<void> {
   const r   = getRedis();
   const key = await refreshTokenKey(token);
-  await r.set(key, JSON.stringify(record), { ex: RTK_TTL });
+  await r.set(key, JSON.stringify(record), { ex: Math.max(1, Math.min(Math.floor(ttlSeconds), RTK_TTL)) });
 }
 
+/**
+ * The record, or null when there is none (rotated away, revoked, expired). REJECTS when Redis cannot be asked
+ * (outage, timeout, quota, not configured): that is "unavailable", not "not found", and the caller must say 503
+ * rather than sign the user out. Either way nothing is rotated.
+ */
 export async function lookupRefreshToken(token: string): Promise<RefreshRecord | null> {
-  try {
-    const r   = getRedis();
-    const key = await refreshTokenKey(token);
-    const raw = await r.get<string>(key);
-    if (!raw) return null;
-    return JSON.parse(typeof raw === "string" ? raw : JSON.stringify(raw)) as RefreshRecord;
-  } catch {
-    return null;
-  }
+  const r   = getRedis();
+  const key = await refreshTokenKey(token);
+  const raw = await r.get<string>(key);
+  if (!raw) return null;
+  return JSON.parse(typeof raw === "string" ? raw : JSON.stringify(raw)) as RefreshRecord;
+}
+
+/**
+ * Single-use consumption: true only for the ONE caller whose DEL actually removed the key (Redis DEL returns the
+ * number of keys removed, and the removal is atomic). lookup-then-delete let several concurrent requests that
+ * all found the token each rotate it; callers must gate issuing new tokens on this result.
+ */
+export async function consumeRefreshToken(token: string): Promise<boolean> {
+  const r   = getRedis();
+  const key = await refreshTokenKey(token);
+  return (await r.del(key)) === 1;
 }
 
 export async function deleteRefreshToken(token: string): Promise<void> {
