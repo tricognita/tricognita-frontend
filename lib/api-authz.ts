@@ -155,9 +155,14 @@ export function isPlatformOnlyApi(path: string): boolean {
 export const AUDIT_EVENTS_API = ["/api/audit/events"];
 export const AUDIT_EVENTS_ROLES: Role[] = ["ADMIN", "SECOPS", "AUDITOR", "SOC_LEAD", "DEVSECOPS"];
 
+// The Go API serves /api/audit-trail at its OPERATOR tier only (jitMiddleware(TierOperator, ...)); the roles that
+// mint an OPERATOR token are these five (lib/jit-token.ts tierForRole). Every other role gets 403 from Go, so the
+// edge refuses them first. Keep equal to the Go tier mapping.
+export const AUDIT_TRAIL_API = ["/api/audit-trail"];
+export const AUDIT_TRAIL_ROLES: Role[] = ["ADMIN", "SECOPS", "SOC_LEAD", "DEVSECOPS", "CLOUD_ENGINEER"];
+
 // API paths requiring ADMIN, SECOPS, or AUDITOR (read-only compliance).
 export const AUDITOR_API = [
-  "/api/audit-trail",
   "/api/findings",
   "/api/reports",        // list and download: the exportReports roster; generating is a MUTATION_POLICY entry
   "/api/drift",          // drift read back from the retained results
@@ -308,6 +313,7 @@ export function apiRequiredRoles(path: string, method = "GET"): Role[] | "any" |
   if (ADMIN_SECOPS_API.some(p => covers(path, p))) return ["ADMIN", "SECOPS"];
   if (SECOPS_API.some(p => covers(path, p)))   return ["ADMIN", "SECOPS", "SOC_LEAD", "DEVSECOPS", "RED_TEAMER", "FINOPS_ANALYST", "CLOUD_ENGINEER"];
   if (AUDIT_EVENTS_API.some(p => covers(path, p))) return AUDIT_EVENTS_ROLES;
+  if (AUDIT_TRAIL_API.some(p => covers(path, p))) return AUDIT_TRAIL_ROLES;
   if (AUDITOR_API.some(p => covers(path, p)))  return ["ADMIN", "SECOPS", "AUDITOR", "SOC_LEAD", "DEVSECOPS", "CLOUD_ENGINEER", "RED_TEAMER", "FINOPS_ANALYST", "CLIENT", "VIEWER"];
   if (AUTHENTICATED_API.some(p => covers(path, p))) return "any"; // authenticated, any role
   return "deny"; // Batch 2.1: fail closed — no policy matched

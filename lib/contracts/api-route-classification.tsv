@@ -52,7 +52,7 @@
 /api/assurance/evidence/x	GET=roles(10)	POST=roles(10)
 /api/assurance/ledger	GET=roles(10)	POST=roles(10)
 /api/assurance/verify/x	GET=roles(10)	POST=roles(10)
-/api/audit-trail	GET=roles(10)	POST=roles(10)
+/api/audit-trail	GET=roles(5)	POST=roles(5)
 /api/audit/client-event	GET=any	POST=any
 /api/audit/events	GET=roles(5)	POST=roles(5)
 /api/auth/account	GET=any	POST=any
