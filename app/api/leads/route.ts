@@ -34,6 +34,8 @@ export const dynamic = "force-dynamic";
 const MAX_NAME_LEN = 120;
 const MAX_TEXT_LEN = 2000;
 const MAX_FIELD_LEN = 200;
+const MAX_SHORT_CONTEXT_LEN = 64;
+const MAX_BODY_BYTES = 16 * 1024;
 
 interface RawBody {
   kind?: string;
@@ -63,7 +65,20 @@ function looksLikeEmail(s: string): boolean {
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
-  const body = (await req.json().catch(() => ({}))) as RawBody;
+  if (!(req.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) {
+    return Response.json({ error: "unsupported_media_type", message: "Send JSON." }, { status: 415 });
+  }
+  const text = await req.text();
+  if (Buffer.byteLength(text, "utf8") > MAX_BODY_BYTES) {
+    return Response.json({ error: "payload_too_large", message: "Request is too large." }, { status: 413 });
+  }
+  let body: RawBody = {};
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (parsed && typeof parsed === "object") body = parsed as RawBody;
+  } catch {
+    /* an unparseable body is validated as empty, as before */
+  }
 
   // Bots that fill the hidden field get a generic success; nothing is stored.
   if (honeypotTripped(body)) return Response.json({ ok: true, status: "stored" }, { status: 201 });
@@ -91,6 +106,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const limits: [unknown, number][] = [
     [body.name, MAX_NAME_LEN], [body.email, MAX_FIELD_LEN], [body.company, MAX_FIELD_LEN],
     [body.role, MAX_FIELD_LEN], [body.use_case, MAX_TEXT_LEN],
+    [body.context?.team_size, MAX_SHORT_CONTEXT_LEN], [body.context?.timeframe, MAX_SHORT_CONTEXT_LEN],
   ];
   if (limits.some(([v, max]) => typeof v === "string" && v.trim().length > max)) {
     return Response.json({ error: "too_long", message: "One of the fields is too long." }, { status: 400 });
@@ -132,8 +148,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     context: primary_cloud
       ? {
           primary_cloud,
-          team_size: sanitizeShort(body.context?.team_size, 64),
-          timeframe: sanitizeShort(body.context?.timeframe, 64),
+          team_size: sanitizeShort(body.context?.team_size, MAX_SHORT_CONTEXT_LEN),
+          timeframe: sanitizeShort(body.context?.timeframe, MAX_SHORT_CONTEXT_LEN),
         }
       : undefined,
     source_path: req.headers.get("referer") ?? undefined,

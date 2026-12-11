@@ -30,6 +30,7 @@ function exec(cmd: unknown[]): unknown {
     case "lpush": { const l = lists.get(a[0]) ?? []; l.unshift(a[1]); lists.set(a[0], l); return l.length; }
     case "ltrim": { const l = lists.get(a[0]) ?? []; lists.set(a[0], l.slice(Number(a[1]), Number(a[2]) + 1)); return "OK"; }
     case "lrange": { const l = lists.get(a[0]) ?? []; const e = Number(a[2]); return l.slice(Number(a[1]), e === -1 ? undefined : e + 1); }
+    case "get": return strings.get(a[0]) ?? null;
     case "mget": return a.map((k) => strings.get(k) ?? null);
     default: return "OK";
   }

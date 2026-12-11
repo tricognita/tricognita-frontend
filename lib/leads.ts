@@ -13,7 +13,8 @@
  *
  * Storage layout (Redis):
  *   tricognita:leads:inbox                  list, LTRIM 500, admin inbox
- *   tricognita:leads:entry:{id}             string, full entry JSON
+ *   tricognita:leads:entry:{id}             string, full entry JSON, 30-day TTL
+ *   tricognita:leads:trimmed_hwm            string, cursor of the newest lead ever trimmed (no TTL)
  *   tricognita:leads:dedup:{email_hash}     string with TTL, anti-flood
  *
  * Light dedup: a given email submitting the same kind of lead within
@@ -22,7 +23,7 @@
  * inbox while still allowing genuine re-submissions later.
  */
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Redis } from "@upstash/redis";
 
 import { type LeadKind } from "./lead-kinds";
@@ -68,6 +69,9 @@ export interface LeadEntry {
 const INBOX_KEY = "tricognita:leads:inbox";
 const INBOX_CAP = 500;
 const DEDUP_TTL_SECONDS = 60 * 60; // 1 hour
+// Retention: lead entries are kept for 30 days, then expire; a trimmed entry is deleted at once. The privacy notice cites this.
+const ENTRY_TTL_SECONDS = 30 * 24 * 60 * 60;
+const TRIMMED_HWM_KEY = "tricognita:leads:trimmed_hwm";
 
 function entryKey(id: string): string {
   return `tricognita:leads:entry:${id}`;
@@ -90,7 +94,7 @@ function getRedis(): Redis | null {
 }
 
 function newId(): string {
-  return `ld_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
+  return `ld_${Date.now().toString(36)}_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
 }
 
 export interface SubmitLeadArgs {
@@ -110,6 +114,42 @@ export interface SubmitLeadResult {
   /** "stored" | "deduped" | "redis_unavailable" */
   status: "stored" | "deduped" | "redis_unavailable";
   id?: string;
+}
+
+const cursorOfEntry = (e: Pick<LeadEntry, "submitted_at" | "id">) => `${e.submitted_at}|${e.id}`;
+
+/**
+ * Trim the inbox to the cap. Every dropped lead is made observable: the newest dropped lead's cursor is recorded as a
+ * high-water mark BEFORE anything is removed, and the feed reports truncated while a caller's cursor is behind it.
+ * The dropped entries' own keys are deleted (retention).
+ */
+async function trimInbox(redis: Redis): Promise<void> {
+  const overflow = (await redis.lrange(INBOX_KEY, INBOX_CAP, -1)) as string[];
+  if (overflow.length === 0) return;
+  const raw = await redis.mget<(string | object | null)[]>(...overflow.map(entryKey));
+  let newest = (await redis.get<string | null>(TRIMMED_HWM_KEY)) ?? "";
+  for (const r of raw) {
+    if (!r) continue; // already expired: older than the retention window
+    const e: LeadEntry = typeof r === "string" ? JSON.parse(r) : (r as LeadEntry);
+    const c = cursorOfEntry(e);
+    if (c > newest) newest = c;
+  }
+  if (newest) await redis.set(TRIMMED_HWM_KEY, newest);
+  await redis.ltrim(INBOX_KEY, 0, INBOX_CAP - 1);
+  await redis.del(...overflow.map(entryKey));
+}
+
+/**
+ * Cursor of the newest lead ever trimmed from the inbox; "" when none was. null when the store cannot be read.
+ */
+export async function readTrimmedHighWater(): Promise<string | null> {
+  const redis = getRedis();
+  if (!redis) return null;
+  try {
+    return (await redis.get<string | null>(TRIMMED_HWM_KEY)) ?? "";
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -153,12 +193,15 @@ export async function submitLead(args: SubmitLeadArgs): Promise<SubmitLeadResult
       submitted_at: new Date().toISOString(),
     };
 
-    await Promise.all([
-      redis.set(entryKey(entry.id), JSON.stringify(entry)),
-      redis.lpush(INBOX_KEY, entry.id).then(() =>
-        redis.ltrim(INBOX_KEY, 0, INBOX_CAP - 1),
-      ),
-    ]);
+    await redis.set(entryKey(entry.id), JSON.stringify(entry), { ex: ENTRY_TTL_SECONDS });
+    await redis.lpush(INBOX_KEY, entry.id);
+
+    // The lead is stored; a failed trim must not report failure, and the next submit retries it.
+    try {
+      await trimInbox(redis);
+    } catch (e) {
+      console.error("[leads] inbox trim failed", e instanceof Error ? e.message : e);
+    }
 
     return { ok: true, status: "stored", id: entry.id };
   } catch {
@@ -244,7 +287,7 @@ export async function updateLeadStatus(
     entry.contacted_at = new Date().toISOString();
     entry.contacted_by = by;
   }
-  await redis.set(entryKey(id), JSON.stringify(entry));
+  await redis.set(entryKey(id), JSON.stringify(entry), { keepTtl: true });
   return entry;
 }
 

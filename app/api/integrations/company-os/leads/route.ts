@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { readLeadsForExport } from "@/lib/leads";
+import { readLeadsForExport, readTrimmedHighWater } from "@/lib/leads";
 import { checkLimit, recordFailure, clientIpFromHeaders } from "@/lib/rate-limit";
 import {
   PULL_SCHEMA, buildEnvelope, pageLeads, parseLimit, secretUsable, signEnvelope, validCursor, verifyPull,
@@ -65,7 +65,12 @@ export async function GET(req: NextRequest): Promise<Response> {
   const all = await readLeadsForExport();
   if (all === null) return json({ error: "lead_store_unavailable" }, 503);
 
+  const trimmedHwm = await readTrimmedHighWater();
+  if (trimmedHwm === null) return json({ error: "lead_store_unavailable" }, 503);
+
   const page = pageLeads(all, afterRaw, limit);
+  // A lead newer than the caller's cursor was trimmed from the inbox before it could be pulled: say so.
+  const lostSinceCursor = trimmedHwm !== "" && afterRaw < trimmedHwm;
   const t = Math.floor(Date.now() / 1000); // sign at response time, not at submission time
   return json(
     {
@@ -76,7 +81,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       }),
       next_cursor: page.nextCursor,
       more: page.more,
-      truncated: page.truncated,
+      truncated: page.truncated || lostSinceCursor,
     },
     200,
   );
