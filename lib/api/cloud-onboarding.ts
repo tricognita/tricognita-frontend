@@ -62,7 +62,7 @@ export type Tier2Provider = "kubernetes" | "oraclecloud" | "alibabacloud" | "ope
 export type Tier3Provider = "github" | "m365" | "cloudflare" | "okta" | "vercel" | "googleworkspace";
 export type ConnectProvider = "aws" | "azure" | "gcp" | Tier2Provider | Tier3Provider;
 
-export const BETA_CONNECT_PROVIDERS: readonly ConnectProvider[] = ["aws", "azure", "gcp"];
+export const BETA_CONNECT_PROVIDERS: readonly ConnectProvider[] = ["aws", "azure"];
 export const TIER2_CONNECT_PROVIDERS: readonly Tier2Provider[] = ["kubernetes", "oraclecloud", "alibabacloud", "openstack"];
 export const TIER3_CONNECT_PROVIDERS: readonly Tier3Provider[] = ["github", "m365", "cloudflare", "okta", "vercel", "googleworkspace"];
 
@@ -77,9 +77,12 @@ export function awsConnectEnabled(flag = process.env.NEXT_PUBLIC_ENABLE_AWS_PROV
 export function visibleConnectProviders(
   tier2 = process.env.NEXT_PUBLIC_ENABLE_TIER2_PROVIDERS === "true",
   tier3 = process.env.NEXT_PUBLIC_ENABLE_TIER3_PROVIDERS === "true",
+  gcp = process.env.NEXT_PUBLIC_ENABLE_GCP === "true",
 ): ConnectProvider[] {
+  // GCP is outside the pilot scope (AWS and Azure): off unless its own flag or the tier-2 flag is set.
   return [
     ...BETA_CONNECT_PROVIDERS,
+    ...(gcp || tier2 ? (["gcp"] as const) : []),
     ...(tier2 ? TIER2_CONNECT_PROVIDERS : []),
     ...(tier3 ? TIER3_CONNECT_PROVIDERS : []),
   ];

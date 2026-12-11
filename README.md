@@ -12,11 +12,11 @@
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
 [![Contributor Covenant](https://img.shields.io/badge/Contributor%20Covenant-2.1-4baaaa.svg)](./CODE_OF_CONDUCT.md)
 
-Tricognita is an AI-native cloud security platform. It scans AWS / Azure / GCP environments for posture drift, surfaces findings with attack-path context, and orchestrates remediation through a tiered approval workflow. This module contains the frontend — the Next.js dashboard plus the BFF (backend-for-frontend) layer that fronts the Go API.
+Tricognita is an AI-native cloud security platform. It scans AWS and Azure environments for posture drift, surfaces findings with attack-path context, and orchestrates remediation through a tiered approval workflow. This module contains the frontend — the Next.js dashboard plus the BFF (backend-for-frontend) layer that fronts the Go API.
 
 ## What Tricognita is
 
-Tricognita is an AI-native cloud security platform designed to monitor and secure multi-tenant cloud environments. It continuously scans AWS, Azure, and GCP for misconfigurations and posture drift, maps risks using attack-path context, and enables controlled remediation through an approval-based workflow system.
+Tricognita is an AI-native cloud security platform designed to monitor and secure multi-tenant cloud environments. It continuously scans AWS and Azure for misconfigurations and posture drift, maps risks using attack-path context, and enables controlled remediation through an approval-based workflow system.
 
 ## What's in this repository
 

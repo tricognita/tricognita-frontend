@@ -5,11 +5,18 @@ import { toCloudAccount } from "./api/adapters/control";
 import { checkCreateBody } from "./api/scans";
 
 test("Tier 2 & Tier 3 tabs stay hidden unless explicitly enabled", () => {
-  assert.deepEqual(visibleConnectProviders(false, false), ["aws", "azure", "gcp"]);
-  assert.deepEqual(visibleConnectProviders(true, false), [
+  assert.deepEqual(visibleConnectProviders(false, false, false), ["aws", "azure"]);
+  assert.deepEqual(visibleConnectProviders(true, false, false), [
     "aws", "azure", "gcp", "kubernetes", "oraclecloud", "alibabacloud", "openstack",
   ]);
-  assert.equal(visibleConnectProviders(true, true).length, 13);
+  assert.equal(visibleConnectProviders(true, true, false).length, 13);
+});
+
+test("GCP is outside the pilot scope: offered only with its own flag or the tier-2 flag", () => {
+  assert.deepEqual(visibleConnectProviders(false, false, true), ["aws", "azure", "gcp"]);
+  assert.ok(!visibleConnectProviders(false, true, false).includes("gcp"));
+  assert.ok(visibleConnectProviders(true, false).includes("gcp"));
+  assert.ok(!visibleConnectProviders().includes("gcp") || process.env.NEXT_PUBLIC_ENABLE_GCP === "true");
 });
 
 test("scan request validator and account adapter recognise all 13 providers", () => {
