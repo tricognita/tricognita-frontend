@@ -85,3 +85,42 @@ test("an unreachable backend surfaces as an error, never an empty/optimistic res
   }) as typeof fetch;
   await assert.rejects(() => verifyControl("TC-DATA-02", "res-abc123"), ApiError);
 });
+
+test("fetchResources: 22 controls never exceed 4 requests in flight, and a 429 is retried once after Retry-After", async () => {
+  const { fetchResources } = await import("./controls");
+  const ids = Array.from({ length: 22 }, (_, i) => `TC-${i}`);
+  let inFlight = 0, max = 0, results = 0;
+  const seen = new Map<string, number>();
+  (globalThis as { fetch?: typeof fetch }).fetch = (async (input: RequestInfo | URL) => {
+    const path = String(input);
+    if (path === "/api/controls") {
+      return { ok: true, status: 200, json: async () => ({ controls: ids.map((id) => ({ id, resourcesInScope: 1 })) }) } as Response;
+    }
+    inFlight++; max = Math.max(max, inFlight); results++;
+    await new Promise((r) => setTimeout(r, 2));
+    inFlight--;
+    const n = (seen.get(path) ?? 0) + 1;
+    seen.set(path, n);
+    if (path.endsWith("TC-3/results") && n === 1) {
+      return { ok: false, status: 429, headers: new Headers({ "Retry-After": "0" }), json: async () => ({}) } as Response;
+    }
+    return { ok: true, status: 200, json: async () => ({ results: [], resources: [{ id: `r-${path}`, name: "n" }] }) } as Response;
+  }) as typeof fetch;
+  const res = await fetchResources();
+  assert.ok(max <= 4, `max in flight ${max}`);
+  assert.equal(results, 23); // 22 + one retry
+  assert.equal(res.length, 22);
+});
+
+test("fetchResources: a control that keeps failing yields PartialResourcesError carrying what loaded", async () => {
+  const { fetchResources, PartialResourcesError } = await import("./controls");
+  (globalThis as { fetch?: typeof fetch }).fetch = (async (input: RequestInfo | URL) => {
+    const path = String(input);
+    if (path === "/api/controls") {
+      return { ok: true, status: 200, json: async () => ({ controls: ["A", "B"].map((id) => ({ id, resourcesInScope: 1 })) }) } as Response;
+    }
+    if (path.includes("/B/")) return { ok: false, status: 500, json: async () => ({}) } as Response;
+    return { ok: true, status: 200, json: async () => ({ results: [], resources: [{ id: "rA", name: "a" }] }) } as Response;
+  }) as typeof fetch;
+  await assert.rejects(fetchResources(), (e: unknown) => e instanceof PartialResourcesError && e.resources.length === 1 && e.failed === 1);
+});

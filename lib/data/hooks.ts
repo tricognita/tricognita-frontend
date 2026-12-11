@@ -27,6 +27,7 @@ import type {
 import type { RemediationOffer } from "@/lib/api/adapters/remediation";
 import type { RemediationRequestInput } from "@/lib/api/remediation";
 import type { VerifyNowResult } from "@/lib/api/controls";
+import { PartialResourcesError } from "@/lib/api/controls";
 import type { ManualAppliedInput, ManualProposalInput, ManualVerifyResult } from "@/lib/api/manual-remediation";
 
 /**
@@ -107,8 +108,12 @@ export const useFindings = (): Query<Finding[]> =>
 export const useFinding = (findingId: string): Query<Finding | null> =>
   useQuery(`finding:${findingId}`, () => dataSource.getFinding(findingId));
 
-export const useResources = (): Query<Resource[]> =>
-  useQuery("resources", () => dataSource.getResources());
+export const useResources = (): Query<Resource[]> => {
+  const q = useQuery<Resource[]>("resources", () => dataSource.getResources());
+  // A partly failed load keeps the names that did load; the error stays so the notice and its retry show.
+  const partial = q.error instanceof PartialResourcesError ? q.error.resources : undefined;
+  return partial ? { ...q, data: partial } : q;
+};
 
 /**
  * Verification runs poll only while something is actually running, so an idle

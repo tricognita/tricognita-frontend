@@ -22,6 +22,8 @@ export class ApiError extends Error {
   readonly status: number;
   /** The machine-readable `error` the API gave for a refusal (e.g. provider_not_enabled_in_beta), when it gave one. */
   readonly code?: string;
+  /** Seconds the API asked us to wait (Retry-After) on a 429, when it said. */
+  retryAfterSeconds?: number;
   constructor(status: number, message: string, code?: string) {
     super(message);
     this.name = "ApiError";
@@ -69,7 +71,10 @@ export async function apiGet<T>(path: string, capability: string): Promise<T> {
     } catch {
       // A non-JSON error body is still an error.
     }
-    throw new ApiError(res.status, `${capability} could not be loaded: ${detail}`);
+    const err = new ApiError(res.status, `${capability} could not be loaded: ${detail}`);
+    const ra = Number(res.headers?.get?.("Retry-After"));
+    if (res.status === 429 && Number.isFinite(ra) && ra >= 0) err.retryAfterSeconds = ra;
+    throw err;
   }
 
   return (await res.json()) as T;
