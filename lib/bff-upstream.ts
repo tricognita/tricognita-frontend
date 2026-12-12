@@ -220,7 +220,15 @@ function safeString(v: unknown, max = 300): string | undefined {
  *  - other 4xx: genuine refusals keep their status and their error/message text;
  *    internal keys are stripped.
  */
-export function refusalFor(status: number, body: unknown): Response {
+export function refusalFor(status: number, body: unknown, upstreamHeaders?: Headers): Response {
+  const res = refusalBody(status, body);
+  // The browser's retry (lib/api/retry-gate.ts) needs the API's Retry-After; nothing else is copied across.
+  const retryAfter = status === 429 || status === 503 ? upstreamHeaders?.get("Retry-After") : null;
+  if (retryAfter && /^[\w ,:+-]{1,40}$/.test(retryAfter)) res.headers.set("Retry-After", retryAfter);
+  return res;
+}
+
+function refusalBody(status: number, body: unknown): Response {
   const obj = body !== null && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
   if (status === 403 && obj?.error === "direct_access_denied") {
     return Response.json(
@@ -273,7 +281,7 @@ export async function interpretUpstream(
   }
 
   if (!upstream.ok) {
-    return refusalFor(upstream.status, isJson ? parsed : undefined);
+    return refusalFor(upstream.status, isJson ? parsed : undefined, upstream.headers);
   }
 
   // A confirmed 2xx with no body (204, or an empty 200/202) is a real success with

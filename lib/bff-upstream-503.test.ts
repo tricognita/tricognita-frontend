@@ -27,3 +27,18 @@ test("refusalFor keeps a genuine upstream 401 as 401", async () => {
   const { refusalFor } = await load();
   assert.equal(refusalFor(401, { error: "session_revoked" }).status, 401);
 });
+
+// RL-2: the browser's retry needs the API's Retry-After, so the BFF must not drop it on a 429 (or a 503 that carries one).
+test("interpretUpstream keeps Retry-After on an upstream 429 and 503, and adds no other upstream header", async () => {
+  const { interpretUpstream } = await load();
+  const s = { email: "a@b.c", tenantId: "t", role: "ADMIN" };
+  const r429 = await interpretUpstream(
+    new Response(JSON.stringify({ error: "rate_limited" }), { status: 429, headers: { "Retry-After": "1", "X-Secret": "no" } }), {}, s);
+  assert.equal(r429.status, 429);
+  assert.equal(r429.headers.get("Retry-After"), "1");
+  assert.equal(r429.headers.get("X-Secret"), null);
+  const r503 = await interpretUpstream(new Response("{}", { status: 503, headers: { "Retry-After": "3" } }), {}, s);
+  assert.equal(r503.headers.get("Retry-After"), "3");
+  const r404 = await interpretUpstream(new Response("{}", { status: 404, headers: { "Retry-After": "3" } }), {}, s);
+  assert.equal(r404.headers.get("Retry-After"), null);
+});

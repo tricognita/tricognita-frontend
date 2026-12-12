@@ -17,6 +17,7 @@
  */
 
 import { NotImplementedError } from "@/lib/data/types";
+import { gatedFetch } from "./retry-gate";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -37,14 +38,18 @@ export function isDeniedError(e: unknown): boolean {
   return e instanceof ApiError && (e.status === 401 || e.status === 403);
 }
 
-export async function apiGet<T>(path: string, capability: string): Promise<T> {
+export async function apiGet<T>(path: string, capability: string, opts: { signal?: AbortSignal } = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(path, {
+    // gatedFetch: a 429 is retried within a bounded, shared window (lib/api/retry-gate.ts).
+    res = await gatedFetch(path, {
       credentials: "same-origin",
       headers: { Accept: "application/json" },
+      signal: opts.signal,
     });
   } catch (cause) {
+    // A cancel (unmount, logout) is not an outage: let it through unchanged.
+    if (cause instanceof Error && cause.name === "AbortError") throw cause;
     throw new ApiError(0, `${capability} could not be reached: ${String(cause)}`);
   }
 

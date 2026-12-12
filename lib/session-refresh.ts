@@ -30,6 +30,7 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { resetRetryGate } from "@/lib/api/retry-gate";
 
 interface RefreshAttempt {
   promise: Promise<boolean>;
@@ -99,6 +100,8 @@ export function useSessionExpiry(isAuthenticated: boolean): void {
     if (!wasAuthRef.current) return; // never been authenticated this session
     if (redirectingRef.current) return; // already routing away
     redirectingRef.current = true;
+    // The session ended: cancel pending 429 retries so nothing is replayed under it (RL-2).
+    resetRetryGate();
 
     (async () => {
       const refreshed = await tryRefreshOnce();

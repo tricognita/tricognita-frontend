@@ -1,5 +1,6 @@
 "use client";
 
+import { resetRetryGate } from "@/lib/api/retry-gate";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -282,6 +283,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   async function signOut() {
     // Emit audit BEFORE the logout fetch — the audit POST needs the session
     // cookie to authenticate. After logout the cookie is gone.
+    resetRetryGate(); // RL-2: no 429 retry is replayed after sign-out
     await emitAuditEvent({ type: "auth.logout" }).catch(() => {});
     const res = await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
     if (!res || !res.ok) {

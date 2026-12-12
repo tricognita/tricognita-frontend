@@ -3,7 +3,7 @@
  */
 
 import type { Control, ControlResult, ControlStatus, Resource } from "@/lib/domain";
-import { ApiError, apiGet, apiPost } from "./client";
+import { apiGet, apiPost } from "./client";
 import type { ControlDTO, ControlResultDTO, ResourceDTO } from "./dto/control";
 import { toControl, toControlResult, toResource } from "./adapters/control";
 
@@ -111,18 +111,9 @@ export class PartialResourcesError extends Error {
 
 /** Per-IP rate limits apply: never more than this many control-results requests in flight. */
 const RESULTS_CONCURRENCY = 4;
-const MAX_RETRY_WAIT_MS = 10_000;
-
-/** One retry on 429, after the Retry-After the API gave (capped). */
-async function getResultsWithRetry(controlId: string): Promise<ResultsBody> {
-  const path = `/api/controls/${encodeURIComponent(controlId)}/results`;
-  try {
-    return await apiGet<ResultsBody>(path, "control results");
-  } catch (e) {
-    if (!(e instanceof ApiError) || e.status !== 429) throw e;
-    await new Promise((r) => setTimeout(r, Math.min((e.retryAfterSeconds ?? 1) * 1000, MAX_RETRY_WAIT_MS)));
-    return apiGet<ResultsBody>(path, "control results");
-  }
+/** A 429 is retried inside apiGet (shared per-tab gate, lib/api/retry-gate.ts), so the 4-wide fan-out waits as one. */
+function getResultsWithRetry(controlId: string): Promise<ResultsBody> {
+  return apiGet<ResultsBody>(`/api/controls/${encodeURIComponent(controlId)}/results`, "control results");
 }
 
 async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {

@@ -1,5 +1,6 @@
 'use client'
 
+import { resetRetryGate } from "@/lib/api/retry-gate";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "@/lib/use-session";
@@ -63,6 +64,7 @@ export function DashboardNav() {
 
   async function signOut(e: React.MouseEvent) {
     e.preventDefault();
+    resetRetryGate(); // RL-2: no 429 retry is replayed after sign-out
     const res = await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
     if (!res || !res.ok) {
       // The session could not be revoked server-side; it is still valid. Say so instead of pretending.

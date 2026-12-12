@@ -1,5 +1,6 @@
 "use client";
 
+import { resetRetryGate } from "@/lib/api/retry-gate";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -35,6 +36,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // have signed out while the session is still valid would be the unsafe answer.
   async function signOut() {
     setSignOutState("working");
+    // Cancel pending 429 retries first: nothing is replayed after sign-out (RL-2).
+    resetRetryGate();
     try {
       const res = await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
       if (!res.ok) throw new Error(String(res.status));

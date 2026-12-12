@@ -33,6 +33,7 @@
  */
 
 import { isDemoMode, demoFetcher } from "@/lib/demo-mode";
+import { gatedFetch } from "@/lib/api/retry-gate";
 
 export interface ApiErrorBody {
   error?: string;
@@ -114,7 +115,8 @@ export async function fetcher<T = unknown>(
     ...(opts.headers ?? {}),
   };
 
-  const res = await fetch(url, { ...opts, headers });
+  // GET/HEAD recover from a 429 through the shared per-tab gate (lib/api/retry-gate.ts); other methods go straight through.
+  const res = await gatedFetch(url, { ...opts, headers });
   // Prefer the BFF's echoed request id (set by lib/bff-log) when present.
   const echoedId = res.headers.get("X-Request-ID") ?? requestId;
 
