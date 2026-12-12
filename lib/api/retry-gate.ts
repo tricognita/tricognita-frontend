@@ -21,6 +21,8 @@ export const MAX_RETRIES = 3;
 export const MAX_WAIT_MS = 10_000;
 export const TOTAL_BUDGET_MS = 15_000;
 const BACKOFF_BASE_MS = 500;
+/** Floor for a hinted wait: "Retry-After: 0" (or a date already past) still waits this long plus jitter. */
+const MIN_HINT_MS = 250;
 
 /** The retry was cancelled because the session ended (logout, expiry). Named AbortError so callers treat it as a cancel. */
 export class RetryAbortedError extends Error {
@@ -122,7 +124,7 @@ export function createRetryGate(options: GateOptions = {}): RetryGate {
         retried503 = true;
       }
       if (!retryable) return res;
-      const delay = hinted ?? Math.floor(random() * Math.min(MAX_WAIT_MS, BACKOFF_BASE_MS * 2 ** retries));
+      const delay = hinted !== undefined ? Math.max(hinted, MIN_HINT_MS + Math.floor(random() * MIN_HINT_MS)) : Math.floor(random() * Math.min(MAX_WAIT_MS, BACKOFF_BASE_MS * 2 ** retries));
       if (Date.now() - started + delay > TOTAL_BUDGET_MS) return res;
       retries++;
       notBefore = Math.max(notBefore, Date.now() + delay);
@@ -145,6 +147,8 @@ const tabGate = createRetryGate();
 /** Drop-in for fetch() on dashboard reads: same arguments, same Response (headers intact), 429 recovery for GET/HEAD. */
 export function gatedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const method = (init?.method ?? "GET").toUpperCase();
+  // Writes bypass the gate entirely: they are never retried and never wait on a read's 429 window.
+  if (method !== "GET" && method !== "HEAD") return fetch(input, init);
   return tabGate.fetch(() => fetch(input, init), method, { signal: init?.signal });
 }
 

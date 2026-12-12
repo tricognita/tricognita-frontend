@@ -3,7 +3,7 @@
  */
 
 import type { Control, ControlResult, ControlStatus, Resource } from "@/lib/domain";
-import { apiGet, apiPost } from "./client";
+import { apiGet, apiPost, isAbortError } from "./client";
 import type { ControlDTO, ControlResultDTO, ResourceDTO } from "./dto/control";
 import { toControl, toControlResult, toResource } from "./adapters/control";
 
@@ -79,7 +79,11 @@ export async function fetchResources(): Promise<Resource[]> {
   const bodies = await mapLimit(evaluated, RESULTS_CONCURRENCY, (c) =>
     getResultsWithRetry(c.id).then(
       (b) => b,
-      () => null,
+      (e) => {
+        // A cancel (logout, expiry) is not a failed control: never turn it into a partial result.
+        if (isAbortError(e)) throw e;
+        return null;
+      },
     ),
   );
   for (const body of bodies) {

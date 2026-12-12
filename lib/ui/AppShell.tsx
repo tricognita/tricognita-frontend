@@ -36,8 +36,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // have signed out while the session is still valid would be the unsafe answer.
   async function signOut() {
     setSignOutState("working");
-    // Cancel pending 429 retries first: nothing is replayed after sign-out (RL-2).
-    resetRetryGate();
     try {
       const res = await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
       if (!res.ok) throw new Error(String(res.status));
@@ -47,6 +45,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       window.location.assign("/login");
     } catch {
       setSignOutState("failed");
+    } finally {
+      // RL-2: reset once the logout request has resolved (success or failure), never before it is attempted, so a
+      // failed sign-out does not cancel reads of a session that is still valid until then.
+      resetRetryGate();
     }
   }
 

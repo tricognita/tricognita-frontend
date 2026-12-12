@@ -100,8 +100,6 @@ export function useSessionExpiry(isAuthenticated: boolean): void {
     if (!wasAuthRef.current) return; // never been authenticated this session
     if (redirectingRef.current) return; // already routing away
     redirectingRef.current = true;
-    // The session ended: cancel pending 429 retries so nothing is replayed under it (RL-2).
-    resetRetryGate();
 
     (async () => {
       const refreshed = await tryRefreshOnce();
@@ -115,6 +113,9 @@ export function useSessionExpiry(isAuthenticated: boolean): void {
       // Refresh failed → session is truly expired. Bounce to /login with a
       // marker so the login page can surface a "Session expired — please
       // sign in again" toast instead of looking like a normal first visit.
+      // The session is gone: cancel pending 429 retries so nothing is replayed under it (RL-2).
+      // Only now, not before the refresh: a refresh that succeeds must not cancel healthy reads.
+      resetRetryGate();
       router.push("/login?expired=1");
       router.refresh();
     })();

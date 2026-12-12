@@ -33,6 +33,11 @@ export class ApiError extends Error {
   }
 }
 
+/** A cancel (unmount, logout, session expiry), not a failure: screens show no error for it. */
+export function isAbortError(e: unknown): boolean {
+  return e instanceof Error && e.name === "AbortError";
+}
+
 /** True for an authorisation refusal (401/403). Everything else (5xx, unreachable) is an outage, shown differently. */
 export function isDeniedError(e: unknown): boolean {
   return e instanceof ApiError && (e.status === 401 || e.status === 403);
@@ -49,7 +54,7 @@ export async function apiGet<T>(path: string, capability: string, opts: { signal
     });
   } catch (cause) {
     // A cancel (unmount, logout) is not an outage: let it through unchanged.
-    if (cause instanceof Error && cause.name === "AbortError") throw cause;
+    if (isAbortError(cause)) throw cause;
     throw new ApiError(0, `${capability} could not be reached: ${String(cause)}`);
   }
 

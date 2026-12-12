@@ -6,7 +6,9 @@ import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 
 import { createRetryGate, parseRetryAfterMs, RetryAbortedError, gatedFetch, resetRetryGate } from "./retry-gate";
-import { apiGet, ApiError } from "./client";
+import { apiGet, ApiError, isAbortError } from "./client";
+import { exportScan } from "./scans";
+import { fetchResources } from "./controls";
 
 const res = (status: number, headers: Record<string, string> = {}, body: unknown = {}) =>
   ({ ok: status >= 200 && status < 300, status, headers: new Headers(headers), json: async () => body }) as Response;
@@ -92,7 +94,7 @@ test("only GET/HEAD are retried", async () => {
   }
   const { f, calls } = script([[429, { "Retry-After": "0" }], [200]]);
   const p = createRetryGate().fetch(f, "HEAD");
-  await flush(); await tick(0); assert.equal((await p).status, 200); assert.equal(calls.length, 2);
+  await flush(); await tick(0); assert.equal(calls.length, 1); await tick(500); assert.equal((await p).status, 200); assert.equal(calls.length, 2);
 });
 
 test("401, 403, 404, 400, 500 are never retried", async () => {
@@ -238,4 +240,57 @@ test("gatedFetch passes the method and headers through untouched", async () => {
   const r = await gatedFetch("/api/x", { credentials: "same-origin", headers: { Accept: "application/json" } });
   assert.equal(r.headers.get("X-Request-ID"), "abc");
   assert.equal(seen?.credentials, "same-origin");
+});
+
+test("Retry-After 0 or a past date still waits at least 250 ms plus jitter", async () => {
+  for (const ra of ["0", "Thu, 01 Jan 1970 00:00:05 GMT"]) {
+    const gate = createRetryGate({ random: () => 0 });
+    const { f, calls } = script([[429, { "Retry-After": ra }], [200]]);
+    const p = gate.fetch(f, "GET");
+    await flush(); await tick(249); assert.equal(calls.length, 1, ra);
+    await tick(1); assert.equal((await p).status, 200);
+    const g2 = createRetryGate({ random: () => 0.999 });
+    const s2 = script([[429, { "Retry-After": ra }], [200]]);
+    const p2 = g2.fetch(s2.f, "GET");
+    await flush(); await tick(498); assert.equal(s2.calls.length, 1, ra);
+    await tick(1); assert.equal((await p2).status, 200);
+  }
+});
+
+test("writes do not wait on the 429 window (gatedFetch only gates GET/HEAD)", async () => {
+  let n = 0;
+  (globalThis as { fetch?: typeof fetch }).fetch = (async (_u: unknown, init?: RequestInit) => {
+    n++;
+    return init?.method === "POST" ? res(200) : res(429, { "Retry-After": "5" });
+  }) as typeof fetch;
+  const read = gatedFetch("/api/x");
+  const out = assert.rejects(read, RetryAbortedError);
+  await flush();
+  assert.equal((await gatedFetch("/api/y", { method: "POST" })).status, 200); // not delayed by the read's window
+  assert.equal(n, 2);
+  resetRetryGate(); await out;
+});
+
+test("isAbortError recognises a cancel and nothing else", () => {
+  assert.equal(isAbortError(new RetryAbortedError()), true);
+  assert.equal(isAbortError(new ApiError(429, "x")), false);
+  assert.equal(isAbortError("AbortError"), false);
+});
+
+test("exportScan: a cancel is an AbortError, not 'could not be reached'", async () => {
+  (globalThis as { fetch?: typeof fetch }).fetch = (async () => res(429, { "Retry-After": "5" })) as typeof fetch;
+  const p = exportScan("abc", "csv");
+  const out = assert.rejects(p, (e: Error) => e.name === "AbortError" && !(e instanceof ApiError));
+  await flush(); resetRetryGate(); await out;
+});
+
+test("fetchResources: logout during a 429 wait rejects with AbortError, never PartialResourcesError", async () => {
+  (globalThis as { fetch?: typeof fetch }).fetch = (async (input: RequestInfo | URL) => {
+    if (String(input) === "/api/controls") return res(200, {}, { controls: [{ id: "A", resourcesInScope: 1 }, { id: "B", resourcesInScope: 1 }] });
+    return res(429, { "Retry-After": "5" });
+  }) as typeof fetch;
+  const p = fetchResources();
+  const out = assert.rejects(p, (e: Error) => e.name === "AbortError");
+  await flush(); await flush(); resetRetryGate();
+  await out;
 });

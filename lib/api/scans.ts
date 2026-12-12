@@ -1,6 +1,6 @@
 import { isNotImplemented } from "@/lib/data/types";
 import { csvCell } from "@/lib/export-findings";
-import { ApiError, apiGet, apiSend } from "./client";
+import { ApiError, apiGet, apiSend, isAbortError } from "./client";
 import { tryRefreshOnce } from "@/lib/session-refresh";
 import { gatedFetch } from "./retry-gate";
 
@@ -705,6 +705,7 @@ export async function exportScan(id: string, format: "csv" | "json"): Promise<Sc
     // A 403 is a real refusal and is never retried.
     if (res.status === 401 && (await tryRefreshOnce())) res = await gatedFetch(url, { credentials: "same-origin" });
   } catch (cause) {
+    if (isAbortError(cause)) throw cause; // a cancel, not an outage
     throw new ApiError(0, `the export could not be reached: ${String(cause)}`);
   }
   if (res.status === 404 || res.status === 501) throw new ApiError(404, "the export is not available for this scan");

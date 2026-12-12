@@ -28,6 +28,7 @@ import type { RemediationOffer } from "@/lib/api/adapters/remediation";
 import type { RemediationRequestInput } from "@/lib/api/remediation";
 import type { VerifyNowResult } from "@/lib/api/controls";
 import { PartialResourcesError } from "@/lib/api/controls";
+import { isAbortError } from "@/lib/api/client";
 import type { ManualAppliedInput, ManualProposalInput, ManualVerifyResult } from "@/lib/api/manual-remediation";
 
 /**
@@ -72,7 +73,8 @@ function useQuery<T>(
   return {
     data,
     isLoading: denied ? false : key === null ? true : isLoading,
-    error: error && !isNotImplemented(error) ? (error as Error) : undefined,
+    // A cancelled retry (logout, expiry) is not an error to show.
+    error: error && !isNotImplemented(error) && !isAbortError(error) ? (error as Error) : undefined,
     unavailable: denied || isNotImplemented(error),
     refresh: () => void mutate(),
   };
