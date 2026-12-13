@@ -67,6 +67,19 @@ test("POST /api/scans strips unknown fields and refuses a bad body", async () =>
   assert.equal(bad.status, 400);
 });
 
+test("POST /api/scans forwards valid services and excluded_checks", async () => {
+  reset();
+  answer = () => Response.json({ scan_id: SCAN_ID, status: "queued" }, { status: 202 });
+  const scoped = { ...body, services: ["IAM", "s3"], excluded_checks: ["s3_bucket_public_read_prohibited"] };
+  const r = await create(scoped, { "Idempotency-Key": IDEM });
+  assert.equal(r.status, 202);
+  assert.deepEqual(JSON.parse(calls[0].body!), {
+    ...body,
+    services: ["iam", "s3"],
+    excluded_checks: ["s3_bucket_public_read_prohibited"],
+  });
+});
+
 test("GET routes validate the id and forward only documented query parameters", async () => {
   reset();
   const results = (await import("../../app/api/scans/[id]/results/route")).GET;

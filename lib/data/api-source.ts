@@ -20,6 +20,7 @@ import {
 import { fetchVerificationRuns } from "@/lib/api/assurance";
 import { fetchFinding, fetchFindings } from "@/lib/api/findings";
 import { fetchCloudAccounts } from "@/lib/api/accounts";
+import { apiGet } from "@/lib/api/client";
 import { fetchEvidence } from "@/lib/api/evidence";
 import { fetchAuditEvents } from "@/lib/api/audit";
 import { fetchAssuranceRecord } from "@/lib/api/assurance-record";
@@ -121,5 +122,25 @@ export const apiSource: DataSource = {
   getCloudAccounts: fetchCloudAccounts,
   getAlertRoutes: () => pending("alert routes"),
   getUsers: () => pending("users"),
-  getOrganisation: () => pending("organisation settings"),
+  getOrganisation: async () => {
+    const [orgRes, controls] = await Promise.all([
+      apiGet<{ organizations?: Array<{ id: string; name: string; plan?: string; status?: string; require_mfa?: boolean }> }>(
+        "/api/organizations",
+        "organisation",
+      ),
+      fetchControls().catch(() => []),
+    ]);
+    const first = orgRes.organizations?.[0];
+    if (!first) {
+      throw new NotImplementedError("organisation settings");
+    }
+    return {
+      id: first.id,
+      name: first.name,
+      controlsInBaseline: controls.length,
+      plan: first.plan,
+      status: first.status,
+      requireMfa: first.require_mfa,
+    };
+  },
 };

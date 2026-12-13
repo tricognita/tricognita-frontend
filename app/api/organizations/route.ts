@@ -74,3 +74,40 @@ export const POST = authedRoute(async ({ ctx, session, token, req }) => {
     );
   }
 });
+
+export const PATCH = authedRoute(async ({ ctx, session, token, req }) => {
+  if (session.role !== "ADMIN") {
+    logRoute(ctx, "warn", "organizations.forbidden", { actor_role: session.role });
+    return ctx.errorJson({ error: "forbidden" }, 403);
+  }
+  const body = await req.json().catch(() => ({}));
+  if (typeof body.require_mfa !== "boolean") {
+    return ctx.errorJson({ error: "require_mfa boolean required" }, 400);
+  }
+  try {
+    const upstream = await fetch(`${GO_API}/api/tenants/${encodeURIComponent(session.tenantId)}/settings`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        "X-Initiated-By": session.email,
+        "X-Request-ID": ctx.requestId,
+      },
+      body: JSON.stringify({ require_mfa: body.require_mfa }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!upstream.ok) {
+      logRoute(ctx, "warn", "organizations.settings_upstream_non_ok", {
+        upstream_status: upstream.status,
+      });
+    }
+    return upstream;
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    logRoute(ctx, "error", "organizations.settings_upstream_unreachable", { detail });
+    return ctx.errorJson(
+      { error: "backend_unreachable", message: "Organisation settings service is offline.", detail },
+      502,
+    );
+  }
+});

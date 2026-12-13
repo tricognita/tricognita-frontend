@@ -42,6 +42,7 @@ export function StartScanPanel({ onClose }: { onClose: () => void }) {
   const accounts = useCloudAccounts();
   const [engineName, setEngineName] = useState("");
   const [accountId, setAccountId] = useState("");
+  const [servicesInput, setServicesInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
@@ -61,7 +62,16 @@ export function StartScanPanel({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      const { scanId } = await startScan({ cloudAccountId: account.id, engine: engine.engine, provider: account.provider });
+      const services = servicesInput
+        .split(",")
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
+      const { scanId } = await startScan({
+        cloudAccountId: account.id,
+        engine: engine.engine,
+        provider: account.provider,
+        services: services.length > 0 ? services : undefined,
+      });
       router.push(`/dashboard/scans/${encodeURIComponent(scanId)}`);
     } catch (e) {
       if (e instanceof ApiError && e.status === 403 && e.code === AWS_NOT_IN_BETA) {
@@ -127,6 +137,17 @@ export function StartScanPanel({ onClose }: { onClose: () => void }) {
                   </option>
                 ))}
               </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className={LABEL}>Services filter (optional)</span>
+              <input
+                aria-label="Services filter"
+                type="text"
+                placeholder="All supported services (or e.g. iam, s3)"
+                className={INPUT}
+                value={servicesInput}
+                onChange={(e) => setServicesInput(e.target.value)}
+              />
             </label>
             {accounts.error && (
               <p role="alert" className="text-[var(--text-xs)] text-[var(--fg)]">

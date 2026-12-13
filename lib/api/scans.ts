@@ -547,6 +547,8 @@ export interface StartScanInput {
   engine: string;
   provider: string;
   checks?: string[];
+  services?: string[];
+  excludedChecks?: string[];
 }
 
 /**
@@ -566,6 +568,8 @@ export async function startScan(
     provider: apiProvider(input.provider),
   };
   if (input.checks && input.checks.length > 0) body.checks = input.checks;
+  if (input.services && input.services.length > 0) body.services = input.services;
+  if (input.excludedChecks && input.excludedChecks.length > 0) body.excluded_checks = input.excludedChecks;
   let last: unknown;
   for (let i = 0; i < attempts; i++) {
     if (i > 0) await sleep(2_000 * i);
@@ -761,6 +765,18 @@ export function checkCreateBody(raw: string): Checked<string> {
     if (!Array.isArray(c) || c.length > MAX_CHECKS || !c.every((x) => typeof x === "string" && CHECK_ID.test(x)))
       return { ok: false, error: "invalid_checks" };
     clean.checks = Array.from(new Set(c as string[]));
+  }
+  if (parsed.services !== undefined) {
+    const s = parsed.services;
+    if (!Array.isArray(s) || s.length > 200 || !s.every((x) => typeof x === "string" && CHECK_ID.test(x)))
+      return { ok: false, error: "invalid_services" };
+    clean.services = Array.from(new Set((s as string[]).map((v) => v.toLowerCase())));
+  }
+  if (parsed.excluded_checks !== undefined) {
+    const ex = parsed.excluded_checks;
+    if (!Array.isArray(ex) || ex.length > MAX_CHECKS || !ex.every((x) => typeof x === "string" && CHECK_ID.test(x)))
+      return { ok: false, error: "invalid_excluded_checks" };
+    clean.excluded_checks = Array.from(new Set(ex as string[]));
   }
   return { ok: true, value: JSON.stringify(clean) };
 }

@@ -1,6 +1,7 @@
+import { GO_API } from "@/lib/jit-secret";
 import { authedRoute, logRoute } from "@/lib/bff-log";
 import { findByEmail } from "@/lib/users";
-import { planFor, NUMERIC_QUOTA_KEYS, type QuotaKey } from "@/lib/plans";
+import { planFor, NUMERIC_QUOTA_KEYS, PLAN_QUOTAS_ENFORCED, type QuotaKey } from "@/lib/plans";
 import {
   tenantUsage,
   tenantUsageHistory,
@@ -43,28 +44,54 @@ const QUOTA_TO_USAGE: Record<QuotaKey, string | null> = {
   overage_allowed: null,
 };
 
-export const GET = authedRoute(async ({ ctx, session }) => {
-  const [user, current, history] = await Promise.all([
+export const GET = authedRoute(async ({ ctx, session, token }) => {
+  const fetchUpstreamUsage = async (): Promise<{
+    plan?: string;
+    enforced?: boolean;
+    usage?: { team_members?: { used?: number; limit?: number }; cloud_accounts?: { used?: number; limit?: number }; scans_this_month?: number };
+  } | null> => {
+    try {
+      const res = await fetch(`${GO_API}/api/usage`, {
+        headers: { Authorization: `Bearer ${token}`, "X-Request-ID": ctx.requestId },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) return null;
+      return (await res.json()) as {
+        plan?: string;
+        enforced?: boolean;
+        usage?: { team_members?: { used?: number; limit?: number }; cloud_accounts?: { used?: number; limit?: number }; scans_this_month?: number };
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  const [user, current, history, upstreamUsage] = await Promise.all([
     findByEmail(session.email),
     tenantUsage(session.tenantId),
     tenantUsageHistory(session.tenantId, 6),
+    fetchUpstreamUsage(),
   ]);
 
-  const planId = user?.plan ?? "free";
+  const planId = upstreamUsage?.plan ?? user?.plan ?? "free";
   const plan = planFor(planId);
   const lifecycle = deriveLifecycle(history);
 
-  // Build quota status rows for the dimensions we can actually measure
-  // from counters; unmeasurable dimensions are returned with used=null
-  // so the UI can render them as "limit only" without showing a fake
-  // 0% bar.
+  const liveUsed: Record<string, number | null> = {
+    team_members: typeof upstreamUsage?.usage?.team_members?.used === "number" ? upstreamUsage.usage.team_members.used : null,
+    cloud_accounts: typeof upstreamUsage?.usage?.cloud_accounts?.used === "number" ? upstreamUsage.usage.cloud_accounts.used : null,
+  };
+
+  // Build quota status rows from Redis counters + live Postgres counts when available.
   const quotas = NUMERIC_QUOTA_KEYS.map((key) => {
     const usageKey = QUOTA_TO_USAGE[key];
     const limit = plan.quotas[key] as number;
     const used =
-      usageKey && usageKey in current.counters
-        ? (current.counters as Record<string, number>)[usageKey]
-        : null;
+      liveUsed[key] !== undefined && liveUsed[key] !== null
+        ? liveUsed[key]
+        : usageKey && usageKey in current.counters
+          ? (current.counters as Record<string, number>)[usageKey]
+          : null;
     const pct = used !== null && limit > 0 ? Math.min(100, (used / limit) * 100) : null;
     return {
       key,
@@ -83,6 +110,7 @@ export const GET = authedRoute(async ({ ctx, session }) => {
 
   return Response.json({
     plan,
+    enforced: upstreamUsage?.enforced ?? PLAN_QUOTAS_ENFORCED,
     period: current.period,
     usage: current.counters,
     active_users: current.active_users,

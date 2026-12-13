@@ -142,6 +142,14 @@ function AccountRow({
           </VStack>
         )}
 
+        {healthy && account.permissionWarnings && account.permissionWarnings.length > 0 && (
+          <VStack gap="xs">
+            <p className="text-[var(--text-xs)] text-[var(--fg-muted)] break-words">
+              {account.message ?? "Partial permissions recorded on non-baseline provider checks during the last scan."}
+            </p>
+          </VStack>
+        )}
+
         {(mayManage || mayVerify) && (
           <VStack gap="xs">
             <HStack gap="sm" align="center" className="flex-wrap">

@@ -279,6 +279,8 @@ export interface CloudAccount {
   regions: string[];
   /** What to do about a failure, in plain language. */
   message?: string;
+  /** Partial-permission warnings captured during the latest completed scan. */
+  permissionWarnings?: string[];
 }
 
 export interface AlertRoute {
@@ -306,4 +308,7 @@ export interface Organisation {
   id: string;
   name: string;
   controlsInBaseline: number;
+  plan?: string;
+  status?: string;
+  requireMfa?: boolean;
 }

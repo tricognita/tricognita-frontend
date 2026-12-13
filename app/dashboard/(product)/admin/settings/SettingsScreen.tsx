@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import {
   AuthorizingState,
+  Button,
   Card,
-  EmptyState,
   HStack,
   NotAuthorizedState,
   Section,
   Skeleton,
   VStack,
 } from "@/lib/ui";
+import { apiSend } from "@/lib/api/client";
 import { useControls, useOrganisation } from "@/lib/data";
 import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
@@ -39,6 +41,23 @@ export function SettingsScreen() {
   const { role, isLoading: sessionLoading } = useSession();
   const org = useOrganisation();
   const controls = useControls();
+  const [mfaBusy, setMfaBusy] = useState(false);
+  const [mfaError, setMfaError] = useState<string | null>(null);
+
+  async function toggleRequireMfa(next: boolean) {
+    setMfaBusy(true);
+    setMfaError(null);
+    try {
+      await apiSend<{ require_mfa: boolean }>("PATCH", "/api/organizations", "update MFA requirement", {
+        require_mfa: next,
+      });
+      org.refresh();
+    } catch (e) {
+      setMfaError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setMfaBusy(false);
+    }
+  }
 
   // The capability cannot be evaluated until the role is known, and the
   // protected surface must not render while the answer is outstanding.
@@ -73,6 +92,8 @@ export function SettingsScreen() {
                       : undefined
                   }
                 />
+                {data.plan && <Fact label="Plan" value={data.plan} />}
+                {data.status && <Fact label="Account status" value={data.status} />}
               </dl>
             </Card>
           )}
@@ -80,16 +101,48 @@ export function SettingsScreen() {
       </Section>
 
       <Section
-        eyebrow="Configuration"
+        eyebrow="Security policy"
         title="Settings you can change"
-        description="Anything that alters how your cloud is verified belongs here."
+        description="Enforce two-step verification across all organisation members."
         spacing="sm"
       >
-        <EmptyState
-          variant="bordered"
-          title="Nothing is customer-configurable yet"
-          description="Your control baseline, verification schedule and alert behaviour are set with your Tricognita engineer. When any of them becomes self-service, it appears here — not before."
-        />
+        <QueryBoundary
+          query={org}
+          unavailableMessage="Organisation policy settings."
+          skeleton={<Skeleton className="h-20 w-full" />}
+        >
+          {(data) => (
+            <Card>
+              <VStack gap="sm">
+                <HStack justify="between" align="center" gap="md" className="flex-wrap">
+                  <VStack gap="xs">
+                    <span className="text-[var(--text-sm)] font-medium text-[var(--fg)]">
+                      Require two-step verification (MFA)
+                    </span>
+                    <span className="text-[var(--text-xs)] text-[var(--fg-muted)]">
+                      {data.requireMfa
+                        ? "Enabled: every member must sign in with an enrolled authenticator."
+                        : "Optional for non-privileged members (administrators and SecOps always require MFA)."}
+                    </span>
+                  </VStack>
+                  <Button
+                    size="sm"
+                    variant={data.requireMfa ? "secondary" : "primary"}
+                    disabled={mfaBusy}
+                    onClick={() => void toggleRequireMfa(!data.requireMfa)}
+                  >
+                    {mfaBusy ? "Saving…" : data.requireMfa ? "Disable mandate" : "Require MFA"}
+                  </Button>
+                </HStack>
+                {mfaError && (
+                  <p role="alert" className="text-[var(--text-xs)] text-[var(--fg)]">
+                    {mfaError}
+                  </p>
+                )}
+              </VStack>
+            </Card>
+          )}
+        </QueryBoundary>
       </Section>
 
       <nav aria-label="Related surfaces">

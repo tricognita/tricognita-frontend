@@ -74,4 +74,5 @@ export interface CloudAccountDTO {
   lastVerifiedAt?: string;
   regions?: string[];
   message?: string;
+  permissionWarnings?: string[];
 }

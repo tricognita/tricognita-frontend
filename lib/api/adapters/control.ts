@@ -158,5 +158,6 @@ export function toCloudAccount(dto: CloudAccountDTO): CloudAccount {
     lastVerifiedAt: dto.lastVerifiedAt || undefined,
     regions: dto.regions ?? [],
     message: dto.message || undefined,
+    permissionWarnings: dto.permissionWarnings && dto.permissionWarnings.length > 0 ? dto.permissionWarnings : undefined,
   };
 }
