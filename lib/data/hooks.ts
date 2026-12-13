@@ -388,5 +388,7 @@ export const useAlertRoutes = (): Query<AlertRoute[]> =>
 
 export const useUsers = (): Query<User[]> => useQuery("users", () => dataSource.getUsers());
 
-export const useOrganisation = (): Query<Organisation> =>
-  useQuery("organisation", () => dataSource.getOrganisation());
+export const useOrganisation = (): Query<Organisation> => {
+  const may = useMayRead("/api/tenant/settings");
+  return useQuery(may ? "organisation" : null, () => dataSource.getOrganisation(), undefined, may === false);
+};

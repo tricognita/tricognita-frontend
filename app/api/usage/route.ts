@@ -47,6 +47,7 @@ const QUOTA_TO_USAGE: Record<QuotaKey, string | null> = {
 export const GET = authedRoute(async ({ ctx, session, token }) => {
   const fetchUpstreamUsage = async (): Promise<{
     plan?: string;
+    status?: string;
     enforced?: boolean;
     usage?: { team_members?: { used?: number; limit?: number }; cloud_accounts?: { used?: number; limit?: number }; scans_this_month?: number };
   } | null> => {
@@ -58,6 +59,7 @@ export const GET = authedRoute(async ({ ctx, session, token }) => {
       if (!res.ok) return null;
       return (await res.json()) as {
         plan?: string;
+        status?: string;
         enforced?: boolean;
         usage?: { team_members?: { used?: number; limit?: number }; cloud_accounts?: { used?: number; limit?: number }; scans_this_month?: number };
       };
@@ -110,6 +112,7 @@ export const GET = authedRoute(async ({ ctx, session, token }) => {
 
   return Response.json({
     plan,
+    status: typeof upstreamUsage?.status === "string" ? upstreamUsage.status : undefined,
     enforced: upstreamUsage?.enforced ?? PLAN_QUOTAS_ENFORCED,
     period: current.period,
     usage: current.counters,

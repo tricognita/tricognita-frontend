@@ -75,7 +75,8 @@ export const ADMIN_API = [
                                     // old "SOC/Queue consumes it for non-admins"
                                     // comment was STALE — the handler 403s them; see
                                     // finding LOOP2-A-1)
-  "/api/organizations",             // GET/POST both `!== ADMIN` → 403
+  "/api/organizations",             // GET/POST both `!== ADMIN` → 403 (platform operator only)
+  "/api/tenant/settings",           // GET/POST/PATCH `!== ADMIN` → 403 (tenant-scoped; not in PLATFORM_ONLY_API)
   "/api/datasets",                  // requireDatasetAccess() returns 401 for non-ADMIN
                                     // (covers /api/datasets/export via prefix)
 ];

@@ -128,6 +128,7 @@
 /api/system-health/e2e	GET=any	POST=any	PLATFORM
 /api/telemetry	GET=any	POST=any
 /api/telemetry/client-error	GET=any	POST=any
+/api/tenant/settings	GET=ADMIN	POST=ADMIN
 /api/threatintel/lookup	GET=roles(7)	POST=roles(7)
 /api/usage	GET=any	POST=any
 /api/verification-runs	GET=roles(10)	POST=roles(10)

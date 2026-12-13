@@ -12,19 +12,18 @@ import {
   Skeleton,
   VStack,
 } from "@/lib/ui";
-import { apiSend } from "@/lib/api/client";
+import { ApiError, apiSend } from "@/lib/api/client";
 import { useControls, useOrganisation } from "@/lib/data";
 import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
 import { QueryBoundary } from "../QueryBoundary";
 
 /**
- * Settings — what the organisation is, not a wall of switches.
+ * Settings — organisation facts and the tenant-scoped MFA mandate.
  *
- * Only two facts have a contract behind them: the organisation's name and the
- * size of its control baseline. Nothing in the product is customer-editable
- * yet, so nothing is offered as editable. Inventing thresholds, schedules or
- * policy toggles would imply the customer controls behaviour they do not.
+ * Plan/status come from /api/usage and require_mfa reads/writes through the
+ * tenant-scoped /api/tenant/settings endpoint (/api/organizations remains
+ * strictly platform-operator only).
  */
 
 function Fact({ label, value, note }: { label: string; value: string; note?: string }) {
@@ -48,12 +47,18 @@ export function SettingsScreen() {
     setMfaBusy(true);
     setMfaError(null);
     try {
-      await apiSend<{ require_mfa: boolean }>("PATCH", "/api/organizations", "update MFA requirement", {
+      await apiSend<{ require_mfa: boolean }>("POST", "/api/tenant/settings", "update MFA requirement", {
         require_mfa: next,
       });
       org.refresh();
     } catch (e) {
-      setMfaError(e instanceof Error ? e.message : String(e));
+      if (e instanceof ApiError && e.code === "mfa_required") {
+        setMfaError(
+          "Changing the organisation MFA policy requires two-step verification on your current sign-in. Enrol or sign in with MFA under Account security first.",
+        );
+      } else {
+        setMfaError(e instanceof Error ? e.message : String(e));
+      }
     } finally {
       setMfaBusy(false);
     }

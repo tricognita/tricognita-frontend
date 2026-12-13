@@ -123,24 +123,38 @@ export const apiSource: DataSource = {
   getAlertRoutes: () => pending("alert routes"),
   getUsers: () => pending("users"),
   getOrganisation: async () => {
-    const [orgRes, controls] = await Promise.all([
-      apiGet<{ organizations?: Array<{ id: string; name: string; plan?: string; status?: string; require_mfa?: boolean }> }>(
-        "/api/organizations",
-        "organisation",
-      ),
+    const [settings, usage, controls] = await Promise.all([
+      apiGet<{
+        tenant_id?: string;
+        id?: string;
+        slug?: string;
+        name?: string;
+        plan?: string;
+        status?: string;
+        require_mfa?: boolean;
+      }>("/api/tenant/settings", "organisation settings"),
+      apiGet<{
+        plan?: string | { id?: string; name?: string };
+        status?: string;
+      }>("/api/usage", "organisation plan").catch(() => null),
       fetchControls().catch(() => []),
     ]);
-    const first = orgRes.organizations?.[0];
-    if (!first) {
+    const id = settings.tenant_id ?? settings.id ?? "";
+    const name = settings.name ?? settings.slug ?? "";
+    if (!id || !name) {
       throw new NotImplementedError("organisation settings");
     }
+    const usagePlan =
+      typeof usage?.plan === "string"
+        ? usage.plan
+        : usage?.plan?.name ?? usage?.plan?.id;
     return {
-      id: first.id,
-      name: first.name,
+      id,
+      name,
       controlsInBaseline: controls.length,
-      plan: first.plan,
-      status: first.status,
-      requireMfa: first.require_mfa,
+      plan: usagePlan ?? settings.plan,
+      status: usage?.status ?? settings.status,
+      requireMfa: settings.require_mfa === true,
     };
   },
 };
