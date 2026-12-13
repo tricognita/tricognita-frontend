@@ -1,8 +1,9 @@
 import { cookies } from "next/headers";
 import { verifySession, sessionCookieName } from "@/lib/auth";
 import { secretOrError, GO_API } from "@/lib/jit-secret";
-import { getJitToken } from "@/lib/jit-token";
+import { getJitToken, isJitSessionUnavailable } from "@/lib/jit-token";
 import { logRoute, withRequestContext } from "@/lib/bff-log";
+import { upstreamSegment } from "@/lib/upstream-path";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,20 +23,35 @@ export async function GET(
       return ctx.errorJson({ error: "authentication_required" }, 401);
     }
 
+    const seg = upstreamSegment(id);
+    if (seg === null) {
+      logRoute(ctx, "warn", "invalid_path_parameter");
+      return ctx.errorJson({ error: "invalid_path_parameter" }, 400);
+    }
+
     const check = secretOrError();
     if (check instanceof Response) {
       logRoute(ctx, "error", "jit_not_configured");
       return ctx.respond(check);
     }
-    const token = await getJitToken({
+    let token: string;
+    try {
+      token = await getJitToken({
       sub: session.email,
       tenantId: session.tenantId,
       role: session.role,
+      sat: session.sat, jti: session.jti,
+      mfa: session.mfa === true,
     });
+    } catch (e) {
+      // Same mapping as lib/bff-upstream.ts: the session could not be vouched for (503, retryable), never a 500.
+      if (isJitSessionUnavailable(e)) return Response.json({ error: "session_check_unavailable" }, { status: 503, headers: { "Retry-After": "5" } });
+      throw e;
+    }
 
     try {
       const upstream = await fetch(
-        `${GO_API}/api/assurance/verify/${encodeURIComponent(id)}`,
+        `${GO_API}/api/assurance/verify/${seg}`,
         {
           headers: {
             Authorization: `Bearer ${token}`,

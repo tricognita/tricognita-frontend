@@ -290,7 +290,7 @@ flowchart LR
     Pro -->|outgrows or asks for special terms| Ent[Enterprise]
     Ent -.contract end.-> Renewal{Renew?}
     Renewal -->|yes| Ent
-    Renewal -->|no| Cancel[Cancellation<br/>30-day grace]
+    Renewal -->|no| Cancel[Cancellation<br/>data kept until deletion request]
     Cancel --> Delete[Data deletion<br/>per regulatory window]
 
     classDef tier fill:#1e3a8a,stroke:#3b82f6,color:#fff

@@ -85,6 +85,8 @@ export const GET = authedRoute(async ({ ctx, session }) => {
 
   const checks: CheckRow[] = [
     { name: "env_required", ok: env.required.every((r) => r.present && r.meets_min_length) },
+    // CLOUD-2: demo/seed/bootstrap variables in production make the deployment not ready (names only).
+    { name: "env_no_demo_secrets_in_production", ok: env.forbidden_in_production.length === 0 },
     redis,
     goApi,
   ];

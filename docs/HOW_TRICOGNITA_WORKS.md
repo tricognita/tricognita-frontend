@@ -223,7 +223,7 @@ flowchart TB
 - **Encryption at rest:** AES-256 across Postgres (Neon-managed), Redis (Upstash-managed), S3.
 - **Encryption in transit:** TLS 1.2+ everywhere, HSTS preload-eligible.
 - **Long-lived credentials:** never. Customer access via STS AssumeRole only.
-- **Data deletion on cancellation:** 30-day grace, then full deletion. Audit logs retained per regulatory window. Deletion certificate provided on request.
+- **Data on cancellation (pilot):** churn downgrades the tenant to the free plan and keeps its data. There is no automated deletion; data is deleted manually by an operator on written request at the end of the pilot (`api -offboard-tenant`, then a manual purge). Audit logs are kept per the regulatory window.
 
 For the full data handling commitment see [`docs/SECURITY_REVIEW.md`](./SECURITY_REVIEW.md) and [`docs/TELEMETRY_GOVERNANCE.md`](./TELEMETRY_GOVERNANCE.md).
 

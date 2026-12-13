@@ -2,11 +2,11 @@ import { cookies } from "next/headers";
 import { verifySession, sessionCookieName } from "@/lib/auth";
 import { registerUser, sanitize } from "@/lib/users";
 import { notifyNewUser } from "@/lib/notify";
+import { isPlausibleEmail } from "@/lib/email-format";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // POST /api/auth/register — gated self-service signup
 // Disabled by default; set ENABLE_OPEN_REGISTRATION="true" to permit.
@@ -35,7 +35,7 @@ export async function POST(req: Request): Promise<Response> {
   const name     = (body.name     ?? "").trim();
   const password = body.password  ?? "";
 
-  if (!EMAIL_RE.test(email))   return Response.json({ error: "invalid_email",     message: "Enter a valid email address."         }, { status: 400 });
+  if (!isPlausibleEmail(email))   return Response.json({ error: "invalid_email",     message: "Enter a valid email address."         }, { status: 400 });
   if (name.length < 2)         return Response.json({ error: "invalid_name",      message: "Name must be at least 2 characters."  }, { status: 400 });
   if (password.length < 12)    return Response.json({ error: "password_too_short",message: "Password must be at least 12 characters."}, { status: 400 });
 

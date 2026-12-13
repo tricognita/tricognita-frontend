@@ -1,5 +1,6 @@
 import { GO_API } from "@/lib/jit-secret";
 import { authedRoute, logRoute } from "@/lib/bff-log";
+import { upstreamSegment } from "@/lib/upstream-path";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,9 +11,11 @@ export async function GET(
 ): Promise<Response> {
   const { id } = await params;
   return authedRoute(async ({ ctx, session, token }) => {
+    const seg = upstreamSegment(id);
+    if (seg === null) return ctx.errorJson({ error: "invalid_path_parameter" }, 400);
     try {
       const upstream = await fetch(
-        `${GO_API}/api/aria/jobs/${encodeURIComponent(id)}`,
+        `${GO_API}/api/aria/jobs/${seg}`,
         {
           headers: {
             Authorization: `Bearer ${token}`,

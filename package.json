@@ -7,24 +7,25 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --import tsx --test \"app/components/geometry/*.test.ts\" \"lib/contracts/*.test.ts\" \"lib/motion/*.test.ts\" \"app/components/product/*.test.ts\" \"lib/mock/*.test.ts\""
+    "test:identity": "node --conditions react-server --import tsx --test lib/*.idtest.ts",
+    "test": "node --import tsx --experimental-test-module-mocks --test app/components/geometry/*.test.ts lib/contracts/*.test.ts lib/motion/*.test.ts app/components/product/*.test.ts lib/mock/*.test.ts lib/fixtures/*.test.ts lib/domain/*.test.ts lib/data/*.test.ts lib/*.test.ts lib/api/*.test.ts lib/api/adapters/*.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-ses": "^3.1034.0",
     "@upstash/redis": "^1.37.0",
     "@xyflow/react": "^12.10.2",
-    "axios": "^1.15.0",
-    "framer-motion": "^12.38.0",
+    "framer-motion": "^12.40.0",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.8.0",
-    "next": "16.2.10",
+    "next": "16.4.6",
     "otpauth": "^9.5.0",
     "qrcode": "^1.5.4",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "recharts": "^3.8.1",
-    "swr": "^2.4.1"
+    "swr": "^2.4.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@aws-sdk/client-ec2": "^3.1036.0",
@@ -37,7 +38,8 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.2.3",
+    "eslint-config-next": "16.3.4",
+    "server-only": "^0.0.1",
     "tailwindcss": "^4",
     "tsx": "^4.21.0",
     "typescript": "^5"

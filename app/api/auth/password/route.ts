@@ -1,5 +1,7 @@
 import { cookies } from "next/headers";
-import { verifySession, sessionCookieName } from "@/lib/auth";
+import { verifySession, sessionCookieName, refreshCookieName } from "@/lib/auth";
+import { revokeJti, deleteRefreshToken } from "@/lib/token-store";
+import { clearedAuthCookieHeaders } from "@/lib/session-clear";
 import { changePassword } from "@/lib/users";
 
 export const runtime = "nodejs";
@@ -33,5 +35,13 @@ export async function POST(req: Request): Promise<Response> {
     return Response.json({ error: "user_not_found" }, { status: 404 });
   }
 
+  // With Go-owned identity a password change voids every earlier session of the account, this one
+  // included (Go reads the cut-off from Postgres). End it here so the browser signs in again.
+  if (process.env.IDENTITY_SOURCE === "postgres") {
+    const rt = jar.get(refreshCookieName())?.value;
+    if (rt) await deleteRefreshToken(rt).catch(() => {});
+    await revokeJti(session.jti, Math.max(session.exp - Math.floor(Date.now() / 1000), 60)).catch(() => {});
+    return new Response(JSON.stringify({ ok: true, reauth: true }), { status: 200, headers: clearedAuthCookieHeaders() });
+  }
   return Response.json({ ok: true });
 }

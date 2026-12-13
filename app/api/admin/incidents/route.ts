@@ -14,6 +14,7 @@ import {
 } from "@/lib/incidents";
 import { emitTelemetry, type TelemetryEventType } from "@/lib/telemetry";
 import { recordUsage } from "@/lib/usage-accounting";
+import { isPlatformAdmin } from "@/lib/tenant-assign";
 
 // Map incident ops to telemetry event types so the insights dashboard
 // shows acks / resolutions / escalations separately rather than a
@@ -48,7 +49,7 @@ const VALID_SEVERITIES = new Set<IncidentSeverity>([
 const VALID_SCOPES = new Set(["platform", "tenant", "subsystem"] as const);
 
 export const GET = authedRoute(async ({ ctx, session }) => {
-  if (session.role !== "ADMIN") {
+  if (!isPlatformAdmin(session)) {
     logRoute(ctx, "warn", "incidents.forbidden", {
       actor_role: session.role,
     });
@@ -62,7 +63,7 @@ export const GET = authedRoute(async ({ ctx, session }) => {
 });
 
 export const POST = authedRoute(async ({ ctx, session, req }) => {
-  if (session.role !== "ADMIN") {
+  if (!isPlatformAdmin(session)) {
     logRoute(ctx, "warn", "incidents.forbidden", {
       actor_role: session.role,
     });
@@ -133,7 +134,7 @@ export const POST = authedRoute(async ({ ctx, session, req }) => {
 });
 
 export const PATCH = authedRoute(async ({ ctx, session, req }) => {
-  if (session.role !== "ADMIN") {
+  if (!isPlatformAdmin(session)) {
     logRoute(ctx, "warn", "incidents.forbidden", {
       actor_role: session.role,
     });

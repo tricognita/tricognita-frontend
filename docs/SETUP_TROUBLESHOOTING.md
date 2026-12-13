@@ -55,10 +55,11 @@ Paste that as the value for `SENTINEL_JIT_SECRET` and `SESSION_SECRET` (use diff
 
 ### Login redirects back to login page
 
-**Cause:** `DEMO_ADMIN_EMAIL` or `DEMO_ADMIN_PASSWORD` not set in `.env.local`, OR the password is below 12 characters.
+**Cause:** the optional local demo admin was not seeded: it needs `DEMO_SEED_ENABLED=true` (non-production, legacy store only), `DEMO_ADMIN_EMAIL` and a `DEMO_ADMIN_PASSWORD` of at least 12 characters. It is never created in production or under `IDENTITY_SOURCE=postgres`.
 
 **Fix:** in `.env.local`:
 ```
+DEMO_SEED_ENABLED=true
 DEMO_ADMIN_EMAIL=admin@example.com
 DEMO_ADMIN_PASSWORD=any-strong-password-at-least-12-chars
 DEMO_ADMIN_NAME=Local Admin
@@ -133,10 +134,9 @@ npm run dev -- -p 3001
 |---|---|---|
 | `SENTINEL_JIT_SECRET` | Yes, ≥32 bytes | Startup fails |
 | `SESSION_SECRET` | Yes, ≥32 bytes | Startup fails |
-| `BOOTSTRAP_RESET_TOKEN` | Yes, ≥24 bytes | Startup fails |
 | `SENTINEL_API_URL` | Yes | Startup fails — points to your Go API instance |
-| `DEMO_ADMIN_PASSWORD` | Yes, ≥12 chars | Startup fails (no first-run admin without it) |
-| `DEMO_ADMIN_EMAIL` | Yes | Bootstrap admin not created |
+| `DEMO_SEED_ENABLED` + `DEMO_ADMIN_EMAIL` + `DEMO_ADMIN_PASSWORD` | Optional, local dev only | No demo admin is created (never in production). Production recovery: Go API `api -bootstrap-admin` / `api -reset-admin-mfa` |
+| `REVOCATION_FAIL_CLOSED` | Optional | Defaults to fail CLOSED; only the exact value `false` opens it |
 | `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` | Recommended | Many features degrade (telemetry/feedback/notifications/webhooks/incidents fail open) |
 | `DATABASE_URL` | Recommended | User accounts beyond the bootstrap admin won't persist |
 | `CRON_SECRET` | Recommended for prod | Webhook retry queue can't drain |

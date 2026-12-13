@@ -16,8 +16,17 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { verifySession, isRoleAllowed, sessionCookieName } from "@/lib/auth";
-import { apiRequiredRoles } from "@/lib/api-authz";
+import { verifySession, verifySessionOutcome, isRoleAllowed, sessionCookieName } from "@/lib/auth";
+import { apiRequiredRoles, roleMayCallApi, isPlatformOnlyApi, isDisabledApi, requiresFreshLiveness } from "@/lib/api-authz";
+import { PLATFORM_TENANT } from "@/lib/tenant-assign";
+import { isPlatformOnlyPage } from "@/lib/dashboard-authz";
+import { legacyDecision, legacyDemoEnabled, UNAVAILABLE_PATH } from "@/lib/legacy-gate";
+import { buildAllowedOrigins, isOriginAllowed } from "@/lib/csrf-origins";
+import { ENROL_PAGE, enrolOnlyMayCallApi, enrolOnlyMayViewPage } from "@/lib/mfa-enrol";
+import { liveCheck, livenessDecidedByHandler } from "@/lib/session-live";
+import { routeModule, moduleAllowed } from "@/lib/modules";
+import { requestIdFromHeaders, REQUEST_ID_HEADER } from "@/lib/request-id";
+import { clearedAuthCookieHeaders } from "@/lib/session-clear";
 
 // ── Security headers added to every response ─────────────────────────────────
 //
@@ -39,16 +48,16 @@ function sec(res: NextResponse): NextResponse {
 }
 
 // ── CSRF defense — same-origin guard for state-changing API requests ─────────
-const ALLOWED_ORIGINS = new Set<string>([
-  "https://tricognita.com",
-  "https://www.tricognita.com",
-]);
+//
+// The allowlist itself (production defaults + an opt-in, non-production-only
+// CSRF_DEV_ORIGINS) lives in lib/csrf-origins.ts, which is unit tested
+// directly — see test-csrf-origins.ts. Built once at module load, matching
+// the original hardcoded Set's behaviour.
+const ALLOWED_ORIGINS = buildAllowedOrigins();
 function originAllowed(req: NextRequest): boolean {
   const m = req.method;
   if (m === "GET" || m === "HEAD" || m === "OPTIONS") return true;
-  const origin = req.headers.get("origin");
-  if (!origin) return false;
-  return ALLOWED_ORIGINS.has(origin);
+  return isOriginAllowed(req.headers.get("origin"), ALLOWED_ORIGINS);
 }
 
 // ── Main proxy handler ────────────────────────────────────────────────────────
@@ -67,32 +76,79 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
     return sec(NextResponse.next());
   }
 
-  // The Executive summary currently renders synthetic data. Disabled in
-  // production by default so customers are never shown fabricated board metrics;
-  // opt in for dev/demo via NEXT_PUBLIC_ENABLE_DEMO_EXECUTIVE=true.
-  if (pathname === "/dashboard/executive" && process.env.NEXT_PUBLIC_ENABLE_DEMO_EXECUTIVE !== "true") {
-    return sec(NextResponse.redirect(new URL("/dashboard", req.url)));
-  }
-
   // ── API routes ──────────────────────────────────────────────────────────────
   if (isApi) {
     if (!originAllowed(req)) {
       return sec(NextResponse.json({ error: "bad_origin" }, { status: 403 }));
     }
-    const required = apiRequiredRoles(pathname);
+    // Surfaces that are not released answer 404 to everyone, before any session logic, so they cannot be probed.
+    if (isDisabledApi(pathname)) {
+      return sec(NextResponse.json({ error: "not_found" }, { status: 404, headers: { "Cache-Control": "no-store" } }));
+    }
+    const required = apiRequiredRoles(pathname, req.method);
 
     // Public API — pass through
     if (required === "public") return sec(NextResponse.next());
 
     // Require valid session
     const token = req.cookies.get(sessionCookieName())?.value;
-    const session = await verifySession(token);
+    const { session, reason } = await verifySessionOutcome(token);
 
+    // Fail-closed revocation (REVOCATION_FAIL_CLOSED, the production policy): when the revocation store cannot be
+    // asked, nothing is let through, but the answer is 503 + Retry-After, not a 401 that looks like a sign-out.
+    if (!session && reason === "revocation_unavailable") {
+      return sec(NextResponse.json(
+        { error: "revocation_unavailable", message: "Session checks are temporarily unavailable. Try again shortly." },
+        { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "5" } }
+      ));
+    }
     if (!session) {
       return sec(NextResponse.json(
         { error: "unauthenticated", message: "Valid session required. Please log in." },
         { status: 401 }
       ));
+    }
+
+    // Is this still the account's CURRENT session? The Go data routes refuse a voided session themselves, but the BFF
+    // identity and admin routes use the service key, so without this check a demoted, deactivated or password-reset
+    // account's old cookie kept working there until it expired. Sign-out is exempt so a dead session can still clear
+    // its cookies. A Go outage is 503 (not a sign-out), like /api/auth/me.
+    if (process.env.IDENTITY_SOURCE === "postgres" && pathname !== "/api/auth/logout" && !livenessDecidedByHandler(pathname)) {
+      // Mutations and administrative surfaces are decided on a lookup made for this request: the short cache would
+      // let a just-demoted or MFA-reset administrator's old cookie keep acting until it expired.
+      const startedAt = Date.now();
+      const { liveness: live, profile } = await liveCheck({ email: session.email, role: session.role, iat: session.iat }, undefined, Date.now(), {
+        fresh: requiresFreshLiveness(pathname, req.method),
+      });
+      if (live === "revoked") {
+        return sec(new NextResponse(JSON.stringify({ error: "session_revoked", reason: "session_revoked" }), {
+          status: 401,
+          headers: clearedAuthCookieHeaders(),
+        }));
+      }
+      if (live === "unavailable") {
+        // The identity service could not be asked inside the retry budget (lib/session-live.ts). Say so with an id the
+        // operator can find: a log line and the same id in the body and the header.
+        const requestId = requestIdFromHeaders(req.headers);
+        const failure = {
+          ts: new Date().toISOString(), level: "error", msg: "identity_unavailable", request_id: requestId,
+          path: pathname, method: req.method, elapsed_ms: Date.now() - startedAt,
+        };
+        console.error(JSON.stringify(failure));
+        return sec(NextResponse.json(
+          { error: "identity_unavailable", message: "The identity service is not reachable right now. Try again in a moment.", requestId },
+          { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "5", [REQUEST_ID_HEADER]: requestId } },
+        ));
+      }
+      // Module authorization (RC-3 P0-3): the live grant decides, never the client's menu. The Go API applies the same
+      // rule from the database on its own routes; this refuses before the call is forwarded.
+      const needed = routeModule(pathname);
+      if (needed && !moduleAllowed(profile?.role ?? session.role, profile?.modules ?? null, needed)) {
+        return sec(NextResponse.json(
+          { error: "module_not_permitted", message: `Your account does not have the ${needed} module.`, module: needed },
+          { status: 403, headers: { "Cache-Control": "no-store" } },
+        ));
+      }
     }
 
     // Block API access for bootstrap sessions until rotation completes
@@ -109,6 +165,15 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
       }
     }
 
+    // Password right, but a new authenticator must be enrolled first (after an MFA reset):
+    // enrol, see yourself, sign out, nothing else. The Go API refuses these tokens as well.
+    if (session.mfaEnrol && !enrolOnlyMayCallApi(pathname, session.mustReset === true && process.env.IDENTITY_SOURCE === "postgres")) {
+      return sec(NextResponse.json(
+        { error: "mfa_enrolment_required", message: "Set up two-step sign-in before using the API." },
+        { status: 403 }
+      ));
+    }
+
     // Fail closed: a route with no authorization policy is denied even to a
     // valid session. This is the Batch 2.1 default-deny backstop — a new /api
     // route that nobody classified will 403 here rather than silently allow.
@@ -122,13 +187,24 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
       ));
     }
 
-    // Check role
-    if (required !== "any" && !required.includes(session.role)) {
+    // Check role (and method: mutations on alert routes / API keys need a
+    // privileged role; DESIGNER is limited to its own allowlist).
+    if (!roleMayCallApi(session.role, pathname, req.method)) {
       return sec(NextResponse.json(
         {
           error: "forbidden",
-          message: `Your role '${session.role}' cannot access this resource. Required: ${(required as string[]).join(" or ")}.`,
+          message: Array.isArray(required)
+            ? `Your role '${session.role}' cannot access this resource. Required: ${required.join(" or ")}.`
+            : `Your role '${session.role}' cannot access this resource.`,
         },
+        { status: 403 }
+      ));
+    }
+
+    // Operator-only surfaces need the platform tenant as well as ADMIN.
+    if (isPlatformOnlyApi(pathname) && session.tenantId !== PLATFORM_TENANT) {
+      return sec(NextResponse.json(
+        { error: "forbidden", message: "This resource is available to the platform operator only." },
         { status: 403 }
       ));
     }
@@ -143,8 +219,14 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
   // ── Dashboard pages ─────────────────────────────────────────────────────────
   if (isDashboard) {
     const token = req.cookies.get(sessionCookieName())?.value;
-    const session = await verifySession(token);
+    const { session, reason } = await verifySessionOutcome(token);
 
+    if (!session && reason === "revocation_unavailable") {
+      return sec(new NextResponse("Session checks are temporarily unavailable. Try again shortly.", {
+        status: 503,
+        headers: { "Cache-Control": "no-store", "Retry-After": "5", "Content-Type": "text/plain; charset=utf-8" },
+      }));
+    }
     if (!session) {
       const url = req.nextUrl.clone();
       url.pathname = "/login";
@@ -159,11 +241,67 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
       return NextResponse.redirect(url);
     }
 
+    // Operator consoles are the platform tenant's alone, whatever the role.
+    if (isPlatformOnlyPage(pathname) && session.tenantId !== PLATFORM_TENANT) {
+      const url = req.nextUrl.clone();
+      url.pathname = "/dashboard";
+      url.searchParams.set("denied", pathname);
+      return NextResponse.redirect(url);
+    }
+
     // ── Password Reset Force ────────────────────────────────────────────────
     if (session.mustReset && pathname !== "/reset-password") {
       const url = req.nextUrl.clone();
       url.pathname = "/reset-password";
       return NextResponse.redirect(url);
+    }
+
+    // ── Forced MFA enrolment (after a reset): only the account security page ──
+    if (session.mfaEnrol && !enrolOnlyMayViewPage(pathname)) {
+      const url = req.nextUrl.clone();
+      url.pathname = ENROL_PAGE;
+      url.search = "";
+      return sec(NextResponse.redirect(url));
+    }
+
+    // ── Legacy dashboard allow-list ─────────────────────────────────────────
+    // Pre-Phase-1 pages can render synthetic demo data. One allow-list
+    // (lib/legacy-gate.ts) decides for every /dashboard path: product pages and
+    // platform operator consoles pass, legacy pages with a product equivalent
+    // redirect there, the rest get the explicit "not available in this beta" page.
+    // Runs after sign-in, RBAC and the forced password reset, so none of those change.
+    const legacy = legacyDecision(pathname, legacyDemoEnabled());
+    if (legacy.kind === "redirect") {
+      const url = req.nextUrl.clone();
+      url.pathname = legacy.to;
+      url.search = "";
+      return sec(NextResponse.redirect(url));
+    }
+    if (legacy.kind === "unavailable") {
+      const url = req.nextUrl.clone();
+      url.pathname = UNAVAILABLE_PATH;
+      url.search = "";
+      url.searchParams.set("path", pathname);
+      return sec(NextResponse.rewrite(url));
+    }
+
+    // ── Product front door ──────────────────────────────────────────────────
+    // /dashboard is the address every sign-in lands on, and it still resolves
+    // to the pre-Phase-1 dashboard. Send it to the product Overview instead, so
+    // the authenticated journey starts in the product rather than beside it.
+    //
+    // Placed last in this block on purpose: sign-in, authorization and the
+    // forced password reset all run first, so none of their behaviour changes —
+    // an unauthenticated visitor still goes to /login with ?next=/dashboard.
+    //
+    // No loop: /dashboard/overview matches no ROLE_ROUTES prefix and
+    // isRoleAllowed() defaults to allow, so the denial redirect above can never
+    // bounce it back here. Adding a ROLE_ROUTES rule that denies
+    // /dashboard/overview would break that invariant.
+    if (pathname === "/dashboard") {
+      const url = req.nextUrl.clone();
+      url.pathname = "/dashboard/overview";
+      return sec(NextResponse.redirect(url));
     }
 
     const res = NextResponse.next();

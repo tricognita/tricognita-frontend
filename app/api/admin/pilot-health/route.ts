@@ -13,6 +13,7 @@ import {
   type LifecycleStage,
 } from "@/lib/lifecycle";
 import { readAdminFeedback } from "@/lib/feedback";
+import { isPlatformAdmin } from "@/lib/tenant-assign";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -184,7 +185,7 @@ interface PilotHealthResponse {
 }
 
 export const GET = authedRoute(async ({ ctx, session }) => {
-  if (session.role !== "ADMIN") {
+  if (!isPlatformAdmin(session)) {
     logRoute(ctx, "warn", "admin.pilot_health.forbidden", {
       actor_role: session.role,
     });

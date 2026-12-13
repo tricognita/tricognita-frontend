@@ -1,0 +1,16 @@
+{
+  "name": "tricognita-e2e",
+  "private": true,
+  "description": "Workstream E browser/API acceptance suite. Runs against a disposable LOCAL stack only (see stack/up.sh).",
+  "scripts": {
+    "stack:up": "bash stack/up.sh",
+    "stack:down": "bash stack/down.sh",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.0",
+    "otpauth": "^9.5.0",
+    "@types/node": "^20",
+    "typescript": "^5"
+  }
+}

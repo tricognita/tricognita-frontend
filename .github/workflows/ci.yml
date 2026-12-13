@@ -15,20 +15,40 @@ concurrency:
 
 jobs:
   quality:
+    name: quality (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Supported LTS lines only, pinned to exact releases (Node 20 reached end of life in April 2026).
+        # Both were validated locally on bbe11a9 (M5). Bump deliberately, never implicitly.
+        node: ["22.23.3", "24.22.3"]
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: "20"
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: ${{ matrix.node }}
           cache: "npm"
-      - run: npm ci
+      - run: npm ci --no-fund
       - name: Type-check
         run: npx tsc --noEmit
       - name: Lint
         run: npm run lint
+      # Unit and contract tests, including the shipped BFF token minter (lib/jit-token-acting.test.ts,
+      # lib/jit-token-sat.test.ts: acting-token iss/aud/typ, sat + jti binding, constants equal to api/identity_scope.go).
+      # No --if-present: a missing test script must fail CI, not skip it.
+      - name: Unit and contract tests
+        run: npm test
+      # Identity suites under a real signed session (lib/*.idtest.ts, react-server conditions). One integration test
+      # skips without a running Go API by design.
+      - name: Identity tests
+        run: npm run test:identity
       - name: Build
         run: npm run build
-      # Runs only once the test runner issue lands (script absent today → skipped safely):
-      - name: Test
-        run: npm test --if-present
+      # Production dependencies: blocking at high. Dev-only advisories are reported by security-scan.yml.
+      - name: npm audit (production dependencies, high+, blocking)
+        run: npm audit --omit=dev --audit-level=high

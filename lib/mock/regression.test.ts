@@ -19,7 +19,7 @@ const css = readFileSync("app/styles/tokens/primitives.css", "utf8");
 const hexOf = (name: string) => css.match(new RegExp(`--_${name}:\\s*(#[0-9a-fA-F]{6})`))![1].toUpperCase();
 
 test("LOCK · state colors (the grammar) — dark base + four states", () => {
-  assert.equal(hexOf("graphite-900"), "#0B0C0E"); // substrate
+  assert.equal(hexOf("graphite-900"), "#0B0F19"); // substrate (shipped value since d90c57b, 2026-09-27; was #0B0C0E)
   assert.equal(hexOf("bone-100"), "#E9E7E1"); // fg
   assert.equal(hexOf("nominal-500"), "#4FB98C");
   assert.equal(hexOf("engaged-500"), "#C36AA6");

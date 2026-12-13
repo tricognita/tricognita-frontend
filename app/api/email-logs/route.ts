@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { verifySession, sessionCookieName } from "@/lib/auth";
+import { PLATFORM_TENANT } from "@/lib/tenant-assign";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,6 +11,8 @@ export async function GET() {
   if (!sess || (sess.role !== "ADMIN" && sess.role !== "SECOPS")) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
+  // The list holds every tenant's outgoing mail: platform operators only (also enforced at the edge).
+  if (sess.tenantId !== PLATFORM_TENANT) return Response.json({ error: "platform_only" }, { status: 403 });
 
   try {
     const { Redis } = await import("@upstash/redis");
