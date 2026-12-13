@@ -145,6 +145,46 @@ test("resolved drift is not treated as needing attention", () => {
   }
 });
 
+test("GB-15: open drift for a control whose current status is FAIL does not duplicate it as DRIFTED & FAILING", () => {
+  // Backend records PASS -> DRIFTED on first failure, then FAIL on continued failure, while /api/drift still
+  // reports the historical unresolved drift event. countControls() sees status=FAIL (Drifted=0), so
+  // attentionItems must not emit a DRIFTED row for a control whose current status is not DRIFTED.
+  const baseControl = FIXTURE_CONTROLS.find((c) => c.id === "TC-LOG-02")!;
+  const failingControl = { ...baseControl, status: "FAIL" as const, resourcesInScope: 1, resourcesFailing: 1 };
+  const openDriftEvent = {
+    id: "drift-log-02",
+    controlId: "TC-LOG-02",
+    resourceId: "trail-main",
+    detectedAt: "2026-12-05T10:00:00Z",
+    previousStatus: "PASS" as const,
+    currentStatus: "FAIL" as const,
+    detectedByRunId: "run-01",
+  };
+  assert.equal(countControls([failingControl]).drifted, 0);
+  const items = attentionItems({
+    controls: [failingControl],
+    drift: [openDriftEvent],
+    exceptions: [],
+    remediations: [],
+  });
+  const log02Items = items.filter((i) => i.href === "/dashboard/controls/TC-LOG-02");
+  assert.equal(log02Items.length, 1, "TC-LOG-02 appears once, not twice as DRIFTED + FAILING");
+  assert.equal(log02Items[0].kind, "FAILING_CONTROL");
+  assert.equal(log02Items[0].status, "FAIL");
+  assert.equal(items.filter((i) => i.status === "DRIFTED").length, 0, "matches Drifted=0 tile");
+
+  // And when current status is DRIFTED, the DRIFT attention row still renders once as DRIFTED.
+  const driftedItems = attentionItems({
+    controls: [{ ...failingControl, status: "DRIFTED" }],
+    drift: [openDriftEvent],
+    exceptions: [],
+    remediations: [],
+  });
+  assert.equal(driftedItems.length, 1);
+  assert.equal(driftedItems[0].kind, "DRIFT");
+  assert.equal(driftedItems[0].status, "DRIFTED");
+});
+
 test("run selectors find the in-flight run and the last completed one", () => {
   const running = activeRun(FIXTURE_RUNS);
   assert.equal(running?.state, "VERIFYING");

@@ -112,10 +112,13 @@ export function attentionItems(input: AttentionInput): AttentionItem[] {
 
   for (const d of drift.filter((e) => !e.resolvedAt)) {
     const control = controlById.get(d.controlId);
+    // Only surface DRIFT in Needs attention when the control's current status is DRIFTED; otherwise a historical
+    // unresolved drift event (e.g. DRIFTED -> FAIL on continued failure) duplicates the control and disagrees with the Drifted tile.
+    if (control?.status !== "DRIFTED") continue;
     items.push({
       id: `drift:${d.id}`,
       kind: "DRIFT",
-      title: control?.name ?? d.controlId,
+      title: control.name,
       detail: `${resourceLabel(d.resourceId)} was passing and is now failing`,
       status: "DRIFTED",
       href: `/dashboard/controls/${d.controlId}`,
