@@ -241,8 +241,8 @@ function InviteUser({ onInvited }: { onInvited: () => void }) {
       } else {
         // Never imply an email went out when it did not: say so, give the reason, and offer the sign-in link to share by hand.
         const why: Record<string, string> = {
-          app_base_url_missing: "the sign-in address for this environment is not configured (APP_BASE_URL)",
-          app_base_url_invalid: "the sign-in address for this environment is invalid (APP_BASE_URL)",
+          app_base_url_missing: "the sign-in address for this environment is not configured",
+          app_base_url_invalid: "the sign-in address for this environment is invalid",
           email_not_configured: "email delivery is not configured for this environment",
           email_send_failed: "the email provider refused or did not answer",
         };

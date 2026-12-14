@@ -366,23 +366,23 @@ export const notifyCriticalFinding = (title: string, resource: string, severity:
 export const notifyActionApproved = (actionId: string, actionType: string, approvedBy: string, tenantId?: string) =>
   notify({
     type: "action_approved",
-    title: "ARIA Action Approved",
+    title: "Remediation Action Approved",
     body: `${actionType} (${actionId}) approved by ${approvedBy}`,
     tenantId,
     emailTo: [ADMIN_EMAIL],
     emailSubject: `[Tricognita] Action Approved: ${actionType}`,
-    emailText: `An ARIA remediation action has been approved.\n\nAction ID: ${actionId}\nType: ${actionType}\nApproved By: ${approvedBy}\nTime: ${new Date().toUTCString()}`,
+    emailText: `A remediation action has been approved in Tricognita Cloud.\n\nAction ID: ${actionId}\nType: ${actionType}\nApproved By: ${approvedBy}\nTime: ${new Date().toUTCString()}`,
   });
 
 export const notifyActionRejected = (actionId: string, actionType: string, rejectedBy: string, tenantId?: string) =>
   notify({
     type: "action_rejected",
-    title: "ARIA Action Rejected",
+    title: "Remediation Action Rejected",
     body: `${actionType} (${actionId}) rejected by ${rejectedBy}`,
     tenantId,
     emailTo: [ADMIN_EMAIL],
     emailSubject: `[Tricognita] Action Rejected: ${actionType}`,
-    emailText: `An ARIA remediation action has been rejected.\n\nAction ID: ${actionId}\nType: ${actionType}\nRejected By: ${rejectedBy}\nTime: ${new Date().toUTCString()}`,
+    emailText: `A remediation action has been rejected in Tricognita Cloud.\n\nAction ID: ${actionId}\nType: ${actionType}\nRejected By: ${rejectedBy}\nTime: ${new Date().toUTCString()}`,
   });
 
 export const notifyJITRequested = (requester: string, resource: string, reason: string, tenantId?: string) =>
@@ -393,7 +393,7 @@ export const notifyJITRequested = (requester: string, resource: string, reason: 
     tenantId,
     emailTo: [ADMIN_EMAIL],
     emailSubject: `[Tricognita] JIT Access Requested by ${requester}`,
-    emailText: `A Zero-Trust JIT access request needs your approval.\n\nRequester: ${requester}\nResource: ${resource}\nReason: ${reason}\nTime: ${new Date().toUTCString()}\n\nReview and approve at:\nhttps://tricognita.com/dashboard/zero-trust`,
+    emailText: `A Zero-Trust JIT access request needs your approval.\n\nRequester: ${requester}\nResource: ${resource}\nReason: ${reason}\nTime: ${new Date().toUTCString()}\n\nReview and approve at:\nhttps://tricognita.com/dashboard/operations`,
   });
 
 export const notifyJITApproved = (requestId: string, approvedBy: string, requesterEmail?: string, tenantId?: string) =>
@@ -421,12 +421,12 @@ export const notifyJITRejected = (requestId: string, rejectedBy: string, request
 export const notifyHealingModeChange = (mode: string, changedBy: string, tenantId?: string) =>
   notify({
     type: "healing_mode",
-    title: "ARIA Healing Mode Changed",
+    title: "Remediation Mode Changed",
     body: `Mode set to ${mode} by ${changedBy}`,
     tenantId,
     emailTo: [ADMIN_EMAIL],
-    emailSubject: `[Tricognita] ARIA Mode Changed to ${mode}`,
-    emailText: `ARIA's healing mode has been changed.\n\nNew Mode: ${mode}\nChanged By: ${changedBy}\nTime: ${new Date().toUTCString()}\n\nIf this was unauthorized, please review your audit trail:\nhttps://tricognita.com/dashboard/audit-trail`,
+    emailSubject: `[Tricognita] Remediation Mode Changed to ${mode}`,
+    emailText: `The automated remediation mode in Tricognita Cloud has been changed.\n\nNew Mode: ${mode}\nChanged By: ${changedBy}\nTime: ${new Date().toUTCString()}\n\nIf this was unauthorized, please review your audit trail:\nhttps://tricognita.com/dashboard/admin/audit`,
   });
 
 export const notifyScanComplete = (accountId: string, findingsCount: number, criticalCount: number, tenantId?: string) =>

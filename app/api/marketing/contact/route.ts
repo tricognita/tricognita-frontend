@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
     // Never report success for a lead we did not store (mirrors /api/leads, which returns 503).
     const unavailable = () =>
       NextResponse.json(
-        { error: "We couldn't save your details right now. Please email founders@tricognita.com directly." },
+        { error: "We couldn't save your details right now. Please email contact@tricognita.com directly." },
         { status: 503 },
       );
     if (!redisUrl || !redisToken) {

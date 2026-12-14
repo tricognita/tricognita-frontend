@@ -49,7 +49,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     return Response.json(
       {
         error: "lead_store_unavailable",
-        message: "We couldn't save your details right now. Please email founders@tricognita.com directly.",
+        message: "We couldn't save your details right now. Please email contact@tricognita.com directly.",
       },
       { status: 503 },
     );
