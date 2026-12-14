@@ -1,6 +1,13 @@
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
+import { ApiError } from "./client";
 import { monthOptions, reportDownloadHref, toReport, trailingPeriod } from "./reports";
+import { downloadReport } from "./report-download";
+
+const realFetch = globalThis.fetch;
+afterEach(() => {
+  globalThis.fetch = realFetch;
+});
 
 test("only finished calendar months are offered, newest first, on exact UTC boundaries", () => {
   const opts = monthOptions(new Date("2026-10-14T12:00:00Z"), 3);
@@ -35,4 +42,40 @@ test("the API's report is mapped faithfully and an unknown state is not a ready 
   assert.equal(toReport({ ...dto, signed: undefined }).signed, false, "signed is only ever true when the API said so");
   assert.equal(reportDownloadHref(r, "json"), "/api/reports/r1/download?format=json");
   assert.equal(reportDownloadHref({ ...r, downloadUrl: undefined }, "csv"), undefined);
+});
+
+test("downloadReport: refreshes once on 401, guards CSV cells, and never refreshes on 403", async () => {
+  const calls: string[] = [];
+  let dlCount = 0;
+  globalThis.fetch = (async (u: string | URL) => {
+    const url = String(u);
+    calls.push(url);
+    if (url === "/api/auth/refresh") return new Response("{}", { status: 200 });
+    dlCount += 1;
+    return dlCount === 1
+      ? new Response("{}", { status: 401 })
+      : new Response("control,status\r\nc1,=cmd()\r\n", {
+          status: 200,
+          headers: {
+            "Content-Type": "text/csv",
+            "Content-Disposition": 'attachment; filename="monthly-2026-09.csv"',
+          },
+        });
+  }) as typeof fetch;
+
+  const csv = await downloadReport("/api/reports/r1/download?format=csv", "csv");
+  assert.deepEqual(calls, ["/api/reports/r1/download?format=csv", "/api/auth/refresh", "/api/reports/r1/download?format=csv"]);
+  assert.equal(csv.filename, "monthly-2026-09.csv");
+  assert.match(csv.text, /\r\nc1,'=cmd\(\)/);
+
+  calls.length = 0;
+  globalThis.fetch = (async (u: string | URL) => {
+    calls.push(String(u));
+    return new Response("{}", { status: 403 });
+  }) as typeof fetch;
+  await assert.rejects(() => downloadReport("/api/reports/r1/download?format=json", "json"), (e: ApiError) => e.status === 403);
+  assert.deepEqual(calls, ["/api/reports/r1/download?format=json"]);
+
+  globalThis.fetch = (async () => new Response("not-json", { status: 200 })) as typeof fetch;
+  await assert.rejects(() => downloadReport("/api/reports/r1/download?format=json", "json"), (e: ApiError) => e.status === 502);
 });

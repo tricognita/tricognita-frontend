@@ -82,12 +82,27 @@ export const GET = authedRoute(async ({ ctx, session, token }) => {
   const liveUsed: Record<string, number | null> = {
     team_members: typeof upstreamUsage?.usage?.team_members?.used === "number" ? upstreamUsage.usage.team_members.used : null,
     cloud_accounts: typeof upstreamUsage?.usage?.cloud_accounts?.used === "number" ? upstreamUsage.usage.cloud_accounts.used : null,
+    scans_per_month:
+      typeof upstreamUsage?.usage?.scans_this_month === "number" && Number.isFinite(upstreamUsage.usage.scans_this_month)
+        ? upstreamUsage.usage.scans_this_month
+        : null,
   };
+  const liveLimits: Record<string, number | null> = {
+    team_members:
+      typeof upstreamUsage?.usage?.team_members?.limit === "number" && upstreamUsage.usage.team_members.limit > 0
+        ? upstreamUsage.usage.team_members.limit
+        : null,
+    cloud_accounts:
+      typeof upstreamUsage?.usage?.cloud_accounts?.limit === "number" && upstreamUsage.usage.cloud_accounts.limit > 0
+        ? upstreamUsage.usage.cloud_accounts.limit
+        : null,
+  };
+  const enforced = upstreamUsage?.enforced ?? PLAN_QUOTAS_ENFORCED;
 
   // Build quota status rows from Redis counters + live Postgres counts when available.
   const quotas = NUMERIC_QUOTA_KEYS.map((key) => {
     const usageKey = QUOTA_TO_USAGE[key];
-    const limit = plan.quotas[key] as number;
+    const limit = liveLimits[key] ?? (plan.quotas[key] as number);
     const used =
       liveUsed[key] !== undefined && liveUsed[key] !== null
         ? liveUsed[key]
@@ -100,7 +115,7 @@ export const GET = authedRoute(async ({ ctx, session, token }) => {
       limit,
       used,
       pct,
-      overage_allowed: plan.quotas.overage_allowed,
+      overage_allowed: enforced ? false : plan.quotas.overage_allowed,
     };
   });
 
@@ -113,7 +128,7 @@ export const GET = authedRoute(async ({ ctx, session, token }) => {
   return Response.json({
     plan,
     status: typeof upstreamUsage?.status === "string" ? upstreamUsage.status : undefined,
-    enforced: upstreamUsage?.enforced ?? PLAN_QUOTAS_ENFORCED,
+    enforced,
     period: current.period,
     usage: current.counters,
     active_users: current.active_users,

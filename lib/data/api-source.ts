@@ -136,6 +136,8 @@ export const apiSource: DataSource = {
       apiGet<{
         plan?: string | { id?: string; name?: string };
         status?: string;
+        enforced?: boolean;
+        quotas?: Array<{ key?: unknown; used?: unknown; limit?: unknown }>;
       }>("/api/usage", "organisation plan").catch(() => null),
       fetchControls().catch(() => []),
     ]);
@@ -148,6 +150,16 @@ export const apiSource: DataSource = {
       typeof usage?.plan === "string"
         ? usage.plan
         : usage?.plan?.name ?? usage?.plan?.id;
+    const quotas = Array.isArray(usage?.quotas)
+      ? usage.quotas
+          .filter(
+            (q): q is { key: string; used: number | null; limit: number } =>
+              typeof q?.key === "string" &&
+              (typeof q.used === "number" || q.used === null) &&
+              typeof q.limit === "number",
+          )
+          .map((q) => ({ key: q.key, used: q.used, limit: q.limit }))
+      : undefined;
     return {
       id,
       name,
@@ -155,6 +167,8 @@ export const apiSource: DataSource = {
       plan: usagePlan ?? settings.plan,
       status: usage?.status ?? settings.status,
       requireMfa: settings.require_mfa === true,
+      quotaEnforced: typeof usage?.enforced === "boolean" ? usage.enforced : undefined,
+      quotas: quotas && quotas.length > 0 ? quotas : undefined,
     };
   },
 };

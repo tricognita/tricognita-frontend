@@ -147,6 +147,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {mfaEnabled === true && <span className="ml-1.5 text-[var(--status-success)]">· two-step on</span>}
                 </Link>
               )}
+              <a
+                href="mailto:support@tricognita.com?subject=Tricognita%20Support%20Request"
+                className="rounded-[var(--radius-tight)] border border-[var(--border-default)] px-2.5 py-1.5 text-[var(--text-xs)] text-[var(--fg-muted)] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)]"
+              >
+                Support
+              </a>
               <button
                 type="button"
                 onClick={() => void signOut()}

@@ -26,6 +26,14 @@ import { QueryBoundary } from "../QueryBoundary";
  * strictly platform-operator only).
  */
 
+const QUOTA_LABELS: Record<string, string> = {
+  team_members: "Team members",
+  cloud_accounts: "Cloud accounts",
+  scans_per_month: "Scans this month",
+  exports_per_month: "Exports this month",
+  webhook_subscriptions: "Webhook subscriptions",
+};
+
 function Fact({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <div className="min-w-0">
@@ -97,8 +105,29 @@ export function SettingsScreen() {
                       : undefined
                   }
                 />
-                {data.plan && <Fact label="Plan" value={data.plan} />}
+                {data.plan && (
+                  <Fact
+                    label="Plan"
+                    value={data.plan}
+                    note={
+                      data.quotaEnforced === true
+                        ? "Plan limits enforced"
+                        : data.quotaEnforced === false
+                          ? "Advisory plan limits"
+                          : undefined
+                    }
+                  />
+                )}
                 {data.status && <Fact label="Account status" value={data.status} />}
+                {(data.quotas ?? [])
+                  .filter((q) => q.used !== null)
+                  .map((q) => (
+                    <Fact
+                      key={q.key}
+                      label={QUOTA_LABELS[q.key] ?? q.key}
+                      value={`${q.used} / ${q.limit}`}
+                    />
+                  ))}
               </dl>
             </Card>
           )}
@@ -148,6 +177,28 @@ export function SettingsScreen() {
             </Card>
           )}
         </QueryBoundary>
+      </Section>
+
+      <Section
+        eyebrow="Support & plan"
+        title="Plan changes, renewal & support"
+        description="Subscription adjustments, billing renewals, and account offboarding are handled directly with your Tricognita account team."
+        spacing="sm"
+      >
+        <Card>
+          <VStack gap="xs">
+            <p className="text-[var(--text-xs)] text-[var(--fg-muted)]">
+              To upgrade your plan, adjust quotas, request a pre-offboarding data export, or cancel your subscription, email{" "}
+              <a
+                href="mailto:support@tricognita.com?subject=Tricognita%20Account%20and%20Plan%20Request"
+                className="underline underline-offset-2 text-[var(--fg)]"
+              >
+                support@tricognita.com
+              </a>
+              .
+            </p>
+          </VStack>
+        </Card>
       </Section>
 
       <nav aria-label="Related surfaces">

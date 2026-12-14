@@ -258,6 +258,12 @@ test("apiSource.getOrganisation reads plan/status from /api/usage and require_mf
       return Response.json({
         plan: { id: "starter", name: "Starter" },
         status: "active",
+        enforced: true,
+        quotas: [
+          { key: "team_members", used: 4, limit: 15 },
+          { key: "cloud_accounts", used: 2, limit: 3 },
+          { key: "scans_per_month", used: 7, limit: 200 },
+        ],
       });
     }
     if (url === "/api/controls") {
@@ -272,6 +278,12 @@ test("apiSource.getOrganisation reads plan/status from /api/usage and require_mf
   assert.equal(org.plan, "Starter");
   assert.equal(org.status, "active");
   assert.equal(org.requireMfa, true);
+  assert.equal(org.quotaEnforced, true);
+  assert.deepEqual(org.quotas, [
+    { key: "team_members", used: 4, limit: 15 },
+    { key: "cloud_accounts", used: 2, limit: 3 },
+    { key: "scans_per_month", used: 7, limit: 200 },
+  ]);
   assert.equal(org.controlsInBaseline, 2);
   assert.ok(calledPaths.includes("/api/tenant/settings"));
   assert.ok(calledPaths.includes("/api/usage"));

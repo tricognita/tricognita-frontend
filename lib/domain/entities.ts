@@ -304,6 +304,12 @@ export interface User {
   status: UserStatus;
 }
 
+export interface OrganisationQuota {
+  key: string;
+  used: number | null;
+  limit: number;
+}
+
 export interface Organisation {
   id: string;
   name: string;
@@ -311,4 +317,6 @@ export interface Organisation {
   plan?: string;
   status?: string;
   requireMfa?: boolean;
+  quotaEnforced?: boolean;
+  quotas?: OrganisationQuota[];
 }

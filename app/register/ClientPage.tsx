@@ -25,8 +25,8 @@ export default function RegisterPage() {
       setError("Passwords do not match.");
       return;
     }
-    if (form.password.length < 8) {
-      setError("Password must be at least 8 characters.");
+    if (form.password.length < 12) {
+      setError("Password must be at least 12 characters.");
       return;
     }
 
@@ -139,10 +139,10 @@ export default function RegisterPage() {
                   type="password"
                   autoComplete="new-password"
                   required
-                  minLength={8}
+                  minLength={12}
                   value={form.password}
                   onChange={set("password")}
-                  placeholder="Min. 8 characters"
+                  placeholder="Min. 12 characters"
                   className="w-full px-3.5 py-2.5 rounded-lg bg-zinc-900 border border-zinc-700
                              text-zinc-100 placeholder-zinc-600 text-sm
                              focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500/40
