@@ -74,13 +74,16 @@ export default function RegisterPage() {
           <div className="flex justify-center mb-6">
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-violet-950/40 text-violet-300 ring-1 ring-violet-800/60">
               <span className="w-1.5 h-1.5 rounded-full bg-violet-400 animate-pulse" />
-              Free Trial — No credit card required
+              Invite-Only Pilot Onboarding
             </span>
           </div>
 
           <h1 className="text-3xl font-bold text-zinc-50 text-center mb-2">Create your account</h1>
-          <p className="text-sm text-zinc-500 text-center mb-8">
-            Start scanning your AWS environment in minutes.
+          <p className="text-sm text-zinc-400 text-center mb-8">
+            New accounts are provisioned during pilot onboarding. Need access?{" "}
+            <Link href="/contact?intent=scoping" className="text-violet-300 hover:text-violet-200 underline">
+              Request a scoping call
+            </Link>.
           </p>
 
           {success ? (
@@ -194,7 +197,7 @@ export default function RegisterPage() {
 
               {/* Terms */}
               <p className="text-center text-[11px] text-zinc-600">
-                By registering you agree to our{" "}
+                Pilot accounts are subject to your executed agreement and{" "}
                 <Link href="/terms" className="text-zinc-400 hover:text-zinc-200 underline">Terms</Link>
                 {" & "}
                 <Link href="/privacy" className="text-zinc-400 hover:text-zinc-200 underline">Privacy Policy</Link>.

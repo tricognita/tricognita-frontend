@@ -57,7 +57,19 @@ const ALLOWED_ORIGINS = buildAllowedOrigins();
 function originAllowed(req: NextRequest): boolean {
   const m = req.method;
   if (m === "GET" || m === "HEAD" || m === "OPTIONS") return true;
-  return isOriginAllowed(req.headers.get("origin"), ALLOWED_ORIGINS);
+  const origin = req.headers.get("origin");
+  // Non-browser machine callers targeting /api/v1/* with an API key (and no browser session cookie or Origin) are
+  // authenticated solely by tck_... key on the Go backend, not cookies, so CSRF does not apply. Any browser Origin
+  // header is still checked against ALLOWED_ORIGINS.
+  if (
+    !origin &&
+    req.nextUrl.pathname.startsWith("/api/v1/") &&
+    !req.cookies.get(sessionCookieName())?.value &&
+    (Boolean(req.headers.get("x-api-key")) || /^Bearer\s+/i.test(req.headers.get("authorization") ?? ""))
+  ) {
+    return true;
+  }
+  return isOriginAllowed(origin, ALLOWED_ORIGINS);
 }
 
 // ── Main proxy handler ────────────────────────────────────────────────────────
