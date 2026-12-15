@@ -121,7 +121,7 @@ export default function AboutPage() {
           </Panel>
           <Panel eyebrow="Product" title={PRODUCT_DISPLAY_NAME}>
             <p>
-              Automates the repeatable work: evaluating Azure controls, approval records, verification, re-checks and
+              Automates the repeatable work: evaluating AWS controls, approval records, verification, re-checks and
               evidence. The platform does not change your cloud.
             </p>
             <Link href={PLATFORM_HREF} className="mt-4 inline-block font-medium text-accent underline-offset-4 hover:underline">

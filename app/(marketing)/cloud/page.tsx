@@ -22,7 +22,7 @@ import { PLATFORM_HREF, SCOPING_CALL_HREF } from "@/lib/marketing/site";
 // capability-by-cloud detail stays on /product#clouds.
 export const metadata: Metadata = {
   title: "Cloud Security Engineering on Microsoft Azure and AWS",
-  description: `Cloud security services on Microsoft Azure and AWS. ${PRODUCT_DISPLAY_NAME} supports Azure today; AWS is not yet available in the software and Google Cloud is not supported. Each cloud shows its current state. For teams in India and the UAE.`,
+  description: `Cloud security services on Microsoft Azure and AWS. ${PRODUCT_DISPLAY_NAME} supports AWS in pre-release beta today; hosted Azure evaluation is paused and Google Cloud is not supported. Each cloud shows its current state. For teams in India and the UAE.`,
   alternates: { canonical: "/cloud" },
 };
 
@@ -45,8 +45,8 @@ export default function CloudPage() {
         sub={
           <>
             Tricognita combines cloud security services with {PRODUCT_DISPLAY_NAME} to assess and verify cloud
-            security controls. The software supports Azure only; each cloud shows its current state, because capabilities
-            differ by cloud. <Link href="/product#scope" className="text-accent underline-offset-4 hover:underline">What is supported</Link>.
+            security controls. The software supports AWS in pre-release beta while hosted Azure validation is paused; each
+            cloud shows its current state, because capabilities differ by cloud. <Link href="/product#scope" className="text-accent underline-offset-4 hover:underline">What is supported</Link>.
           </>
         }
         primary={SCOPING_CTA}

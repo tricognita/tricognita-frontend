@@ -29,7 +29,7 @@ export interface SecurityClaim {
  * promise automatic execution, separation enforcement or scheduled checks.
  */
 export const CUSTOMER_CONTROL: SecurityClaim[] = [
-  { text: "For Azure assessments, grant Reader access on the subscription you want to check. Some checks may remain unavailable with this permission.", source: "C7" },
+  { text: "For AWS assessments, grant read-only access scoped to the account you want to check; for Azure assessments when enabled, grant Reader access on the subscription. Some checks may remain unavailable with read-only permissions.", source: "C7" },
   { text: "Keep write access with your engineers. Your team applies changes in the beta.", source: "R2" },
 ];
 
@@ -72,8 +72,8 @@ export const NOT_CLAIMED: string[] = [
   "That read-only access cannot read any of your data: Reader access reads resource configuration, and we will walk you through exactly what is read.",
   "Automated fixes: the platform does not change your cloud today.",
   "Scheduled re-checks: you re-run a check on demand today.",
-  "Support for AWS or Google Cloud in the software.",
-  "Single sign-on, management of several subscriptions in one view, PDF reports, an exceptions workflow or scheduled alerts.",
+  "Hosted Azure assessment execution (currently paused pending credential validation) or Google Cloud support in the software.",
+  "Single sign-on, management of several accounts in one view, PDF reports, an exceptions workflow or scheduled alerts.",
   "Published hosting locations, or data residency in a particular country.",
   "Company certifications, audit reports or penetration test reports.",
   "Any commitment on service availability.",

@@ -28,7 +28,7 @@ import { PLATFORM_TALK_HREF, SAMPLE_REPORT_HREF, SCOPING_CALL_HREF, SERVICES_HRE
 export const metadata: Metadata = {
   title: `${PRODUCT_DISPLAY_NAME} — ${PRODUCT_DESCRIPTOR}`,
   description:
-    `${PRODUCT_DISPLAY_NAME} assesses Microsoft Azure controls from a Reader service principal, shows findings with the value observed and expected, re-checks on demand and keeps signed records. AWS is not yet available and Google Cloud is not supported.`,
+    `${PRODUCT_DISPLAY_NAME} assesses AWS controls from read-only access, shows findings with the value observed and expected, re-checks on demand and keeps signed records. Hosted Azure evaluation is currently paused and Google Cloud is not supported.`,
   alternates: { canonical: "/product" },
 };
 
@@ -79,7 +79,7 @@ function Flow({ steps, label }: { steps: { title: string; body: string }[]; labe
 const LIFECYCLE = [
   {
     stage: "Evaluate",
-    points: ["Checks each Azure control on each resource from Reader access.", "Identifies the controls that fail, and where, with the value observed and the value expected."],
+    points: ["Checks each supported AWS control on each resource from read-only access.", "Identifies the controls that fail, and where, with the value observed and the value expected."],
   },
   {
     stage: "Fix",
@@ -135,9 +135,10 @@ export default function ProductPage() {
             <span className="block text-2xl font-semibold tracking-tight text-fg sm:text-3xl">{PRODUCT_DESCRIPTOR}</span>
             <span className="mt-4 block">
             {PRODUCT_DISPLAY_NAME} is the software behind Tricognita&apos;s Test → Fix → Verify → Keep secure. It
-            assesses your Microsoft Azure controls, tracks each approved change your team applies, re-runs the same
-            check to verify it and keeps a signed record of each step. AWS is not yet available and Google Cloud is not
-            supported. <a href="#scope" className="text-accent underline-offset-4 hover:underline">See exactly what is supported</a>.
+            assesses your AWS controls in pre-release beta, tracks each approved change your team applies, re-runs the
+            same check to verify it and keeps a signed record of each step. Hosted Azure evaluation is paused and Google
+            Cloud is not supported.{" "}
+            <a href="#scope" className="text-accent underline-offset-4 hover:underline">See exactly what is supported</a>.
             </span>
           </>
         }
@@ -418,7 +419,8 @@ export default function ProductPage() {
         title="Microsoft Azure, AWS and Google Cloud"
         intro={
           <p>
-            The software assesses Azure today. AWS is not yet available and Google Cloud is not supported; see{" "}
+            The software assesses AWS today in pre-release beta. Hosted Azure evaluation is paused and Google Cloud is
+            not supported; see{" "}
             <a href="#scope" className="text-accent underline-offset-4 hover:underline">what is supported</a>.
           </p>
         }
@@ -438,7 +440,7 @@ export default function ProductPage() {
                   </div>
                 </dl>
                 <p className="mt-4 text-sm leading-relaxed text-muted">{cloud.access}</p>
-                {cloud.id === "azure" && (
+                {cloud.id === "aws" && (
                   <p className="mt-2 text-sm leading-relaxed text-muted">No automated fixes: your team applies changes.</p>
                 )}
                 <div className="flex-1" />
@@ -468,7 +470,7 @@ export default function ProductPage() {
         intro={
           <>
             <p>{ENGINE_STATUS}</p>
-            <p>Based on what we verified on our staging environment on 2026-12-06 with one real Azure subscription.</p>
+            <p>Based on what we verified on our staging environment on 2026-12-15 across two AWS accounts (hosted Azure evaluation paused).</p>
           </>
         }
       >
@@ -579,7 +581,7 @@ export default function ProductPage() {
             delivered by Tricognita.
           </Card>
           <Card title="Product">
-            Repeatable Azure evaluation, approval records, verification, drift detection on re-check and evidence.
+            Repeatable AWS evaluation, approval records, verification, drift detection on re-check and evidence.
           </Card>
           <Card title="Services → Product">
             Engagements can use the platform to verify fixes and produce the closure record. Platform access

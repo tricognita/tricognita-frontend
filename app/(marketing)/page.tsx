@@ -76,8 +76,8 @@ export default function HomePage() {
         sub={
           <>
             Tricognita is a cloud security engineering company. Our engineers deliver services on Microsoft Azure and AWS.
-            The {PRODUCT_DISPLAY_NAME} software assesses Microsoft Azure today; AWS is not yet available in the software and
-            Google Cloud is not supported. We find what is wrong and fix it with your team, and {PRODUCT_DISPLAY_NAME} re-checks the result.
+            The {PRODUCT_DISPLAY_NAME} software assesses AWS in pre-release beta today; hosted Azure evaluation is paused
+            and Google Cloud is not supported. We find what is wrong and fix it with your team, and {PRODUCT_DISPLAY_NAME} re-checks the result.
           </>
         }
         primary={SCOPING_CTA}
@@ -100,7 +100,7 @@ export default function HomePage() {
             <p className="eyebrow">Product</p>
             <h2 className="mt-2 text-lg font-semibold text-fg">{PRODUCT_DISPLAY_NAME}</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
-              {PRODUCT_DESCRIPTOR}. Checks your Azure controls, shows findings with the value observed and expected, tracks approved changes your team applies, re-checks them and records the result.
+              {PRODUCT_DESCRIPTOR}. Checks your AWS controls, shows findings with the value observed and expected, tracks approved changes your team applies, re-checks them and records the result.
             </p>
             <Link href="#platform" className="mt-4 inline-block text-sm font-medium text-accent underline-offset-4 hover:underline">
               The platform <span aria-hidden="true">→</span>
@@ -267,7 +267,7 @@ export default function HomePage() {
         id="clouds"
         eyebrow="Clouds"
         title="Microsoft Azure, AWS and Google Cloud"
-        intro={<p>The software assesses Azure today. AWS is not yet available in the software, and Google Cloud is not supported. Our engineers deliver services as shown below. <Link href="/product#scope" className="text-accent underline-offset-4 hover:underline">See exactly what is supported</Link>.</p>}
+        intro={<p>The software assesses AWS today in pre-release beta. Hosted Azure evaluation is paused, and Google Cloud is not supported. Our engineers deliver services as shown below. <Link href="/product#scope" className="text-accent underline-offset-4 hover:underline">See exactly what is supported</Link>.</p>}
       >
         <ul className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {CLOUDS.map((cloud) => {

@@ -208,7 +208,7 @@ export default function ServicesPage() {
         sub={
           <>
             Hands-on security engineering for Microsoft Azure and AWS. We do not stop at an assessment: we fix what we find with
-            your team and re-check every fix. {PRODUCT_DISPLAY_NAME} supports Azure assessments today; AWS is not yet available in the software and Google Cloud is not supported.
+            your team and re-check every fix. {PRODUCT_DISPLAY_NAME} supports AWS assessments in pre-release beta today; hosted Azure evaluation is paused and Google Cloud is not supported.
           </>
         }
         primary={SCOPING_CTA}

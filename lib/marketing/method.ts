@@ -39,7 +39,7 @@ export const STAGES: MethodStage[] = [
       "Explain each finding in terms of your business, and rank it",
     ],
     serviceIds: ["cloud-security-assessment", "penetration-testing", "devsecops"],
-    aria: `${PRODUCT_DISPLAY_NAME} evaluates Azure controls resource by resource from a Reader service principal, so findings are consistent and can be checked again later.`,
+    aria: `${PRODUCT_DISPLAY_NAME} evaluates supported controls resource by resource from read-only access, so findings are consistent and can be checked again later.`,
     capabilityIds: ["evaluation-aws", "evaluation-azure", "evaluation-gcp", "read-only-onboarding"],
     boundary: "Findings are the start of the work, not the deliverable.",
   },

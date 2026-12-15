@@ -100,8 +100,8 @@ export const INDUSTRY_LINKS: NavLink[] = [
 ];
 
 export const CLOUD_LINKS: NavLink[] = [
-  { href: "/cloud/aws", label: "AWS", description: "Services only; not in the software yet" },
-  { href: "/cloud/azure", label: "Microsoft Azure", description: "Service principal with the Reader role" },
+  { href: "/cloud/aws", label: "AWS", description: "Read-only account connection in pre-release beta" },
+  { href: "/cloud/azure", label: "Microsoft Azure", description: "Services active; hosted evaluation paused" },
   { href: "/cloud/google-cloud", label: "Google Cloud", description: "Planned — not supported yet" },
   { href: "/cloud", label: "All clouds", description: "What is supported and what is next" },
 ];
@@ -228,4 +228,4 @@ export const SITE_TITLE = `${SITE_NAME} — ${SITE_TAGLINE}`;
 export const SITE_DESCRIPTION = `Tricognita tests, fixes and verifies cloud security for companies in India and the UAE: security engineering services on Microsoft Azure and AWS, plus ${PRODUCT_DISPLAY_NAME}, for ${PRODUCT_DESCRIPTOR.toLowerCase()}.`;
 export const SITE_METHOD = "Test → Fix → Verify → Keep secure";
 
-export const SCOPE_LINE = "Microsoft Azure software · AWS services · India and the UAE";
+export const SCOPE_LINE = "AWS software · AWS and Microsoft Azure services · India and the UAE";

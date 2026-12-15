@@ -124,7 +124,7 @@ export function buildFaq(): FaqSection[] {
         },
         {
           q: "Do you provide services, software, or both?",
-          a: `Both. Services are engineering work done by people: assessment, testing, remediation, readiness and engineering. ${aria} is software that assesses Azure controls, tracks approved changes your team applies, re-checks them and keeps a record. Every available service can be bought on its own, and you do not need services to use ${aria}.`,
+          a: `Both. Services are engineering work done by people: assessment, testing, remediation, readiness and engineering. ${aria} is software that assesses supported cloud controls, tracks approved changes your team applies, re-checks them and keeps a record. Every available service can be bought on its own, and you do not need services to use ${aria}.`,
           links: [{ href: HOW_WE_WORK_HREF, label: "How we work" }],
         },
         {
