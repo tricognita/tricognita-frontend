@@ -198,9 +198,9 @@ export default function RegisterPage() {
               {/* Terms */}
               <p className="text-center text-[11px] text-zinc-600">
                 Pilot accounts are subject to your executed agreement and{" "}
-                <Link href="/terms" className="text-zinc-400 hover:text-zinc-200 underline">Terms</Link>
+                <Link href="/legal/terms" className="text-zinc-400 hover:text-zinc-200 underline">Terms</Link>
                 {" & "}
-                <Link href="/privacy" className="text-zinc-400 hover:text-zinc-200 underline">Privacy Policy</Link>.
+                <Link href="/legal/privacy" className="text-zinc-400 hover:text-zinc-200 underline">Privacy Policy</Link>.
               </p>
             </form>
           )}

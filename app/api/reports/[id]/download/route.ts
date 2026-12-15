@@ -19,6 +19,6 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     path: `/api/reports/${id}/download?format=${format}`,
     timeoutMs: 15_000,
     precheck: () => invalid,
-    raw: { contentTypes: ["text/csv", "application/json"], passHeaders: ["content-disposition", "x-report-sha256"] },
+    raw: { contentTypes: ["text/csv", "application/json"], passHeaders: ["content-disposition", "x-report-sha256", "x-attribution"] },
   });
 }

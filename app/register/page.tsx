@@ -2,7 +2,7 @@ import { Metadata } from "next";
 import ClientPage from "./ClientPage";
 
 export const metadata: Metadata = {
-  title: "Register | Tricognita",
+  title: "Register",
   description: "Request an account for the Tricognita control plane.",
   robots: {
     index: false,

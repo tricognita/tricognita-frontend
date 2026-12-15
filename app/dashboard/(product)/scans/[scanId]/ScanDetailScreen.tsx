@@ -256,7 +256,11 @@ export function ScanDetailScreen({ scanId }: { scanId: string }) {
               { id: "coverage", label: "Coverage" },
             ]}
           />
-          {tab === "results" ? <ResultsPanel scanId={scanId} /> : <CoveragePanel scanId={scanId} />}
+          {tab === "results" ? (
+            <ResultsPanel scanId={scanId} scanRevision={`${s.status}:${s.attempt}:${s.finishedAt ?? ""}:${s.progress ?? ""}`} />
+          ) : (
+            <CoveragePanel scanId={scanId} scanRevision={`${s.status}:${s.attempt}:${s.finishedAt ?? ""}:${s.progress ?? ""}`} />
+          )}
         </VStack>
       ) : null}
     </VStack>
@@ -341,14 +345,14 @@ function ScanSummaryCards({ scan }: { scan: Scan }) {
 
 // ── Results ─────────────────────────────────────────────────────────────────
 
-function ResultsPanel({ scanId }: { scanId: string }) {
+function ResultsPanel({ scanId, scanRevision }: { scanId: string; scanRevision: string }) {
   const [filters, setFilters] = useState<ResultFilters>({});
   const [draft, setDraft] = useState({ service: "", framework: "", q: "" });
   const [extra, setExtra] = useState<{ key: string; pages: ResultsPage[] }>({ key: "", pages: [] });
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
   const engines = useSWR("scan-engines", fetchEngines, { revalidateOnFocus: false, shouldRetryOnError: false });
-  const key = `scan-results:${scanId}:${JSON.stringify(filters)}`;
+  const key = `scan-results:${scanId}:${scanRevision}:${JSON.stringify(filters)}`;
   const page = useSWR(key, () => fetchResults(scanId, filters, null, PAGE_SIZE), {
     revalidateOnFocus: false,
     shouldRetryOnError: false,
@@ -625,8 +629,8 @@ function ResultsPanel({ scanId }: { scanId: string }) {
 
 const COVERAGE_ORDER: Record<string, number> = { ERROR: 0, NOT_ASSESSED: 1, UNKNOWN: 2, FAIL: 3, MUTED: 4, MANUAL: 5, PASS: 6 };
 
-function CoveragePanel({ scanId }: { scanId: string }) {
-  const cov = useSWR(`scan-coverage:${scanId}`, () => fetchCoverage(scanId), { revalidateOnFocus: false, shouldRetryOnError: false });
+function CoveragePanel({ scanId, scanRevision }: { scanId: string; scanRevision: string }) {
+  const cov = useSWR(`scan-coverage:${scanId}:${scanRevision}`, () => fetchCoverage(scanId), { revalidateOnFocus: false, shouldRetryOnError: false });
   if (cov.isLoading) return <Skeleton className="h-40 w-full" />;
   if (cov.error) {
     return isScansNotEnabled(cov.error) ? (
