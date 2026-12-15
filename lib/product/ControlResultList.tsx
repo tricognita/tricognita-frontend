@@ -6,6 +6,7 @@ import {
   type ControlResult,
   type Resource,
 } from "@/lib/domain";
+import { accountForResource } from "@/lib/api/findings";
 import { ControlStatusBadge } from "./StatusBadges";
 
 /**
@@ -62,7 +63,8 @@ export function ControlResultList({
       mobile: "supporting",
       width: "w-[180px]",
       cell: (r) => {
-        const account = accountById.get(resourceById.get(r.resourceId)?.accountId ?? "");
+        const resource = resourceById.get(r.resourceId);
+        const account = accountById.get(resource?.accountId ?? "") ?? accountForResource(resource, accounts);
         return account ? `${account.alias} · ${account.accountIdMasked}` : "—";
       },
     },

@@ -25,17 +25,17 @@ export interface CloudSupport {
 
 /** The wording per cloud. Level is checked against the registry by the tests. */
 const WORDING: Record<string, { level: CloudSupportLevel; label: string; detail: string }> = {
-  azure: {
+  aws: {
     level: "supported",
     label: "Supported, pre-release",
     detail:
-      "Assessment of an Azure subscription from a Reader service principal: controls evaluated, findings with the value observed and the value expected, evidence records, re-checks on demand, and CSV or JSON export of findings. Run with founder-assisted onboarding.",
+      "Assessment of an AWS account from a cross-account ExternalId role: controls evaluated, findings with the value observed and the value expected, evidence records, re-checks on demand, and CSV or JSON export of findings. Run with founder-assisted onboarding.",
   },
-  aws: {
+  azure: {
     level: "not-yet-available",
     label: "Not yet available",
     detail:
-      "The software does not assess AWS accounts today. Our engineers can deliver services on AWS (assessment, remediation, retainer), agreed per engagement.",
+      "Hosted Azure assessment is paused pending staging credential validation. Our engineers can deliver services on Azure (assessment, remediation, retainer), agreed per engagement.",
   },
   gcp: {
     level: "not-supported",
@@ -67,7 +67,7 @@ export interface WorkSplit {
 }
 
 export const MANUAL_VS_AUTOMATED: WorkSplit[] = [
-  { task: "Evaluating Azure controls and listing findings", who: "Software", note: "Defined rules, run when you start a check." },
+  { task: "Evaluating AWS controls and listing findings", who: "Software", note: "Defined rules, run when you start a check." },
   { task: "Recording evidence and an audit trail", who: "Software", note: "Signed, linked records; every request, approval and change is logged." },
   { task: "Re-checking a control after a change", who: "Software", note: "Run on demand. A control that passed and now fails shows as drifted." },
   { task: "Exporting findings", who: "Software", note: "CSV or JSON." },
@@ -90,4 +90,4 @@ export { NOT_CLAIMED, CERTIFICATION_STATEMENT };
 
 /** Status of the engine itself. The scan engine is never named or described beyond this. */
 export const ENGINE_STATUS =
-  "The assessment engine is pre-release. We run it in founder-assisted pilots on one subscription at a time.";
+  "The assessment engine is pre-release. We run it in founder-assisted AWS pilots on one account at a time.";

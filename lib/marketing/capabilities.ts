@@ -244,24 +244,22 @@ export const PRODUCT_CAPABILITIES: readonly Capability[] = [
     name: "Control evaluation on AWS",
     engine: "product",
     family: "cloud",
-    // AWS is switched off in the product and has not been validated on a real
-    // account (audit 2026-12-06). Planned, not Launching.
-    publicState: "planned",
-    implementationStatus: "gated",
+    publicState: "launching",
+    implementationStatus: "available",
     gates: ["PR"],
     clouds: ["aws"],
-    summary: "Not yet available. The product does not assess AWS accounts today.",
+    summary: "Checks your AWS controls from a cross-account ExternalId role and shows what fails, with the value observed and the value expected.",
   },
   {
     id: "evaluation-azure",
     name: "Control evaluation on Microsoft Azure",
     engine: "product",
     family: "cloud",
-    publicState: "launching",
-    implementationStatus: "available",
+    publicState: "planned",
+    implementationStatus: "gated",
     gates: ["PR"],
     clouds: ["azure"],
-    summary: "Checks your Azure controls from a Reader service principal and shows what fails, with the value observed and the value expected.",
+    summary: "Paused pending hosted Azure credential validation. Not enabled for customer onboarding today.",
   },
   {
     id: "evaluation-gcp",
@@ -276,7 +274,6 @@ export const PRODUCT_CAPABILITIES: readonly Capability[] = [
     summary: "Planned. The product does not support Google Cloud today.",
   },
   {
-    // Register P4. The AWS role is to be narrowed under Gate PR.
     id: "read-only-onboarding",
     name: "Read-only onboarding",
     engine: "product",
@@ -284,8 +281,8 @@ export const PRODUCT_CAPABILITIES: readonly Capability[] = [
     publicState: "launching",
     implementationStatus: "available",
     gates: ["PR"],
-    clouds: ["azure"],
-    summary: "Connect an Azure subscription with a Reader service principal. Checking does not need write access.",
+    clouds: ["aws"],
+    summary: "Connect an AWS account with a cross-account ExternalId role. Checking does not need write access.",
   },
   {
     // Register P7.
@@ -299,22 +296,18 @@ export const PRODUCT_CAPABILITIES: readonly Capability[] = [
     summary: "A proposed change needs approval from an authorised reviewer. Proposals, approvals and who made them are recorded.",
   },
   {
-    // Register P5. Individually validated Azure actions only; off by default per organisation.
     id: "fixes-azure",
     name: "Customer-authorised fixes on Azure",
     engine: "product",
     family: "fix",
-    // Not verified on staging: the pilot role is Reader and no write path has
-    // been exercised. Planned, enabled only by agreement after validation.
     publicState: "planned",
     implementationStatus: "gated",
     gates: ["PR", "G-ENABLE"],
     clouds: ["azure"],
     enablementWording: ENABLEMENT_WORDING,
-    summary: "Planned. The product does not change your cloud today. Your engineers apply fixes and the product re-checks them.",
+    summary: "Planned. Depends on hosted Azure validation, which is currently paused.",
   },
   {
-    // Register P6. Never executed live; the published role denies writes.
     id: "fixes-aws",
     name: "Customer-authorised fixes on AWS",
     engine: "product",
@@ -324,7 +317,7 @@ export const PRODUCT_CAPABILITIES: readonly Capability[] = [
     gates: ["PR", "G-ENABLE", "G-AWSFIX"],
     clouds: ["aws"],
     enablementWording: ENABLEMENT_WORDING,
-    summary: "Planned. Depends on AWS support, which is not yet available.",
+    summary: "Planned. The product does not change your cloud today. Your engineers apply fixes and the product re-checks them.",
   },
   {
     id: "customer-applied-fixes",
@@ -453,7 +446,7 @@ export const CLOUDS: readonly CloudEntry[] = [
     name: "AWS",
     servicesState: "available",
     platformCapabilityId: "evaluation-aws",
-    access: "Services only. The software does not connect to AWS accounts yet.",
+    access: "A cross-account least-privilege role with ExternalId. No write access.",
   },
   {
     id: "azure",
@@ -461,7 +454,7 @@ export const CLOUDS: readonly CloudEntry[] = [
     name: "Microsoft Azure",
     servicesState: "available",
     platformCapabilityId: "evaluation-azure",
-    access: "A service principal with the built-in Reader role. No write access.",
+    access: "Paused pending hosted credential validation. Services remain available by engagement.",
   },
   {
     id: "gcp",

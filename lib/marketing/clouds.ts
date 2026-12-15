@@ -112,27 +112,27 @@ export const CLOUD_COPY: Record<CloudId, CloudCopy> = {
     eyebrow: "Cloud · AWS",
     title: "AWS Cloud Security",
     intro:
-      `Security engineering for AWS accounts, delivered by our engineers: we assess your controls, fix what fails with your team and re-check the result. ${PRODUCT_DISPLAY_NAME} does not support AWS yet; AWS support in the software is not available.`,
+      `Security engineering for AWS accounts: we assess your controls, fix what fails with your team and re-check the result, with ${PRODUCT_DISPLAY_NAME} assessing your AWS controls and keeping the evidence.`,
     servicesLine: "Assessment, remediation, retainers and engineering for AWS accounts.",
-    productLine: "Not yet available in the software. Services on AWS are delivered by our engineers.",
+    productLine: "Control evaluation with findings (observed and expected values), evidence records, re-checks and export. Your team applies fixes.",
     access: [
-      "The software does not connect to AWS accounts today.",
-      "For a services engagement, the access we need is agreed in writing for that engagement, starting from the narrowest read access the task needs.",
-      "A named person in your organisation authorizes every change, and you can remove access at any time.",
+      "Assessment uses a cross-account least-privilege role with ExternalId on the AWS account you choose.",
+      "The software is not given write access and does not change your cloud.",
+      "An authorised reviewer approves each proposed change.",
+      "You can remove access at any time.",
     ],
   },
   azure: {
     eyebrow: "Cloud · Microsoft Azure",
     title: "Microsoft Azure Security",
     intro:
-      `Security engineering for Azure subscriptions: we assess your controls, fix what fails with your team and re-check the result, with ${PRODUCT_DISPLAY_NAME} assessing your Azure controls and keeping the evidence.`,
+      `Security engineering for Azure subscriptions, delivered by our engineers: we assess your controls, fix what fails with your team and re-check the result. Hosted ${PRODUCT_DISPLAY_NAME} Azure scanning is currently paused pending staging credential validation.`,
     servicesLine: "Assessment, remediation, retainers and engineering for Azure subscriptions.",
-    productLine: "Control evaluation with findings (observed and expected values), evidence records, re-checks and export. Your team applies fixes.",
+    productLine: "Paused pending hosted credential validation. Services on Azure are delivered by our engineers.",
     access: [
-      "Assessment uses a service principal with the built-in Reader role, on the subscription you choose.",
-      "The software is not given write access and does not change your cloud.",
-      "An authorised reviewer approves each proposed change.",
-      "You can remove access at any time.",
+      "Hosted software onboarding for Azure is paused until service-principal validation passes staging acceptance.",
+      "For a services engagement, the access we need is agreed in writing for that engagement, starting from the narrowest read access the task needs.",
+      "A named person in your organisation authorizes every change, and you can remove access at any time.",
     ],
   },
   gcp: {

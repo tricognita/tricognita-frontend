@@ -37,9 +37,9 @@ test("removed over-claims do not return", () => {
   }
 });
 
-test("the registry keeps AWS, Google Cloud and fixes out of Launching", () => {
+test("the registry keeps unvalidated Azure, Google Cloud and fixes out of Launching", () => {
   const reg = readFileSync(join(process.cwd(), "lib", "marketing", "capabilities.ts"), "utf8");
-  for (const id of ["evaluation-aws", "evaluation-gcp", "fixes-azure", "fixes-aws"]) {
+  for (const id of ["evaluation-azure", "evaluation-gcp", "fixes-azure", "fixes-aws"]) {
     const block = reg.slice(reg.indexOf(`id: "${id}"`), reg.indexOf("summary:", reg.indexOf(`id: "${id}"`)));
     assert.match(block, /publicState: "planned"/, `${id} must be planned`);
   }

@@ -17,13 +17,13 @@ test("cloud support wording agrees with the registry", () => {
   for (const r of rows) {
     assert.equal(r.level === "supported", registryOffersCloud(r.cloud), `${r.cloud.id}: scope wording and registry disagree`);
   }
-  assert.equal(rows.find((r) => r.cloud.id === "azure")!.level, "supported");
-  assert.equal(rows.find((r) => r.cloud.id === "aws")!.level, "not-yet-available");
+  assert.equal(rows.find((r) => r.cloud.id === "aws")!.level, "supported");
+  assert.equal(rows.find((r) => r.cloud.id === "azure")!.level, "not-yet-available");
   assert.equal(rows.find((r) => r.cloud.id === "gcp")!.level, "not-supported");
 });
 
-test("no automated fix, scheduled re-check, AWS or GCP evaluation is claimed as available", () => {
-  for (const id of ["evaluation-aws", "evaluation-gcp", "fixes-azure", "fixes-aws"]) {
+test("no automated fix, scheduled re-check, unvalidated Azure or GCP evaluation is claimed as available", () => {
+  for (const id of ["evaluation-azure", "evaluation-gcp", "fixes-azure", "fixes-aws"]) {
     assert.equal(capabilityById(id)!.publicState, "planned", `${id} must stay planned until verified`);
   }
   const auto = MANUAL_VS_AUTOMATED.filter((w) => /automated fixes|scheduled/i.test(w.task));

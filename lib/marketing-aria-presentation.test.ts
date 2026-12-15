@@ -84,8 +84,8 @@ const SERVICE_STATES: Record<ServicePageId, "available" | "launching"> = {
 };
 
 const REGISTRY: Record<string, [string, string | undefined, string]> = {
-  "evaluation-aws": ["planned", "gated", "PR"],
-  "evaluation-azure": ["launching", "available", "PR"],
+  "evaluation-aws": ["launching", "available", "PR"],
+  "evaluation-azure": ["planned", "gated", "PR"],
   "evaluation-gcp": ["planned", "planned", "PR G-GCP"],
   "read-only-onboarding": ["launching", "available", "PR"],
   "approval-model": ["launching", "available", "PR"],

@@ -135,7 +135,7 @@ test("service= is parsed against the registry", () => {
     assert.equal(p.intent, "interest", "a Launching service became bookable through the URL");
   }
   if (planned) assert.equal(parseContactParams({ service: planned.id }).serviceId, undefined, "a Planned service was prefilled");
-  for (const bad of ["cloud-google-cloud", "evaluation-aws", "internal-research-engine", "x", "Cloud Security Assessment"]) {
+  for (const bad of ["cloud-google-cloud", "evaluation-azure", "internal-research-engine", "x", "Cloud Security Assessment"]) {
     assert.equal(parseContactParams({ service: bad }).serviceId, undefined, `service=${bad}`);
   }
 });
