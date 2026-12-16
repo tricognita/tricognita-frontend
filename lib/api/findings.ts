@@ -37,12 +37,51 @@ export async function fetchFindings(): Promise<Finding[]> {
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
+function safeHttpsUrl(v: unknown): string | undefined {
+  const raw = str(v).trim();
+  if (!raw) return undefined;
+  try {
+    const u = new URL(raw);
+    return u.protocol === "https:" ? u.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function hydrateStepsFromDto(r: Record<string, unknown>, guidance: string | undefined): Finding["remediationSteps"] {
+  if (Array.isArray(r.remediationSteps)) {
+    const parsed = r.remediationSteps
+      .map((item, idx) => {
+        if (!item || typeof item !== "object") return null;
+        const step = item as Record<string, unknown>;
+        const instruction = str(step.instruction).trim();
+        if (!instruction) return null;
+        return {
+          order: typeof step.order === "number" ? step.order : idx + 1,
+          instruction,
+          ...(str(step.console).trim() ? { console: str(step.console).trim() } : {}),
+          ...(str(step.cli).trim() ? { cli: str(step.cli).trim() } : {}),
+          ...(str(step.iac).trim() ? { iac: str(step.iac).trim() } : {}),
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+    if (parsed.length > 0) return parsed;
+  }
+  if (guidance) {
+    return [{ order: 1, instruction: guidance }];
+  }
+  return [];
+}
+
 export function mapControlFindings(rows: Array<Record<string, unknown>>, controls: Control[]): Finding[] {
   const byId = new Map(controls.map((c) => [c.id, c]));
   return rows.map((r) => {
     const controlId = str(r.controlId);
     const res = (r.resource ?? {}) as Record<string, unknown>;
     const c = byId.get(controlId);
+    const apiGuidance = str(r.remediationText || r.remediation_text || r.guidance).trim() || undefined;
+    const guidance = apiGuidance ?? (c?.expectedState ? c.expectedState : undefined);
+    const remediationUrl = safeHttpsUrl(r.remediationUrl ?? r.remediation_url ?? r.referenceUrl);
     return {
       id: str(r.id),
       controlId,
@@ -52,9 +91,11 @@ export function mapControlFindings(rows: Array<Record<string, unknown>>, control
       status: c?.exception ? "EXCEPTION" : "OPEN",
       firstSeenAt: str(r.firstSeenAt),
       lastSeenAt: str(r.lastSeenAt),
-      remediationSteps: [],
+      remediationSteps: hydrateStepsFromDto(r, apiGuidance),
+      remediationText: guidance,
+      remediationUrl,
       observed: str(r.observed) || undefined,
-      expected: str(r.expected) || undefined,
+      expected: str(r.expected) || c?.expectedState || undefined,
       controlName: c?.name ?? (str(r.controlName) || undefined),
     };
   });
@@ -107,6 +148,8 @@ async function fetchFindingsPerControl(): Promise<Finding[]> {
         firstSeenAt: firstSeen(history, r),
         lastSeenAt: r.checkedAt,
         remediationSteps: [],
+        remediationText: control.expectedState || undefined,
+        expected: control.expectedState || undefined,
       });
     }
   }

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-export default function RegisterPage() {
+export default function RegisterPage({ openRegistration = false }: { openRegistration?: boolean }) {
   const router = useRouter();
 
   const [form, setForm] = useState({ name: "", email: "", password: "", confirm: "" });
@@ -78,15 +78,56 @@ export default function RegisterPage() {
             </span>
           </div>
 
-          <h1 className="text-3xl font-bold text-zinc-50 text-center mb-2">Create your account</h1>
+          <h1 className="text-3xl font-bold text-zinc-50 text-center mb-2">
+            {openRegistration ? "Create your account" : "Invite-only workspace access"}
+          </h1>
           <p className="text-sm text-zinc-400 text-center mb-8">
-            New accounts are provisioned during pilot onboarding. Need access?{" "}
-            <Link href="/contact?intent=scoping" className="text-violet-300 hover:text-violet-200 underline">
-              Request a scoping call
-            </Link>.
+            {openRegistration ? (
+              <>
+                New accounts are provisioned during pilot onboarding. Need access?{" "}
+                <Link href="/contact?intent=scoping" className="text-violet-300 hover:text-violet-200 underline">
+                  Request a scoping call
+                </Link>.
+              </>
+            ) : (
+              "New customer workspaces are provisioned by Tricognita during onboarding, and team members join via an administrator invite or single-use activation link."
+            )}
           </p>
 
-          {success ? (
+          {!openRegistration ? (
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-6 space-y-4">
+              <div className="space-y-2 text-xs text-zinc-300 leading-relaxed">
+                <p className="font-medium text-zinc-100">How to get started</p>
+                <p className="text-zinc-400">
+                  If your organisation administrator invited you, use the one-time setup link in your welcome message (<code className="text-zinc-300">/setup-password</code>) or sign in with your temporary credentials.
+                </p>
+                <p className="text-zinc-400">
+                  Evaluating Tricognita for your AWS environment? Request a scoped onboarding session and we will provision your tenant.
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3 pt-1">
+                <Link
+                  href="/contact?intent=scoping"
+                  className="flex-1 text-center rounded-lg bg-violet-600 hover:bg-violet-500 px-4 py-2.5 text-xs font-semibold text-white transition-colors"
+                >
+                  Request Pilot Access
+                </Link>
+                <Link
+                  href="/login"
+                  className="flex-1 text-center rounded-lg border border-zinc-700 hover:border-zinc-500 px-4 py-2.5 text-xs font-semibold text-zinc-200 transition-colors"
+                >
+                  Sign In
+                </Link>
+              </div>
+              <p className="text-center text-[11px] text-zinc-500 pt-1">
+                Need help with an invite or activation link? Email{" "}
+                <a href="mailto:support@tricognita.com?subject=Tricognita%20Workspace%20Access" className="text-violet-400 hover:underline">
+                  support@tricognita.com
+                </a>
+                .
+              </p>
+            </div>
+          ) : success ? (
             <div className="rounded-xl bg-emerald-950/40 border border-emerald-700/50 p-6 text-center">
               <div className="w-12 h-12 rounded-full bg-emerald-500/20 flex items-center justify-center mx-auto mb-4">
                 <svg className="w-6 h-6 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">

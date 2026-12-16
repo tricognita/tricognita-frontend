@@ -42,13 +42,24 @@ import { useSession } from "@/lib/use-session";
 const INPUT =
   "rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 text-[var(--text-sm)] text-[var(--fg)] w-full";
 const LABEL = "text-[10px] uppercase tracking-wide text-[var(--fg-subtle)]";
-const ROLES = ["ADMIN", "SECOPS", "AUDITOR", "VIEWER", "CLIENT"] as const;
+const ROLES = [
+  "ADMIN",
+  "SECOPS",
+  "SOC_LEAD",
+  "DEVSECOPS",
+  "CLOUD_ENGINEER",
+  "AUDITOR",
+  "VIEWER",
+] as const;
 const ROLE_HELP: Record<string, string> = {
   ADMIN: "Everything in this organisation, including users and cloud accounts",
-  SECOPS: "Run verifications, review and request fixes",
-  AUDITOR: "Read-only, including the audit trail and evidence",
+  SECOPS: "Run verifications, review findings, and approve remediations",
+  SOC_LEAD: "Lead security triage, verify findings, and review audit evidence",
+  DEVSECOPS: "Run verifications, inspect findings, and apply remediation fixes",
+  CLOUD_ENGINEER: "Inspect cloud posture, remediate resources, and verify fixes",
+  AUDITOR: "Read-only, including the audit trail and compliance evidence",
   VIEWER: "Read-only",
-  CLIENT: "Customer read-only access",
+  CLIENT: "Legacy read-only workspace access",
 };
 
 function tempPassword(): string {
@@ -126,7 +137,7 @@ function UserCard({ user, selfEmail, role, onChanged }: { user: UserRow; selfEma
             >
               {Array.from(new Set([user.role, ...ROLES])).map((r) => (
                 <option key={r} value={r}>
-                  {r}
+                  {r}{ROLE_HELP[r] ? ` — ${ROLE_HELP[r]}` : ""}
                 </option>
               ))}
             </select>
@@ -169,7 +180,7 @@ function UserCard({ user, selfEmail, role, onChanged }: { user: UserRow; selfEma
           )}
           {!self && (
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirming(true)}>
-              Remove
+              Deactivate
             </Button>
           )}
         </HStack>
@@ -205,13 +216,13 @@ function UserCard({ user, selfEmail, role, onChanged }: { user: UserRow; selfEma
         <ConfirmDangerous
           open={confirming}
           onClose={() => setConfirming(false)}
-          title={`Remove ${user.name}`}
-          description="They lose access immediately. This cannot be undone."
-          confirmPhrase="REMOVE"
-          confirmLabel="Remove user"
+          title={`Deactivate ${user.name}`}
+          description="Deactivates this user immediately and voids active sessions. Audit history is preserved; deactivated accounts cannot sign back in."
+          confirmPhrase="DEACTIVATE"
+          confirmLabel="Deactivate user"
           onConfirm={async () => {
             setConfirming(false);
-            await run("Remove", async () => { await removeUser(user.id); return "User removed."; });
+            await run("Deactivate", async () => { await removeUser(user.id); return "User deactivated."; });
           }}
         />
       </VStack>
@@ -237,9 +248,15 @@ function InviteUser({ onInvited }: { onInvited: () => void }) {
       const inv = res.invitation;
       setLink(inv?.link ?? null);
       if (inv?.status === "sent") {
-        setMsg({ ok: true, text: "User created and the invitation email was sent. Set a temporary password on their card so they can sign in." });
+        const isSetupLink = Boolean(inv.link && inv.link.includes("/setup-password"));
+        setMsg({
+          ok: true,
+          text: isSetupLink
+            ? "User created and activation link email sent (/setup-password). They can choose their own password from the email link."
+            : "User created and the invitation email was sent. Set a temporary password on their card so they can sign in, or have a platform admin send a one-time setup link.",
+        });
       } else {
-        // Never imply an email went out when it did not: say so, give the reason, and offer the sign-in link to share by hand.
+        // Never imply an email went out when it did not: say so, give the reason, and offer the next step clearly.
         const why: Record<string, string> = {
           app_base_url_missing: "the sign-in address for this environment is not configured",
           app_base_url_invalid: "the sign-in address for this environment is invalid",
@@ -248,7 +265,7 @@ function InviteUser({ onInvited }: { onInvited: () => void }) {
         };
         setMsg({
           ok: false,
-          text: `User created, but the invitation email was NOT delivered: ${why[inv?.reason ?? ""] ?? "delivery status unavailable"}. Set a temporary password on their card${inv?.link ? " and share the sign-in link below" : ""}.`,
+          text: `User created, but the invitation email was NOT delivered (${why[inv?.reason ?? ""] ?? "delivery status unavailable"}). Set a temporary password on their card${inv?.link ? " and share the link below" : ""}, or ask a platform administrator to mint a one-time setup link.`,
         });
       }
       setEmail("");

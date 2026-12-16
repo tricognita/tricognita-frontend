@@ -70,7 +70,7 @@ export function AssuranceScreen() {
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
           <QueryBoundary
             query={runs}
-            unavailableMessage="Scheduled and on-demand verification runs."
+            unavailableMessage="On-demand and scheduled verification runs."
             skeleton={<Skeleton className="h-28 w-full" />}
           >
             {(data) => {
@@ -88,9 +88,9 @@ export function AssuranceScreen() {
                   </Headline>
                   <Supporting>
                     {next ? (
-                      <>Next verification <DateTime value={next} variant="relative" /></>
+                      <>Scheduled window <DateTime value={next} variant="relative" /> &middot; on-demand checks active</>
                     ) : (
-                      "Controls are re-checked on schedule."
+                      "Checks run on demand via Cloud accounts or Verify now."
                     )}
                   </Supporting>
                 </SummaryCard>

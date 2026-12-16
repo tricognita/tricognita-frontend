@@ -22,7 +22,7 @@
  *   `free | starter | professional | enterprise` (api identityPlans,
  *   tenantPlans). It enforces NO plan quota and NO plan feature.
  * - The only plan enforcement is the frontend capability gate in lib/rbac.ts
- *   (MIN_PLAN): zero-trust / IaC / K8s / AI-security views need `professional`,
+ *   (MIN_PLAN): advanced operational views gate on `professional`, and
  *   policies / API keys / alert routes need `enterprise`.
  * - Quotas below are NOT enforced anywhere (PLAN_QUOTAS_ENFORCED). The only
  *   live limits are per-tenant concurrency caps in lib/tenant-quota.ts,
@@ -158,7 +158,7 @@ export const PLANS: Record<Plan, PlanDefinition> = {
     tagline: "Production posture for small teams.",
     pricing_summary: "Bespoke per-team pricing during pilot phase.",
     good_fit_for:
-      "Small teams that need the FinOps and data-security views. Remediation is applied by your team.",
+      "Small engineering and security teams monitoring AWS posture and exports during pilot onboarding. Remediation is applied by your team.",
     quotas: {
       scans_per_month: 200,
       exports_per_month: 50,
@@ -189,7 +189,7 @@ export const PLANS: Record<Plan, PlanDefinition> = {
     tagline: "Mature security operations for growing organizations.",
     pricing_summary: "Annual contract — pricing reflects deployment scale.",
     good_fit_for:
-      "Teams that need the zero-trust, IaC, Kubernetes and AI-security views. Terms are agreed per customer.",
+      "Growing multi-account teams onboarding production AWS environments with compliance mapping and guided remediation tracking. Terms are agreed per customer.",
     quotas: {
       scans_per_month: 1000,
       exports_per_month: 500,

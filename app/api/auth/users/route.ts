@@ -72,8 +72,14 @@ export async function POST(req: Request): Promise<Response> {
 
   try {
     const user = await inviteUser({ email, name, role, plan, modules: modules ?? defaultModulesFor(role), tenantId: tenant.tenantId });
+    const setupToken = "setupToken" in user && typeof (user as { setupToken?: unknown }).setupToken === "string"
+      ? (user as { setupToken: string }).setupToken
+      : undefined;
     // The account exists from here on. Delivery has its own explicit state and never fails the request.
-    const invitation = await deliverInvitation({ name, email, role, invitedBy: session.email || "an administrator" }, { env: process.env, send: sendPlainEmail });
+    const invitation = await deliverInvitation(
+      { name, email, role, invitedBy: session.email || "an administrator", ...(setupToken ? { setupToken } : {}) },
+      { env: process.env, send: sendPlainEmail },
+    );
     await recordServerAuditEvent(session, "user.invited", {
       invited: email, role, tenant: tenant.tenantId, delivery: invitation.status, delivery_reason: invitation.reason ?? null,
     });

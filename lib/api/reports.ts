@@ -23,7 +23,7 @@ interface ReportDTO {
 }
 
 const KINDS: ReportKind[] = ["MONTHLY_ASSURANCE", "CUSTOMER_REVIEW", "EVIDENCE_EXPORT"];
-const FORMATS = ["PDF", "CSV", "JSON"] as const;
+const FORMATS = ["CSV", "JSON"] as const;
 
 export function toReport(d: ReportDTO): Report {
   return {

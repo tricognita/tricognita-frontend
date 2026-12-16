@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { Badge, Button, Card, HStack, Skeleton, VStack } from "@/lib/ui";
 import { useCloudAccounts } from "@/lib/data";
-import { AWS_NOT_IN_BETA } from "@/lib/api/cloud-onboarding";
+import { AWS_NOT_IN_BETA, resolveScanCapabilityState, servicePlaceholderForProvider } from "@/lib/api/cloud-onboarding";
 import { ApiError } from "@/lib/api/client";
 import { canStartScan } from "@/lib/domain/status";
 import {
@@ -143,12 +143,25 @@ export function StartScanPanel({ onClose }: { onClose: () => void }) {
               <input
                 aria-label="Services filter"
                 type="text"
-                placeholder="All supported services (or e.g. iam, s3)"
+                placeholder={servicePlaceholderForProvider(account?.provider)}
                 className={INPUT}
                 value={servicesInput}
                 onChange={(e) => setServicesInput(e.target.value)}
               />
             </label>
+            {account && engine && (
+              <p className="text-[var(--text-xs)] text-[var(--fg-muted)]">
+                Capability status:{" "}
+                <span className="font-medium text-[var(--fg)]">
+                  {resolveScanCapabilityState({
+                    enginesUnavailable: !!engines.error,
+                    providerStatus: providerInfo?.status,
+                    accountConnection: account.connection,
+                    providerSupportedByEngine: !!providerInfo,
+                  })}
+                </span>
+              </p>
+            )}
             {accounts.error && (
               <p role="alert" className="text-[var(--text-xs)] text-[var(--fg)]">
                 Your cloud accounts could not be loaded: {accounts.error.message}

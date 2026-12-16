@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { mutate } from "swr";
-import { AuthorizingState, Badge, Button, Card, ErrorState, Section, Skeleton, VStack } from "@/lib/ui";
+import { AuthorizingState, Badge, Button, Card, ConfirmDangerous, ErrorState, Section, Skeleton, VStack } from "@/lib/ui";
 import { useSession } from "@/lib/use-session";
 import { RecoveryCodes } from "./RecoveryCodes";
 import { normalizeOtpInput, isSubmittableCode } from "@/lib/otp-input";
@@ -266,6 +266,205 @@ export function SecurityScreen() {
           </VStack>
         </Card>
       </Section>
+
+      <PasswordSection />
+      <DeactivateAccountSection />
     </VStack>
+  );
+}
+
+function PasswordSection() {
+  const router = useRouter();
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setStatus(null);
+    if (next.length < 12) {
+      setStatus({ ok: false, text: "New password must be at least 12 characters." });
+      return;
+    }
+    if (next !== confirm) {
+      setStatus({ ok: false, text: "The new passwords do not match." });
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/auth/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ current, next }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msgMap: Record<string, string> = {
+          invalid_current_password: "Your current password was not accepted.",
+          password_too_short: "New password does not meet minimum length.",
+          identity_unavailable: "Identity service is unavailable. Try again shortly.",
+        };
+        setStatus({ ok: false, text: msgMap[body?.error] ?? body?.error ?? "Could not change password." });
+        return;
+      }
+      setCurrent("");
+      setNext("");
+      setConfirm("");
+      if (body?.reauth) {
+        await mutate(() => true, undefined, { revalidate: false });
+        router.replace("/login?changed=1");
+        return;
+      }
+      setStatus({ ok: true, text: "Password updated." });
+    } catch {
+      setStatus({ ok: false, text: "Network error while changing password." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Section title="Password" description="Update your account password. Changing it signs out all active sessions.">
+      <Card>
+        <form onSubmit={onSubmit} className="space-y-4 max-w-md">
+          <div>
+            <label htmlFor="current-password" className="block text-[11px] font-medium uppercase tracking-wider text-[var(--fg-muted)] mb-1">
+              Current password
+            </label>
+            <input
+              id="current-password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={current}
+              onChange={(e) => setCurrent(e.target.value)}
+              disabled={busy}
+              className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-[var(--text-sm)] text-[var(--fg)]"
+            />
+          </div>
+          <div>
+            <label htmlFor="new-password" className="block text-[11px] font-medium uppercase tracking-wider text-[var(--fg-muted)] mb-1">
+              New password
+            </label>
+            <input
+              id="new-password"
+              type="password"
+              autoComplete="new-password"
+              required
+              value={next}
+              onChange={(e) => setNext(e.target.value)}
+              disabled={busy}
+              placeholder="At least 12 characters"
+              className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-[var(--text-sm)] text-[var(--fg)]"
+            />
+          </div>
+          <div>
+            <label htmlFor="confirm-password" className="block text-[11px] font-medium uppercase tracking-wider text-[var(--fg-muted)] mb-1">
+              Confirm new password
+            </label>
+            <input
+              id="confirm-password"
+              type="password"
+              autoComplete="new-password"
+              required
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              disabled={busy}
+              className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-[var(--text-sm)] text-[var(--fg)]"
+            />
+          </div>
+          {status && (
+            <p role={status.ok ? "status" : "alert"} className={status.ok ? "text-[var(--text-xs)] text-[var(--emerald-400)]" : "text-[var(--text-xs)] text-[var(--rose-400)]"}>
+              {status.text}
+            </p>
+          )}
+          <Button type="submit" variant="secondary" loading={busy} disabled={busy || !current || !next || !confirm}>
+            Change password
+          </Button>
+        </form>
+      </Card>
+    </Section>
+  );
+}
+
+function DeactivateAccountSection() {
+  const router = useRouter();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function deactivate() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/auth/account", { method: "DELETE" });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msgMap: Record<string, string> = {
+          last_admin: "You are the last active administrator in this organisation. Appoint another administrator before deactivating your account.",
+          identity_unavailable: "Identity service is unavailable. Try again shortly.",
+        };
+        setError(msgMap[body?.error] ?? body?.error ?? "Could not deactivate account.");
+        setConfirming(false);
+        return;
+      }
+      await mutate(() => true, undefined, { revalidate: false });
+      router.replace("/login?deleted=1");
+    } catch {
+      setError("Network error while deactivating account.");
+      setConfirming(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Section
+      title="Deactivation & offboarding"
+      description="Self-serve user deactivation and checklist before disconnecting an organisation."
+    >
+      <Card>
+        <VStack gap="md">
+          <div className="space-y-1.5 text-[var(--text-xs)] text-[var(--fg-muted)] max-w-prose leading-relaxed">
+            <p className="font-medium text-[var(--fg)]">Before disconnecting cloud accounts or closing an organisation</p>
+            <p>
+              Export compliance reports (CSV/JSON) and evidence under Reports &rarr; Compliance Reports before disconnecting cloud accounts or removing the read-only IAM role in AWS.
+            </p>
+            <p>
+              For full organisation offboarding or bulk workspace data export, contact{" "}
+              <a href="mailto:support@tricognita.com?subject=Tricognita%20Offboarding%20Request" className="text-[var(--fg)] underline">
+                support@tricognita.com
+              </a>
+              .
+            </p>
+          </div>
+          <div className="border-t border-[var(--border)] pt-3 space-y-3">
+            <p className="text-[var(--text-xs)] text-[var(--fg-muted)] max-w-prose">
+              Deactivating your own user account immediately ends all active sessions and blocks sign-in. Audit history is preserved, and the last active administrator cannot deactivate themselves until another administrator is added.
+            </p>
+            {error && (
+              <p role="alert" className="text-[var(--text-xs)] text-[var(--rose-400)]">
+                {error}
+              </p>
+            )}
+            <Button variant="danger" size="sm" disabled={busy} onClick={() => setConfirming(true)}>
+              Deactivate my account
+            </Button>
+          </div>
+          <ConfirmDangerous
+            open={confirming}
+            onClose={() => setConfirming(false)}
+            title="Deactivate your user account"
+            description="Your active sessions will end immediately and you will no longer be able to sign in. Organisation data and audit records remain intact."
+            confirmPhrase="DEACTIVATE"
+            confirmLabel="Deactivate my account"
+            loading={busy}
+            onConfirm={deactivate}
+          />
+        </VStack>
+      </Card>
+    </Section>
   );
 }

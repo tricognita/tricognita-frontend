@@ -120,7 +120,8 @@ export type CloudProvider =
   | "CLOUDFLARE"
   | "OKTA"
   | "VERCEL"
-  | "GOOGLEWORKSPACE";
+  | "GOOGLEWORKSPACE"
+  | "UNKNOWN";
 
 /** What the product may honestly claim about a provider today. */
 export type ProviderReadiness = "SUPPORTED" | "IN_VALIDATION" | "NOT_AVAILABLE";
@@ -281,6 +282,7 @@ export const PROVIDER_LABEL: Record<CloudProvider, string> = {
   OKTA: "Okta",
   VERCEL: "Vercel",
   GOOGLEWORKSPACE: "Google Workspace",
+  UNKNOWN: "Unknown",
 };
 
 /**
@@ -302,6 +304,7 @@ export const PROVIDER_READINESS: Record<CloudProvider, ProviderReadiness> = {
   OKTA: "IN_VALIDATION",
   VERCEL: "IN_VALIDATION",
   GOOGLEWORKSPACE: "IN_VALIDATION",
+  UNKNOWN: "NOT_AVAILABLE",
 };
 
 export const PROVIDER_READINESS_LABEL: Record<ProviderReadiness, string> = {

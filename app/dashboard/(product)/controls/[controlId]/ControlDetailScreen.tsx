@@ -171,10 +171,12 @@ export function ControlDetailScreen({ controlId }: { controlId: string }) {
                 Last verified <DateTime value={c.lastVerifiedAt} variant="relative" />
               </span>
             )}
-            {c.nextVerificationAt && (
+            {c.nextVerificationAt ? (
               <span>
-                Next <DateTime value={c.nextVerificationAt} variant="relative" />
+                Scheduled window <DateTime value={c.nextVerificationAt} variant="relative" />
               </span>
+            ) : (
+              <span>On-demand verification</span>
             )}
           </>
         }
@@ -369,7 +371,7 @@ export function ControlDetailScreen({ controlId }: { controlId: string }) {
                 <span className="text-[var(--text-xs)] text-[var(--fg-muted)]">
                   {c.verification === "VERIFYING"
                     ? "A verification run is checking this control now."
-                    : "This control is re-checked on schedule; a fix triggers an immediate re-check."}
+                    : "Controls are verified on demand via Verify now or after a fix is applied; automated scheduled runs arrive in a later release."}
                 </span>
               </>
             ) : (

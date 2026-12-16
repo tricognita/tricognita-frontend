@@ -3,6 +3,7 @@ import { verifySession, sessionCookieName } from "@/lib/auth";
 import { PLATFORM_TENANT } from "@/lib/tenant-assign";
 import { GO_API } from "@/lib/jit-secret";
 import { getJitToken } from "@/lib/jit-token";
+import { checkNotificationTransport } from "@/lib/notify";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -149,11 +150,11 @@ async function checkAriaReasoning(sub?: string, tenantId?: string): Promise<{ st
 }
 
 async function checkNotifications(): Promise<{ status: CheckStatus; details?: string; error?: string }> {
-  const hasSES = !!process.env.AWS_ACCESS_KEY_ID && !!process.env.AWS_SECRET_ACCESS_KEY;
-  if (!hasSES) {
-    return { status: "down", error: "AWS SES credentials missing for alerts@ and info@" };
+  const status = checkNotificationTransport();
+  if (!status.configured) {
+    return { status: "down", error: status.error ?? "Email transport not configured" };
   }
-  return { status: "operational", details: "AWS SES Configured (alerts@, info@)" };
+  return { status: "operational", details: status.details ?? `Email transport configured (${status.transport})` };
 }
 
 async function checkOIDCPipeline(): Promise<{ status: CheckStatus; details?: string; error?: string }> {

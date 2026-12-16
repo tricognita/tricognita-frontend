@@ -155,10 +155,12 @@ export function OverviewScreen() {
                 <DateTime value={lastRun.finishedAt ?? lastRun.startedAt} variant="relative" />
               </span>
             )}
-            {nextAt && (
+            {nextAt ? (
               <span>
-                Next verification <DateTime value={nextAt} variant="relative" />
+                Scheduled verification window <DateTime value={nextAt} variant="relative" /> &middot; on-demand active
               </span>
+            ) : (
+              <span>On-demand verification &middot; run Verify now on any control</span>
             )}
           </>
         }
@@ -238,7 +240,7 @@ export function OverviewScreen() {
       >
         <SectionBody
           query={runs}
-          unavailableMessage="Scheduled and on-demand verification runs."
+          unavailableMessage="On-demand and scheduled verification runs."
           skeleton={<SkeletonRow count={2} height="h-20" />}
         >
           {(data) => <VerificationSummary runs={data} />}

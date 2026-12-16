@@ -36,7 +36,7 @@ export function VerificationScreen() {
               variant="secondary"
               size="sm"
               disabled
-              title="A whole-baseline run is not available yet. Use Verify now on a resource or a cloud account; every control is also re-checked on schedule."
+              title="A whole-baseline run is not available yet. Controls are verified on demand via Verify now on a resource or cloud account (scheduled runs will follow in a later release)."
             >
               Run verification
             </Button>
@@ -46,12 +46,12 @@ export function VerificationScreen() {
         <VStack gap="md">
           {next && (
             <p className="text-[var(--text-xs)] text-[var(--fg-muted)]">
-              Next scheduled verification <DateTime value={next} variant="both" />.
+              Scheduled verification window <DateTime value={next} variant="both" /> (on-demand verification active in beta).
             </p>
           )}
           <QueryBoundary
             query={runs}
-            unavailableMessage="Scheduled and on-demand verification runs."
+            unavailableMessage="On-demand and scheduled verification runs."
             skeleton={<SkeletonRows count={2} height="h-20" />}
           >
             {(data) => <VerificationSummary runs={data} />}

@@ -90,6 +90,124 @@ interface PlatformSnapshot {
   };
 }
 
+function CustomerSetupLinkCard() {
+  const [identifier, setIdentifier] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{
+    status: string;
+    linkSent: boolean;
+    expiresAt: string;
+    user: { id: string; email: string; name: string };
+    reason?: string;
+    setupLink?: string;
+  } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  async function issueLink(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = identifier.trim();
+    if (!trimmed) return;
+    setBusy(true);
+    setErr(null);
+    setResult(null);
+    setCopied(false);
+    try {
+      const payload = trimmed.includes("@") ? { email: trimmed } : { userId: trimmed };
+      const res = await fetch("/api/admin/platform/setup-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msgMap: Record<string, string> = {
+          user_not_found: "No user found matching that email or user ID.",
+          not_awaiting_setup: "That user has already set a password or is deactivated.",
+          mfa_required: "Two-step sign-in (MFA) is required in your session to issue setup links.",
+          platform_admin_only: "Only a platform-tenant administrator can issue activation setup links.",
+          identity_unavailable: "Identity service is temporarily unavailable.",
+        };
+        setErr(msgMap[body?.error] ?? body?.error ?? `Request failed (${res.status}).`);
+        return;
+      }
+      setResult(body);
+    } catch {
+      setErr("Network error while requesting setup link.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card variant="elevated" density="comfortable">
+      <CardHeader
+        eyebrow="Activation"
+        title="Customer activation & setup link"
+        description="Mint a single-use 72-hour password setup link for an invited customer admin (POST /api/admin/platform/setup-link)."
+      />
+      <form onSubmit={issueLink} className="flex flex-col sm:flex-row gap-2 sm:items-end max-w-2xl">
+        <label className="flex-1 block">
+          <span className="block text-[10px] uppercase tracking-wider text-[var(--stone-400)] mb-1">
+            Customer email or user ID
+          </span>
+          <input
+            type="text"
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
+            placeholder="admin@customer.com or user UUID"
+            className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs text-[var(--fg)]"
+            disabled={busy}
+          />
+        </label>
+        <Button type="submit" size="sm" variant="primary" disabled={busy || !identifier.trim()}>
+          {busy ? "Issuing..." : "Send setup link"}
+        </Button>
+      </form>
+      {err && (
+        <p role="alert" className="mt-3 text-xs text-rose-400">
+          {err}
+        </p>
+      )}
+      {result && (
+        <div role="status" className="mt-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface-1)] p-3 text-xs space-y-2">
+          <p className="text-[var(--fg)]">
+            {result.linkSent
+              ? `Setup email sent to ${result.user.email}. Expires ${new Date(result.expiresAt).toLocaleString()}.`
+              : `Setup token minted for ${result.user.email} (email delivery: ${result.reason ?? result.status}). Expires ${new Date(result.expiresAt).toLocaleString()}.`}
+          </p>
+          {result.setupLink && (
+            <div className="space-y-1">
+              <p className="text-[11px] text-[var(--stone-400)]">
+                Single-use setup URL (shown once because email was not sent):
+              </p>
+              <HStack gap="xs" align="center" wrap>
+                <code className="px-2 py-1 rounded bg-[var(--bg)] border border-[var(--border)] text-[var(--fg)] break-all text-[11px]">
+                  {result.setupLink}
+                </code>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(result.setupLink ?? "");
+                      setCopied(true);
+                    } catch {
+                      setCopied(false);
+                    }
+                  }}
+                >
+                  {copied ? "Copied" : "Copy link"}
+                </Button>
+              </HStack>
+            </div>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export default function PlatformOpsPage() {
   return (
     <PageRestrictedGuard
@@ -271,6 +389,9 @@ function PlatformView() {
           </>
         )}
       </div>
+
+      {/* Customer activation / setup link */}
+      <CustomerSetupLinkCard />
 
       {/* Tenant inventory */}
       <Card variant="elevated" density="comfortable">

@@ -37,7 +37,17 @@ import type {
 /** ISO-8601 instant, always UTC in the model; formatted for display by <DateTime>. */
 export type Timestamp = string;
 
-export type FrameworkId = "CIS_AWS" | "SOC2" | "ISO27001" | "DPDP";
+export type FrameworkId =
+  | "CIS_AWS"
+  | "CIS_AZURE"
+  | "AWS_FSBP"
+  | "MCSB"
+  | "NIST"
+  | "PCI_DSS"
+  | "ISO27001"
+  | "SOC2"
+  | "DPDP"
+  | "RBI";
 
 export interface FrameworkRef {
   framework: FrameworkId;
@@ -129,6 +139,10 @@ export interface Finding {
   resolvedAt?: Timestamp;
   remediationSteps: RemediationStep[];
   remediation?: RemediationRef;
+  /** Customer remediation guidance returned by the API or control catalogue. */
+  remediationText?: string;
+  /** External vendor or benchmark reference URL (https:// only). */
+  remediationUrl?: string;
   /** What the evaluator observed on the resource (AUD-25). Absent when the API did not say. */
   observed?: string;
   /** The control's expected state (AUD-25). */
@@ -253,7 +267,7 @@ export interface Report {
   state: ReportState;
   generatedAt?: Timestamp;
   downloadUrl?: string;
-  formats: ("PDF" | "CSV" | "JSON")[];
+  formats: ("CSV" | "JSON")[];
   /** Who generated it. Absent on a customer-facing summary that names no one. */
   generatedBy?: string;
   /** Whether the document carries a signature. Only ever true when the API said so. */

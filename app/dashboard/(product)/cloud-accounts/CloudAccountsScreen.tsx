@@ -181,7 +181,7 @@ function AccountRow({
               open={confirming}
               onClose={() => setConfirming(false)}
               title={`Disconnect ${account.alias}`}
-              description="Tricognita stops reading this account and deletes the stored connection. Existing results and evidence are kept."
+              description="Tricognita stops reading this account, cancels any queued checks, and deletes the stored connection reference. Historical scan results remain. Export any needed CSV or JSON reports from /dashboard/reports before removing your AWS IAM role."
               confirmPhrase="DISCONNECT"
               confirmLabel="Disconnect"
               onConfirm={async () => {

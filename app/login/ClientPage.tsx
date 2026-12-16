@@ -17,6 +17,7 @@ function LoginForm() {
   const next = safeNext(params.get("next"));
   const expired = params.get("expired") === "1";
   const deleted = params.get("deleted") === "1";
+  const changed = params.get("changed") === "1";
   // Set by Account security after an enrolment that had to end the session: sign in again with a code.
   const enrolled = params.get("mfa") === "enrolled";
   // Set after new recovery codes were made: every session was ended on purpose.
@@ -43,9 +44,10 @@ function LoginForm() {
     expired
       ? "Your session expired. Please sign in again."
       : deleted
-        ? "Your account has been deleted."
+        ? "Your user account has been deactivated."
         : null,
   );
+  const [showForgotHelp, setShowForgotHelp] = useState(false);
   const [loading, setLoading] = useState(false);
   // AUD-12: middleware sends an expired session here with ?next=. The refresh cookie is scoped to /api/auth, so
   // only this page can use it: try one refresh and, if the 7-day session is still good, go straight back.
@@ -215,6 +217,11 @@ function LoginForm() {
 
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
+      {changed && !error && (
+        <div role="status" className="rounded-lg border border-emerald-800/60 bg-emerald-950/40 px-3 py-2 text-xs text-emerald-300">
+          Your password has been updated. Sign in with your new password.
+        </div>
+      )}
       {enrolled && !error && (
         <div role="status" className="rounded-lg border border-emerald-800/60 bg-emerald-950/40 px-3 py-2 text-xs text-emerald-300">
           Two-step sign-in is on. Sign in again: you will be asked for a code from your authenticator app.
@@ -245,9 +252,13 @@ function LoginForm() {
           <label htmlFor="password" className="block text-xs font-semibold text-zinc-400 uppercase tracking-wider">
             Password
           </label>
-          <Link href="/contact" className="text-xs text-violet-400 hover:text-violet-300">
+          <button
+            type="button"
+            onClick={() => setShowForgotHelp((v) => !v)}
+            className="text-xs text-violet-400 hover:text-violet-300"
+          >
             Forgot?
-          </Link>
+          </button>
         </div>
         <input
           id="password"
@@ -260,6 +271,22 @@ function LoginForm() {
           className={AUTH_INPUT}
           placeholder="••••••••"
         />
+        {showForgotHelp && (
+          <div role="region" aria-label="Password reset guidance" className="mt-2 rounded-lg border border-zinc-800 bg-zinc-900/70 p-3 text-xs text-zinc-300 space-y-1.5">
+            <p className="font-medium text-zinc-100">Resetting access</p>
+            <p className="text-zinc-400">
+              Ask an administrator in your organisation to set a temporary password under Admin &rarr; Users, or ask Tricognita support for a one-time setup link.
+            </p>
+            <p className="flex flex-wrap gap-3 pt-1">
+              <a href="mailto:support@tricognita.com?subject=Tricognita%20Password%20Reset" className="text-violet-400 hover:underline">
+                support@tricognita.com
+              </a>
+              <Link href="/contact" className="text-zinc-300 hover:text-white underline">
+                Open support form
+              </Link>
+            </p>
+          </div>
+        )}
       </div>
 
       {error && (

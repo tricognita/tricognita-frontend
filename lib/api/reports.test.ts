@@ -33,9 +33,9 @@ test("a trailing period ends now to the second and spans whole days", () => {
 
 test("the API's report is mapped faithfully and an unknown state is not a ready document", () => {
   const dto = { id: "r1", kind: "MONTHLY_ASSURANCE", periodStart: "2026-09-01T00:00:00Z", periodEnd: "2026-10-01T00:00:00Z", state: "READY", generatedAt: "2026-10-14T00:00:00Z", generatedBy: "a@x.test",
-    downloadUrl: "/api/reports/r1/download?format=csv", formats: ["CSV", "JSON", "DOCX"], summary: { controlsVerified: 2, controlsFailing: 1, driftEvents: 1, remediations: 0 }, signed: false };
+    downloadUrl: "/api/reports/r1/download?format=csv", formats: ["PDF", "CSV", "JSON", "DOCX"], summary: { controlsVerified: 2, controlsFailing: 1, driftEvents: 1, remediations: 0 }, signed: false };
   const r = toReport(dto);
-  assert.deepEqual(r.formats, ["CSV", "JSON"]); // a format the product does not know is not advertised
+  assert.deepEqual(r.formats, ["CSV", "JSON"]); // unsupported formats like PDF/DOCX are not advertised
   assert.equal(r.state, "READY");
   assert.equal(r.signed, false);
   assert.equal(toReport({ ...dto, state: "WEIRD" }).state, "UNAVAILABLE");

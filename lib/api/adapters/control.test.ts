@@ -66,7 +66,27 @@ test("an unknown domain, severity or provider falls back rather than crashing", 
   const c = toControl(controlDTO({ domain: "QUANTUM", severity: "APOCALYPTIC", provider: "IBM" }));
   assert.equal(c.domain, "ACCOUNT");
   assert.equal(c.severity, "MEDIUM");
-  assert.equal(c.provider, "AWS");
+  assert.equal(c.provider, "UNKNOWN");
+});
+
+test("multi-cloud compliance frameworks map cleanly and unknown framework labels are filtered", () => {
+  const refs = [
+    { framework: "CIS_AWS", ref: "1.4" },
+    { framework: "CIS_AZURE", ref: "2.1" },
+    { framework: "AWS_FSBP", ref: "S3.1" },
+    { framework: "MCSB", ref: "NS-1" },
+    { framework: "NIST", ref: "AC-2" },
+    { framework: "PCI_DSS", ref: "3.5" },
+    { framework: "ISO27001", ref: "A.9.4" },
+    { framework: "SOC2", ref: "CC6.1" },
+    { framework: "DPDP", ref: "Sec8" },
+    { framework: "RBI", ref: "Cyber-4" },
+    { framework: "MADE_UP", ref: "X.1" },
+  ];
+  const c = toControl(controlDTO({ frameworkRefs: refs }));
+  assert.deepEqual(c.frameworkRefs.map((r) => r.framework), [
+    "CIS_AWS", "CIS_AZURE", "AWS_FSBP", "MCSB", "NIST", "PCI_DSS", "ISO27001", "SOC2", "DPDP", "RBI",
+  ]);
 });
 
 test("missing counts default to zero, not to undefined", () => {

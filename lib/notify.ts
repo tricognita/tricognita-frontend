@@ -1,25 +1,22 @@
 /**
- * lib/notify.ts — Tricognita Centralized Notification Dispatcher
+ * Tricognita Server Notification Helper
+ * ──────────────────────────────────────────────────────────────────────────────
+ * Sends EVERY security / commercial / lifecycle event to TWO channels:
+ *   1. In-App Notification Feed: pushes a JSON event into Redis (tenant-scoped
+ *      and platform-admin keys) so /api/notifications shows live alerts.
+ *   2. Email: sends via pluggable server-side transports (`test-sink`,
+ *      `webhook`, `resend`, `smtp`, or lazy `@aws-sdk/client-ses`) selected
+ *      from `NOTIFY_TRANSPORT` / environment configuration.
  *
- * Handles two notification channels simultaneously:
- *   1. In-app: Pushes an event to Upstash Redis so the Admin dashboard
- *              NotificationCenter can poll and surface it in real-time.
- *   2. Email:  Sends an email via AWS SES using the project's existing
- *              AWS credentials. No additional keys required.
- *
- * Usage:
- *   await notify({
- *     type: "new_user",
- *     title: "New User Registered",
- *     body: "Alice (alice@co.com) signed up as VIEWER.",
- *     emailTo: [process.env.CONTACT_TO_EMAIL!],
- *     emailSubject: "[Tricognita] New User Registered",
- *     emailText: "...",
- *   });
+ * Non-blocking for fire-and-forget callers: never throws to callers.
  */
 
+import { appendFile, mkdir } from "node:fs/promises";
+import net from "node:net";
+import path from "node:path";
+import tls from "node:tls";
 import { Redis } from "@upstash/redis";
-import { SESClient, SendEmailCommand } from "@aws-sdk/client-ses";
+import { resolveAppBaseUrl } from "./invitation";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -34,7 +31,7 @@ export type NotifyType =
   | "action_rejected" // ARIA remediation action rejected
   | "jit_approved"    // Zero-trust JIT access approved
   | "jit_rejected"    // Zero-trust JIT access rejected
-  | "jit_requested"   // Zero-trust JIT access requested (needs admin attention)
+  | "jit_requested"   // Zero-trust JIT access requested
   | "healing_mode"    // ARIA healing mode changed
   | "api_key_created" // new API key generated
   | "incident"        // security incident
@@ -53,10 +50,6 @@ export interface NotifyPayload {
    * tenant can see it via /api/notifications. When omitted, the event is
    * considered platform-level (new contact, new lead, etc.) and only
    * platform ADMINs see it.
-   *
-   * Closes G1 from docs/SECURITY_TENANT_AUDIT.md — eliminates the
-   * cross-tenant leakage risk where a non-admin of tenant A could see
-   * notifications about tenant B.
    */
   tenantId?: string;
   /** Override the in-app notification's list key (default: tricognita:notifications:admin) */
@@ -71,8 +64,6 @@ export interface NotifyPayload {
   emailHtml?: string;
 }
 
-// Canonical key names — exported so the reader (/api/notifications) and any
-// future cleanup job use the same strings.
 export const ADMIN_NOTIF_KEY = "tricognita:notifications:admin";
 export function tenantNotifKey(tenantId: string): string {
   return `tricognita:notifications:tenant:${tenantId}`;
@@ -89,83 +80,418 @@ export interface EmailLog {
   timestamp: string;
 }
 
+export type EmailResult = { ok: true } | { ok: false; reason: "not_configured" | "send_failed" };
+export type NotifyTransportKind = "test-sink" | "webhook" | "resend" | "smtp" | "ses" | "unconfigured";
+export type EnvMap = Record<string, string | undefined>;
+
+export interface CapturedEmail {
+  from: string;
+  to: string[];
+  subject: string;
+  text: string;
+  sentAt: string;
+}
+
+export interface SendPlainEmailInput {
+  from: string;
+  to: string[];
+  subject: string;
+  text: string;
+  timeoutMs?: number;
+  env?: EnvMap;
+}
+
+// ── Test mail sink (in-memory + optional JSONL capture) ────────────────────────
+
+const MAX_CAPTURED_EMAILS = 500;
+const _capturedEmails: CapturedEmail[] = [];
+
+export function getCapturedEmails(): CapturedEmail[] {
+  return _capturedEmails.map((m) => ({ ...m, to: [...m.to] }));
+}
+
+export function clearCapturedEmails(): void {
+  _capturedEmails.length = 0;
+}
+
 // ── Redis client (lazy singleton) ─────────────────────────────────────────────
 
 let _redis: Redis | null = null;
 function getRedis(): Redis | null {
   if (_redis) return _redis;
-  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+  const url = process.env.KV_REST_API_URL;
+  const token = process.env.KV_REST_API_TOKEN;
   if (!url || !token) return null;
   _redis = new Redis({ url, token });
   return _redis;
-}
-
-// ── AWS SES client (lazy singleton) ───────────────────────────────────────────
-
-let _ses: SESClient | null = null;
-function getSES(): SESClient | null {
-  if (_ses) return _ses;
-  const accessKeyId = process.env.AWS_ACCESS_KEY_ID;
-  const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY;
-  if (!accessKeyId || !secretAccessKey) return null;
-  _ses = new SESClient({
-    region: process.env.AWS_REGION || "us-east-1",
-    credentials: { accessKeyId, secretAccessKey },
-  });
-  return _ses;
-}
-
-function routeEmail(type: NotifyType): string {
-  const SYSTEM_EVENTS = new Set([
-    "scan_complete", "critical_finding", "action_approved", "action_rejected",
-    "jit_approved", "jit_rejected", "jit_requested", "healing_mode",
-    "api_key_created", "incident", "info"
-  ]);
-  
-  if (SYSTEM_EVENTS.has(type)) {
-    return "alerts@tricognita.com";
-  }
-  return "info@tricognita.com";
 }
 
 async function logEmail(redis: Redis | null, log: EmailLog) {
   if (!redis) return;
   try {
     await redis.lpush("tricognita:email:logs", JSON.stringify(log));
-    await redis.ltrim("tricognita:email:logs", 0, 499); // keep latest 500 emails
+    await redis.ltrim("tricognita:email:logs", 0, 499);
   } catch (err) {
-    console.error("[notify] Failed to persist email log:", err);
+    console.error("[notify] Failed to record email log:", err);
   }
 }
 
-// ── Single transactional email with a typed, secret-free result (invitations) ─────────────────────────────
+// ── Environment & address resolution ──────────────────────────────────────────
 
-export type EmailResult = { ok: true } | { ok: false; reason: "not_configured" | "send_failed" };
+function resolveAlertEmail(env: EnvMap = process.env): string {
+  return (env.ALERT_TO_EMAIL || env.NOTIFY_ALERT_EMAIL || "alerts@tricognita.com").trim();
+}
+
+function resolveSupportEmail(env: EnvMap = process.env): string {
+  return (env.SUPPORT_EMAIL || env.CONTACT_TO_EMAIL || "support@tricognita.com").trim();
+}
+
+function routeEmail(type: NotifyType, env: EnvMap = process.env): string {
+  if (
+    type === "critical_finding" ||
+    type === "jit_requested" ||
+    type === "healing_mode" ||
+    type === "scan_complete"
+  ) {
+    return (env.NOTIFY_ALERTS_FROM_EMAIL || env.NOTIFY_FROM_EMAIL || "alerts@tricognita.com").trim();
+  }
+  return (env.NOTIFY_FROM_EMAIL || env.INVITE_FROM_EMAIL || "info@tricognita.com").trim();
+}
+
+function notifyLink(pathname: string, env: EnvMap = process.env): string {
+  const clean = pathname.startsWith("/") ? pathname : `/${pathname}`;
+  const base = resolveAppBaseUrl(env);
+  return base.ok ? `${base.url}${clean}` : clean;
+}
+
+function isHttpUrl(raw: string | undefined): raw is string {
+  if (!raw?.trim()) return false;
+  try {
+    const u = new URL(raw.trim());
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function parseSmtpConfig(env: EnvMap): {
+  host: string;
+  port: number;
+  secure: boolean;
+  user?: string;
+  pass?: string;
+} | null {
+  const rawUrl = env.NOTIFY_SMTP_URL?.trim();
+  if (rawUrl) {
+    try {
+      const u = new URL(rawUrl);
+      if (u.protocol !== "smtp:" && u.protocol !== "smtps:") return null;
+      if (!u.hostname) return null;
+      const secure = u.protocol === "smtps:";
+      const port = u.port ? Number(u.port) : secure ? 465 : 587;
+      if (!Number.isFinite(port) || port <= 0) return null;
+      return {
+        host: u.hostname,
+        port,
+        secure,
+        user: u.username ? decodeURIComponent(u.username) : undefined,
+        pass: u.password ? decodeURIComponent(u.password) : undefined,
+      };
+    } catch {
+      return null;
+    }
+  }
+  const host = env.SMTP_HOST?.trim();
+  if (!host) return null;
+  const secure = env.SMTP_SECURE === "true";
+  const parsedPort = env.SMTP_PORT ? Number(env.SMTP_PORT) : secure ? 465 : 587;
+  const port = Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : 587;
+  return {
+    host,
+    port,
+    secure,
+    user: env.SMTP_USER?.trim() || undefined,
+    pass: env.SMTP_PASS || undefined,
+  };
+}
+
+export function resolveNotifyTransport(env: EnvMap = process.env): NotifyTransportKind {
+  const explicit = (env.NOTIFY_TRANSPORT || "").trim().toLowerCase();
+  if (explicit === "test-sink" || explicit === "sink" || explicit === "memory") return "test-sink";
+  if (explicit === "webhook") return "webhook";
+  if (explicit === "resend") return "resend";
+  if (explicit === "smtp") return "smtp";
+  if (explicit === "ses") return "ses";
+  if (env.NOTIFY_TEST_SINK_PATH?.trim()) return "test-sink";
+  if (env.NOTIFY_WEBHOOK_URL?.trim()) return "webhook";
+  if (env.RESEND_API_KEY?.trim()) return "resend";
+  if (env.SMTP_HOST?.trim() || env.NOTIFY_SMTP_URL?.trim()) return "smtp";
+  if (env.AWS_ACCESS_KEY_ID && env.AWS_SECRET_ACCESS_KEY) return "ses";
+  return "unconfigured";
+}
+
+export function checkNotificationTransport(env: EnvMap = process.env): {
+  configured: boolean;
+  transport: NotifyTransportKind;
+  details?: string;
+  error?: string;
+} {
+  const transport = resolveNotifyTransport(env);
+  switch (transport) {
+    case "test-sink":
+      return {
+        configured: true,
+        transport,
+        details: env.NOTIFY_TEST_SINK_PATH?.trim()
+          ? "Test mail sink configured (memory + JSONL)"
+          : "Test mail sink configured (in-memory)",
+      };
+    case "webhook":
+      return isHttpUrl(env.NOTIFY_WEBHOOK_URL)
+        ? { configured: true, transport, details: "Webhook notification transport configured" }
+        : { configured: false, transport, error: "NOTIFY_WEBHOOK_URL is missing or invalid" };
+    case "resend":
+      return env.RESEND_API_KEY?.trim()
+        ? { configured: true, transport, details: "Resend email transport configured" }
+        : { configured: false, transport, error: "RESEND_API_KEY is missing" };
+    case "smtp":
+      return parseSmtpConfig(env)
+        ? { configured: true, transport, details: "SMTP email transport configured" }
+        : { configured: false, transport, error: "SMTP_HOST or NOTIFY_SMTP_URL is missing or invalid" };
+    case "ses":
+      return env.AWS_ACCESS_KEY_ID && env.AWS_SECRET_ACCESS_KEY
+        ? { configured: true, transport, details: "AWS SES transport configured" }
+        : { configured: false, transport, error: "AWS SES credentials missing" };
+    default:
+      return {
+        configured: false,
+        transport: "unconfigured",
+        error: "Email transport not configured",
+      };
+  }
+}
+
+// ── Pluggable transport senders ───────────────────────────────────────────────
+
+async function sendViaTestSink(o: SendPlainEmailInput, env: EnvMap): Promise<EmailResult> {
+  const entry: CapturedEmail = {
+    from: o.from,
+    to: [...o.to],
+    subject: o.subject,
+    text: o.text,
+    sentAt: new Date().toISOString(),
+  };
+  if (_capturedEmails.length >= MAX_CAPTURED_EMAILS) _capturedEmails.shift();
+  _capturedEmails.push(entry);
+
+  const sinkPath = env.NOTIFY_TEST_SINK_PATH?.trim();
+  if (sinkPath) {
+    await mkdir(path.dirname(sinkPath), { recursive: true });
+    await appendFile(sinkPath, `${JSON.stringify(entry)}\n`, "utf8");
+  }
+  return { ok: true };
+}
+
+async function sendViaWebhook(o: SendPlainEmailInput, env: EnvMap): Promise<EmailResult> {
+  const url = env.NOTIFY_WEBHOOK_URL?.trim();
+  if (!isHttpUrl(url)) return { ok: false, reason: "not_configured" };
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (env.NOTIFY_WEBHOOK_TOKEN?.trim()) {
+    headers.authorization = `Bearer ${env.NOTIFY_WEBHOOK_TOKEN.trim()}`;
+  }
+  const res = await fetch(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      from: o.from,
+      to: o.to,
+      subject: o.subject,
+      text: o.text,
+      sentAt: new Date().toISOString(),
+    }),
+    signal: AbortSignal.timeout(o.timeoutMs ?? 8000),
+  });
+  return res.ok ? { ok: true } : { ok: false, reason: "send_failed" };
+}
+
+async function sendViaResend(o: SendPlainEmailInput, env: EnvMap): Promise<EmailResult> {
+  const key = env.RESEND_API_KEY?.trim();
+  if (!key) return { ok: false, reason: "not_configured" };
+  const endpoint = isHttpUrl(env.RESEND_API_URL) ? env.RESEND_API_URL.trim() : "https://api.resend.com/emails";
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${key}`,
+    },
+    body: JSON.stringify({
+      from: o.from,
+      to: o.to,
+      subject: o.subject,
+      text: o.text,
+    }),
+    signal: AbortSignal.timeout(o.timeoutMs ?? 8000),
+  });
+  return res.ok ? { ok: true } : { ok: false, reason: "send_failed" };
+}
+
+function sanitizeSmtpHeader(v: string): string {
+  return v.replace(/[\r\n]+/g, " ").trim();
+}
+
+function sendViaSmtp(o: SendPlainEmailInput, env: EnvMap): Promise<EmailResult> {
+  const cfg = parseSmtpConfig(env);
+  if (!cfg) return Promise.resolve({ ok: false, reason: "not_configured" });
+
+  return new Promise<EmailResult>((resolve) => {
+    const timeoutMs = o.timeoutMs ?? 8000;
+    let settled = false;
+    const done = (result: EmailResult, socket?: net.Socket) => {
+      if (settled) return;
+      settled = true;
+      socket?.destroy();
+      resolve(result);
+    };
+
+    const socket: net.Socket = cfg.secure
+      ? tls.connect({ host: cfg.host, port: cfg.port, servername: cfg.host })
+      : net.connect({ host: cfg.host, port: cfg.port });
+
+    socket.setTimeout(timeoutMs, () => done({ ok: false, reason: "send_failed" }, socket));
+    socket.on("error", () => done({ ok: false, reason: "send_failed" }, socket));
+
+    let buffer = "";
+    const waiters: Array<(res: { code: number; lines: string[] }) => void> = [];
+    let currentLines: string[] = [];
+
+    const readReply = () =>
+      new Promise<{ code: number; lines: string[] }>((resWait) => {
+        waiters.push(resWait);
+      });
+
+    socket.on("data", (chunk: Buffer) => {
+      buffer += chunk.toString("utf8");
+      while (true) {
+        const idx = buffer.indexOf("\n");
+        if (idx === -1) break;
+        const raw = buffer.slice(0, idx).replace(/\r$/, "");
+        buffer = buffer.slice(idx + 1);
+        currentLines.push(raw);
+        if (/^\d{3} /.test(raw) || /^\d{3}$/.test(raw)) {
+          const code = Number(raw.slice(0, 3));
+          const lines = currentLines;
+          currentLines = [];
+          const w = waiters.shift();
+          w?.({ code, lines });
+        }
+      }
+    });
+
+    const cmd = async (line: string, expectPrefix: number) => {
+      socket.write(`${line}\r\n`);
+      const reply = await readReply();
+      if (Math.floor(reply.code / 100) !== expectPrefix) {
+        throw new Error(`smtp_unexpected_${reply.code}`);
+      }
+      return reply;
+    };
+
+    void (async () => {
+      try {
+        const greet = await readReply();
+        if (Math.floor(greet.code / 100) !== 2) throw new Error("smtp_greeting");
+        await cmd("EHLO tricognita.local", 2);
+        if (cfg.user && cfg.pass !== undefined) {
+          const token = Buffer.from(`\u0000${cfg.user}\u0000${cfg.pass}`, "utf8").toString("base64");
+          await cmd(`AUTH PLAIN ${token}`, 2);
+        }
+        await cmd(`MAIL FROM:<${sanitizeSmtpHeader(o.from)}>`, 2);
+        for (const recipient of o.to) {
+          await cmd(`RCPT TO:<${sanitizeSmtpHeader(recipient)}>`, 2);
+        }
+        await cmd("DATA", 3);
+        const bodyLines = o.text
+          .replace(/\r?\n/g, "\r\n")
+          .split("\r\n")
+          .map((line) => (line.startsWith(".") ? `.${line}` : line))
+          .join("\r\n");
+        const message = [
+          `From: ${sanitizeSmtpHeader(o.from)}`,
+          `To: ${o.to.map(sanitizeSmtpHeader).join(", ")}`,
+          `Subject: ${sanitizeSmtpHeader(o.subject)}`,
+          "MIME-Version: 1.0",
+          "Content-Type: text/plain; charset=utf-8",
+          "",
+          bodyLines,
+          ".",
+        ].join("\r\n");
+        await cmd(message, 2);
+        socket.write("QUIT\r\n");
+        done({ ok: true }, socket);
+      } catch {
+        done({ ok: false, reason: "send_failed" }, socket);
+      }
+    })();
+  });
+}
+
+async function sendViaSes(o: SendPlainEmailInput, env: EnvMap): Promise<EmailResult> {
+  const accessKeyId = env.AWS_ACCESS_KEY_ID;
+  const secretAccessKey = env.AWS_SECRET_ACCESS_KEY;
+  if (!accessKeyId || !secretAccessKey) return { ok: false, reason: "not_configured" };
+  const { SESClient, SendEmailCommand } = await import("@aws-sdk/client-ses");
+  const ses = new SESClient({
+    region: env.AWS_REGION || "us-east-1",
+    credentials: { accessKeyId, secretAccessKey },
+    ...(env.SES_ENDPOINT ? { endpoint: env.SES_ENDPOINT } : {}),
+  });
+  await ses.send(
+    new SendEmailCommand({
+      Source: o.from,
+      Destination: { ToAddresses: o.to },
+      Message: {
+        Subject: { Data: o.subject, Charset: "UTF-8" },
+        Body: { Text: { Data: o.text, Charset: "UTF-8" } },
+      },
+    }),
+    { abortSignal: AbortSignal.timeout(o.timeoutMs ?? 8000) },
+  );
+  return { ok: true };
+}
 
 /**
  * One bounded attempt (no retry loop, so a request never waits on mail) that reports what happened as a closed set of
  * reasons. The provider's own error text is logged server-side and never returned: it can carry account details.
  */
-export async function sendPlainEmail(o: { from: string; to: string[]; subject: string; text: string; timeoutMs?: number }): Promise<EmailResult> {
-  const ses = getSES();
-  if (!ses) {
+export async function sendPlainEmail(o: SendPlainEmailInput): Promise<EmailResult> {
+  const env = o.env ?? process.env;
+  const transport = resolveNotifyTransport(env);
+  if (transport === "unconfigured") {
     console.warn(JSON.stringify({ ts: new Date().toISOString(), level: "warn", msg: "email_not_configured", subject: o.subject }));
     return { ok: false, reason: "not_configured" };
   }
   try {
-    await ses.send(
-      new SendEmailCommand({
-        Source: o.from,
-        Destination: { ToAddresses: o.to },
-        Message: { Subject: { Data: o.subject, Charset: "UTF-8" }, Body: { Text: { Data: o.text, Charset: "UTF-8" } } },
-      }),
-      { abortSignal: AbortSignal.timeout(o.timeoutMs ?? 6_000) },
-    );
-    return { ok: true };
+    switch (transport) {
+      case "test-sink":
+        return await sendViaTestSink(o, env);
+      case "webhook":
+        return await sendViaWebhook(o, env);
+      case "resend":
+        return await sendViaResend(o, env);
+      case "smtp":
+        return await sendViaSmtp(o, env);
+      case "ses":
+        return await sendViaSes(o, env);
+      default:
+        return { ok: false, reason: "not_configured" };
+    }
   } catch (err) {
     console.error(JSON.stringify({
-      ts: new Date().toISOString(), level: "error", msg: "email_send_failed", subject: o.subject,
+      ts: new Date().toISOString(),
+      level: "error",
+      msg: "email_send_failed",
+      transport,
+      subject: o.subject,
       error: err instanceof Error ? err.name : "unknown",
     }));
     return { ok: false, reason: "send_failed" };
@@ -175,7 +501,7 @@ export async function sendPlainEmail(o: { from: string; to: string[]; subject: s
 // ── Main dispatcher ───────────────────────────────────────────────────────────
 
 export async function notify(payload: NotifyPayload): Promise<void> {
-  const { type, title, body, tenantId, listKey, emailTo, emailSubject, emailText, emailHtml } = payload;
+  const { type, title, body, tenantId, listKey, emailTo, emailSubject, emailText } = payload;
 
   const event = {
     id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
@@ -190,26 +516,18 @@ export async function notify(payload: NotifyPayload): Promise<void> {
   const redis = getRedis();
 
   // ── 1. In-app notification (Redis) ─────────────────────────────────────────
-  // Tenant-scoped writes go to BOTH the tenant key (so non-ADMIN users of
-  // that tenant see them) AND the admin key (so platform ADMINs see every
-  // tenant's events from one place). Untenanted events (lead/contact form,
-  // etc.) go to the admin key only.
   try {
     if (redis) {
-      const payload = JSON.stringify(event);
-      // If the caller pinned a specific key, honor it (legacy path).
+      const encoded = JSON.stringify(event);
       if (listKey) {
-        await redis.lpush(listKey, payload);
+        await redis.lpush(listKey, encoded);
         await redis.ltrim(listKey, 0, 199);
       } else {
-        // Always write to admin key for cross-tenant ADMIN visibility.
-        await redis.lpush(ADMIN_NOTIF_KEY, payload);
+        await redis.lpush(ADMIN_NOTIF_KEY, encoded);
         await redis.ltrim(ADMIN_NOTIF_KEY, 0, 199);
-        // Also write to tenant-scoped key when tenant context is known —
-        // this is the leg that closes G1.
         if (tenantId) {
           const tKey = tenantNotifKey(tenantId);
-          await redis.lpush(tKey, payload);
+          await redis.lpush(tKey, encoded);
           await redis.ltrim(tKey, 0, 199);
         }
       }
@@ -218,61 +536,39 @@ export async function notify(payload: NotifyPayload): Promise<void> {
     console.error("[notify] Redis push failed:", err);
   }
 
-  // ── 2. Email via AWS SES with Retries & Fallback ───────────────────────────
+  // ── 2. Pluggable Email with Bounded Retries ────────────────────────────────
   if (emailTo && emailTo.length > 0 && emailSubject) {
-    const ses = getSES();
-    let fromEmail = routeEmail(type);
-    
-    if (ses) {
+    const transport = resolveNotifyTransport(process.env);
+    let fromEmail = routeEmail(type, process.env);
+
+    if (transport !== "unconfigured") {
       let attempts = 0;
       let success = false;
-      let lastError = "";
+      let lastReason: string | undefined;
 
       while (attempts < 3 && !success) {
         attempts++;
-        try {
-          await ses.send(new SendEmailCommand({
-            Source: fromEmail,
-            Destination: { ToAddresses: emailTo },
-            Message: {
-              Subject: { Data: emailSubject, Charset: "UTF-8" },
-              Body: {
-                Text: { Data: emailText || body, Charset: "UTF-8" },
-                ...(emailHtml ? { Html: { Data: emailHtml, Charset: "UTF-8" } } : {}),
-              },
-            },
-          }));
+        const result = await sendPlainEmail({
+          from: fromEmail,
+          to: emailTo,
+          subject: emailSubject,
+          text: emailText ?? body,
+        });
+        if (result.ok) {
           success = true;
-        } catch (err) {
-          lastError = err instanceof Error ? err.message : String(err);
-          console.error(`[notify] SES email failed (attempt ${attempts}):`, lastError);
-          
-          // If we fail on info@ and this is the last attempt, fallback to alerts@ if it's a critical system error.
-          // Since system events already use alerts@, this fallback is mostly for ensuring delivery.
-          if (attempts === 3 && fromEmail === "info@tricognita.com") {
-            fromEmail = "alerts@tricognita.com";
-            // One final Hail Mary attempt
-            try {
-              await ses.send(new SendEmailCommand({
-                Source: fromEmail,
-                Destination: { ToAddresses: emailTo },
-                Message: {
-                  Subject: { Data: `[FALLBACK] ${emailSubject}`, Charset: "UTF-8" },
-                  Body: { Text: { Data: emailText || body, Charset: "UTF-8" } },
-                },
-              }));
-              success = true;
-            } catch (fallbackErr) {
-              lastError = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
-            }
-          } else {
-            // Exponential backoff: 500ms, 1000ms
-            await new Promise(res => setTimeout(res, attempts * 500));
+          break;
+        }
+        lastReason = result.reason;
+        if (result.reason === "not_configured") break;
+        if (attempts < 3) {
+          const defaultAlertsFrom = routeEmail("critical_finding", process.env);
+          if (attempts === 2 && fromEmail !== defaultAlertsFrom) {
+            fromEmail = defaultAlertsFrom;
           }
+          await new Promise((res) => setTimeout(res, attempts * 500));
         }
       }
 
-      // Log the result to Redis for tracking
       await logEmail(redis, {
         id: `email_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         type,
@@ -280,129 +576,120 @@ export async function notify(payload: NotifyPayload): Promise<void> {
         to_email: emailTo.join(", "),
         subject: emailSubject,
         status: success ? "sent" : "failed",
-        error: success ? undefined : lastError,
+        error: success ? undefined : lastReason,
         timestamp: new Date().toISOString(),
       });
 
-      if (!success) {
-        // Emit critical alert into notification center about email pipeline failure
+      if (!success && type !== "incident") {
         await notify({
           type: "incident",
-          title: "Email Dispatch Failed",
-          body: `Failed to send email to ${emailTo[0]} after 3 attempts. Error: ${lastError}`,
+          title: "Email Delivery Pipeline Warning",
+          body: `Failed to deliver email "${emailSubject}" via ${transport} after ${attempts} attempts.`,
         });
       }
-
     } else {
       console.warn(
-        `[notify] AWS SES not configured. Email NOT sent.\n` +
-        `  To: ${emailTo.join(", ")}\n` +
-        `  Subject: ${emailSubject}`
+        `[notify] Email transport not configured. Email NOT sent.\n` +
+        `  From: ${fromEmail} -> To: ${emailTo.join(", ")}\n` +
+        `  Subject: ${emailSubject}`,
       );
     }
   }
 }
 
-// ── Convenience helpers ───────────────────────────────────────────────────────
-
-const ADMIN_EMAIL = "alerts@tricognita.com";
+// ── Convenience helpers for each event type ───────────────────────────────────
 
 export const notifyNewUser = (name: string, email: string, role: string) =>
   notify({
     type: "new_user",
-    title: "New User Account Created",
-    body: `${name} (${email}) joined as ${role}`,
-    emailTo: [ADMIN_EMAIL],
-    emailSubject: `[Tricognita] New User: ${name}`,
-    emailText: `A new user account has been created on Tricognita.\n\nName: ${name}\nEmail: ${email}\nRole: ${role}\nTime: ${new Date().toUTCString()}`,
+    title: "New User Registered",
+    body: `${name} (${email}) joined as ${role}.`,
+    emailTo: [resolveAlertEmail()],
+    emailSubject: `[Tricognita] New User: ${name} (${role})`,
+    emailText: `A new user registered on Tricognita Cloud:\n\nName: ${name}\nEmail: ${email}\nRole: ${role}\nTime: ${new Date().toUTCString()}`,
   });
 
 export const notifyUserInvited = (name: string, email: string, role: string, invitedByEmail: string) =>
   notify({
     type: "new_user",
     title: "Team Member Invited",
-    body: `${invitedByEmail} invited ${name} (${email}) as ${role}`,
-    emailTo: [ADMIN_EMAIL, email], // notify admin AND the invited user
-    emailSubject: `[Tricognita] You've been invited to Tricognita`,
-    emailText: `Hi ${name},\n\nYou have been invited to join Tricognita as a ${role}.\n\nPlease visit https://tricognita.com/login to set up your account.\n\nIf you have any questions, reply to this email.\n\nThe Tricognita Team`,
+    body: `${invitedByEmail} invited ${name} (${email}) as ${role}.`,
+    emailTo: [resolveAlertEmail(), email],
+    emailSubject: `[Tricognita] You've been invited to Tricognita Cloud`,
+    emailText: `Hi ${name},\n\nYou have been invited to join Tricognita as ${role}.\n\nPlease visit ${notifyLink("/login")} to sign in, or contact ${resolveSupportEmail()} if you need help.\n\nThe Tricognita Team`,
   });
 
 export const notifyContactForm = (name: string, email: string, company: string, message: string) =>
   notify({
     type: "new_contact",
-    title: "New Contact Form Submission",
-    body: `${name} from ${company} (${email}) sent a message`,
-    emailTo: [ADMIN_EMAIL],
-    emailSubject: `[Tricognita] New Contact: ${company}`,
-    emailText: `New contact form submission:\n\nName: ${name}\nEmail: ${email}\nCompany: ${company}\n\nMessage:\n${message}`,
+    title: `Contact Request from ${name}`,
+    body: `${company ? `${company} — ` : ""}${message.slice(0, 140)}`,
+    emailTo: [resolveSupportEmail()],
+    emailSubject: `[Tricognita] Contact Inquiry from ${name}${company ? ` (${company})` : ""}`,
+    emailText: `New contact form submission:\n\nName: ${name}\nEmail: ${email}\nCompany: ${company || "—"}\nTime: ${new Date().toUTCString()}\n\nMessage:\n${message}`,
   });
 
 export const notifyNewLead = (company: string, email: string, provider: string, size: string) =>
   notify({
     type: "new_lead",
-    title: "New Founding Access Application",
-    body: `${company} (${size} seats) applied — ${provider} — ${email}`,
-    emailTo: [ADMIN_EMAIL],
-    emailSubject: `[Tricognita] Founding Lead: ${company}`,
-    emailText: `New Founding Access application:\n\nCompany: ${company}\nEmail: ${email}\nCloud Provider: ${provider}\nTeam Size: ${size}\nTime: ${new Date().toUTCString()}\n\nReview the lead in the Admin Dashboard → Notifications.`,
+    title: `Access Request: ${company}`,
+    body: `${email} requested access (${provider}, ${size}).`,
+    emailTo: [resolveSupportEmail()],
+    emailSubject: `[Tricognita] Access Request — ${company} (${provider})`,
+    emailText: `New Commercial Access Request:\n\nCompany: ${company}\nEmail: ${email}\nCloud Provider: ${provider}\nEnvironment Size: ${size}\nTime: ${new Date().toUTCString()}\n\nView requests in Platform Admin -> Overview.`,
   });
-
-// All notification helpers below accept an optional trailing `tenantId`
-// parameter. When provided, the event is written to both the admin key AND
-// the per-tenant key so non-ADMIN users of that tenant see it via
-// /api/notifications. Untenanted calls (legacy) still flow to admin-only.
 
 export const notifyCriticalFinding = (title: string, resource: string, severity: string, riskScore: number, tenantId?: string) =>
   notify({
     type: "critical_finding",
-    title: `⚠ ${severity} Finding Detected`,
-    body: `${title} on ${resource} (Risk: ${riskScore})`,
+    title: `${severity} Finding Detected`,
+    body: `${title} on ${resource} (risk score ${riskScore}).`,
     tenantId,
-    emailTo: [ADMIN_EMAIL],
-    emailSubject: `[Tricognita ALERT] ${severity} Security Finding: ${title}`,
-    emailText: `A ${severity} severity security finding has been detected.\n\nFinding: ${title}\nResource: ${resource}\nRisk Score: ${riskScore}\nTime: ${new Date().toUTCString()}\n\nLog in to your dashboard immediately to review and remediate:\nhttps://tricognita.com/dashboard/findings`,
+    emailTo: [resolveAlertEmail()],
+    emailSubject: `[ALERT] ${severity} Finding: ${title}`,
+    emailText: `A ${severity} severity security finding has been detected.\n\nFinding: ${title}\nResource: ${resource}\nRisk Score: ${riskScore}\nTime: ${new Date().toUTCString()}\n\nReview in your dashboard:\n${notifyLink("/dashboard/findings")}`,
   });
 
 export const notifyActionApproved = (actionId: string, actionType: string, approvedBy: string, tenantId?: string) =>
   notify({
     type: "action_approved",
-    title: "Remediation Action Approved",
-    body: `${actionType} (${actionId}) approved by ${approvedBy}`,
+    title: "Remediation Approved",
+    body: `${actionType} (${actionId}) approved by ${approvedBy}.`,
     tenantId,
-    emailTo: [ADMIN_EMAIL],
-    emailSubject: `[Tricognita] Action Approved: ${actionType}`,
-    emailText: `A remediation action has been approved in Tricognita Cloud.\n\nAction ID: ${actionId}\nType: ${actionType}\nApproved By: ${approvedBy}\nTime: ${new Date().toUTCString()}`,
+    emailTo: [resolveAlertEmail()],
+    emailSubject: `[Tricognita] Remediation Approved: ${actionType}`,
+    emailText: `A remediation action was approved:\n\nAction: ${actionType}\nID: ${actionId}\nApproved By: ${approvedBy}\nTime: ${new Date().toUTCString()}`,
   });
 
 export const notifyActionRejected = (actionId: string, actionType: string, rejectedBy: string, tenantId?: string) =>
   notify({
     type: "action_rejected",
-    title: "Remediation Action Rejected",
-    body: `${actionType} (${actionId}) rejected by ${rejectedBy}`,
+    title: "Remediation Rejected",
+    body: `${actionType} (${actionId}) rejected by ${rejectedBy}.`,
     tenantId,
-    emailTo: [ADMIN_EMAIL],
-    emailSubject: `[Tricognita] Action Rejected: ${actionType}`,
-    emailText: `A remediation action has been rejected in Tricognita Cloud.\n\nAction ID: ${actionId}\nType: ${actionType}\nRejected By: ${rejectedBy}\nTime: ${new Date().toUTCString()}`,
+    emailTo: [resolveAlertEmail()],
+    emailSubject: `[Tricognita] Remediation Rejected: ${actionType}`,
+    emailText: `A remediation action was rejected:\n\nAction: ${actionType}\nID: ${actionId}\nRejected By: ${rejectedBy}\nTime: ${new Date().toUTCString()}`,
   });
 
 export const notifyJITRequested = (requester: string, resource: string, reason: string, tenantId?: string) =>
   notify({
     type: "jit_requested",
-    title: "JIT Access Request",
-    body: `${requester} requested access to ${resource}`,
+    title: "JIT Access Requested",
+    body: `${requester} requested elevated access to ${resource}.`,
     tenantId,
-    emailTo: [ADMIN_EMAIL],
-    emailSubject: `[Tricognita] JIT Access Requested by ${requester}`,
-    emailText: `A Zero-Trust JIT access request needs your approval.\n\nRequester: ${requester}\nResource: ${resource}\nReason: ${reason}\nTime: ${new Date().toUTCString()}\n\nReview and approve at:\nhttps://tricognita.com/dashboard/operations`,
+    emailTo: [resolveAlertEmail()],
+    emailSubject: `[JIT] Approval Needed: ${requester} -> ${resource}`,
+    emailText: `A Zero-Trust JIT access request needs your approval.\n\nRequester: ${requester}\nResource: ${resource}\nReason: ${reason}\nTime: ${new Date().toUTCString()}\n\nReview in your dashboard:\n${notifyLink("/dashboard/operations")}`,
   });
 
 export const notifyJITApproved = (requestId: string, approvedBy: string, requesterEmail?: string, tenantId?: string) =>
   notify({
     type: "jit_approved",
     title: "JIT Access Approved",
-    body: `Request ${requestId} approved by ${approvedBy}`,
+    body: `Request ${requestId} approved by ${approvedBy}.`,
     tenantId,
-    emailTo: requesterEmail ? [ADMIN_EMAIL, requesterEmail] : [ADMIN_EMAIL],
+    emailTo: requesterEmail ? [resolveAlertEmail(), requesterEmail] : [resolveAlertEmail()],
     emailSubject: `[Tricognita] Your JIT Access Request Was Approved`,
     emailText: `Your Zero-Trust JIT access request has been approved.\n\nRequest ID: ${requestId}\nApproved By: ${approvedBy}\nTime: ${new Date().toUTCString()}\n\nYour temporary access is now active. It will expire automatically per policy.`,
   });
@@ -411,33 +698,31 @@ export const notifyJITRejected = (requestId: string, rejectedBy: string, request
   notify({
     type: "jit_rejected",
     title: "JIT Access Rejected",
-    body: `Request ${requestId} rejected by ${rejectedBy}`,
+    body: `Request ${requestId} rejected by ${rejectedBy}.`,
     tenantId,
-    emailTo: requesterEmail ? [ADMIN_EMAIL, requesterEmail] : [ADMIN_EMAIL],
-    emailSubject: `[Tricognita] Your JIT Access Request Was Rejected`,
-    emailText: `Your Zero-Trust JIT access request has been rejected.\n\nRequest ID: ${requestId}\nRejected By: ${rejectedBy}\nTime: ${new Date().toUTCString()}\n\nIf you believe this is a mistake, please contact your administrator.`,
+    emailTo: requesterEmail ? [resolveAlertEmail(), requesterEmail] : [resolveAlertEmail()],
+    emailSubject: `[Tricognita] Your JIT Access Request Was Denied`,
+    emailText: `Your Zero-Trust JIT access request was rejected.\n\nRequest ID: ${requestId}\nRejected By: ${rejectedBy}\nTime: ${new Date().toUTCString()}`,
   });
 
 export const notifyHealingModeChange = (mode: string, changedBy: string, tenantId?: string) =>
   notify({
     type: "healing_mode",
-    title: "Remediation Mode Changed",
-    body: `Mode set to ${mode} by ${changedBy}`,
+    title: `Healing Mode Changed to ${mode}`,
+    body: `${changedBy} updated automated remediation mode to ${mode}.`,
     tenantId,
-    emailTo: [ADMIN_EMAIL],
-    emailSubject: `[Tricognita] Remediation Mode Changed to ${mode}`,
-    emailText: `The automated remediation mode in Tricognita Cloud has been changed.\n\nNew Mode: ${mode}\nChanged By: ${changedBy}\nTime: ${new Date().toUTCString()}\n\nIf this was unauthorized, please review your audit trail:\nhttps://tricognita.com/dashboard/admin/audit`,
+    emailTo: [resolveAlertEmail()],
+    emailSubject: `[SECURITY] ARIA Healing Mode Changed to ${mode}`,
+    emailText: `The automated remediation mode in Tricognita Cloud has been changed.\n\nNew Mode: ${mode}\nChanged By: ${changedBy}\nTime: ${new Date().toUTCString()}\n\nReview your audit trail:\n${notifyLink("/dashboard/admin/audit")}`,
   });
 
 export const notifyScanComplete = (accountId: string, findingsCount: number, criticalCount: number, tenantId?: string) =>
   notify({
     type: "scan_complete",
     title: "Cloud Scan Complete",
-    body: `${accountId}: ${findingsCount} findings (${criticalCount} critical)`,
+    body: `${findingsCount} finding${findingsCount === 1 ? "" : "s"} (${criticalCount} critical) on ${accountId}.`,
     tenantId,
-    emailTo: criticalCount > 0 ? [ADMIN_EMAIL] : [],
-    emailSubject: criticalCount > 0
-      ? `[Tricognita ALERT] Scan Complete — ${criticalCount} Critical Findings`
-      : `[Tricognita] Scan Complete`,
-    emailText: `Your cloud security scan has completed.\n\nAccount: ${accountId}\nTotal Findings: ${findingsCount}\nCritical Findings: ${criticalCount}\nTime: ${new Date().toUTCString()}\n\nView results:\nhttps://tricognita.com/dashboard/findings`,
+    emailTo: criticalCount > 0 ? [resolveAlertEmail()] : [],
+    emailSubject: `[Tricognita] Scan Complete — ${criticalCount} Critical Finding${criticalCount === 1 ? "" : "s"}`,
+    emailText: `Your cloud security scan has completed.\n\nAccount: ${accountId}\nTotal Findings: ${findingsCount}\nCritical Findings: ${criticalCount}\nTime: ${new Date().toUTCString()}\n\nView results:\n${notifyLink("/dashboard/findings")}`,
   });

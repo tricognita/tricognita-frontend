@@ -28,6 +28,31 @@ test("a control under exception keeps its findings as EXCEPTION", () => {
   assert.equal(f.status, "EXCEPTION");
 });
 
+test("API-supplied remediation text and https reference URL hydrate without fabricating steps or unsafe links", () => {
+  const [withGuidance] = mapControlFindings(
+    [{
+      id: "f-guided",
+      controlId: "TC-DATA-02",
+      resource: { id: "r-1", label: "bucket-a" },
+      remediation_text: "Enable S3 Block Public Access at the bucket level.",
+      remediation_url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html",
+    }],
+    [control],
+  );
+  assert.equal(withGuidance.remediationText, "Enable S3 Block Public Access at the bucket level.");
+  assert.equal(
+    withGuidance.remediationUrl,
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html",
+  );
+  assert.deepEqual(withGuidance.remediationSteps, [{ order: 1, instruction: "Enable S3 Block Public Access at the bucket level." }]);
+
+  const [unsafeLink] = mapControlFindings(
+    [{ id: "f-unsafe", controlId: "TC-DATA-02", resource: { id: "r-2" }, remediation_url: "javascript:alert(1)" }],
+    [control],
+  );
+  assert.equal(unsafeLink.remediationUrl, undefined, "non-https URLs are stripped");
+});
+
 test("AUD-25: the resource's account is found by its masked number, only when unambiguous", () => {
   const acct = (id: string, provider: string, masked: string) => ({ id, provider, accountIdMasked: masked }) as unknown as CloudAccount;
   const accounts = [acct("u1", "AZURE", "••••c26a"), acct("u2", "AWS", "••••c26a"), acct("u3", "AZURE", "••••9999")];

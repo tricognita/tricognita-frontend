@@ -116,7 +116,7 @@ export const ENGINEERING_PRINCIPLES = [
 /** How customer data is handled. Kept deliberately narrow: no residency claims. */
 export const DATA_HANDLING = [
   "The platform stores cloud configuration it reads, control results, findings, evidence records and an audit trail for your organisation.",
-  "Access on Azure uses a Reader service principal you create and can revoke at any time. Reader access reads resource configuration; we will walk you through exactly what is read.",
+  "Access on AWS uses a cross-account least-privilege role you create and can revoke at any time. Read-only permissions inspect resource configuration metadata rather than customer data; we will walk you through exactly what is read.",
   "Where data is stored and processed is set out in writing for each engagement.",
 ] as const;
 

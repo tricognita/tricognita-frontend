@@ -35,7 +35,7 @@ const STAGES: { name: string; people: string; software: string }[] = [
   {
     name: "Test",
     people: "We assess your cloud, scope penetration tests and explain what matters for your business.",
-    software: "On Azure, the platform checks your controls resource by resource from a Reader service principal.",
+    software: "On AWS, the software checks your controls resource by resource from a cross-account least-privilege role.",
   },
   {
     name: "Fix",
@@ -186,7 +186,7 @@ export default function HomePage() {
           <>
             <p className="text-lg text-fg">{PRODUCT_DESCRIPTOR}.</p>
             <p>
-              A {PRODUCT_CATEGORY.toLowerCase()} platform that checks your Azure security controls, tracks the changes
+              A {PRODUCT_CATEGORY.toLowerCase()} platform that checks your AWS security controls, tracks the changes
               your engineers make after a named person approves them, re-runs the same check to verify each fix, and
               keeps a signed record of each step. The platform does not change your cloud.
             </p>
@@ -322,7 +322,7 @@ export default function HomePage() {
           <div className="rounded-2xl border border-hair bg-surface p-6">
             <h3 className="text-base font-semibold text-fg">Access boundaries</h3>
             <p className="mt-2 text-sm leading-relaxed text-muted">
-              Checking uses read-only access (a Reader service principal on Azure) that you can remove at any time.
+              Checking uses scoped read-only access (a cross-account least-privilege role on AWS) that you can remove at any time.
               The platform is not given write access.
             </p>
           </div>

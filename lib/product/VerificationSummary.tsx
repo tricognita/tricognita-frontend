@@ -114,7 +114,7 @@ export function VerificationSummary({ runs }: { runs: VerificationRun[] }) {
               </>
             ) : (
               <span className="text-[var(--text-sm)] text-[var(--fg-muted)]">
-                Nothing running. Controls are re-checked on schedule.
+                No run in flight. Controls are checked on demand via Cloud accounts or Verify now.
               </span>
             )}
           </VStack>

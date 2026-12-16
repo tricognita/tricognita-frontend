@@ -36,16 +36,16 @@ import { controlPanel } from "@/lib/finding-control";
 import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
 
-// Points to "the steps below" only when steps are rendered below; the API does not supply any yet.
-function noFixCopy(automatedFixAvailable: boolean, hasSteps: boolean): string {
+function noFixCopy(automatedFixAvailable: boolean, hasSteps: boolean, hasGuidance: boolean): string {
   if (automatedFixAvailable) {
     return hasSteps
-      ? "No fix has been requested for this finding yet. The steps below apply it by hand in the meantime."
-      : "No fix has been requested for this finding yet. Request one on the control's page.";
+      ? "No fix has been requested for this finding yet. Follow the guidance below to remediate by hand, or request approval on the control page."
+      : "No fix has been requested for this finding yet. Request one on the control page or apply the target state below.";
   }
-  return hasSteps
-    ? "No automated fix exists for this control. Follow the steps below, or ask your Tricognita engineer."
-    : "No automated fix exists for this control. Ask your Tricognita engineer how to resolve it.";
+  if (hasSteps || hasGuidance) {
+    return "Customer-applied remediation: update the resource to match the target state below, then track & Verify now on the control page.";
+  }
+  return "No automated fix exists for this control. Apply the change in your cloud account and verify on the control page.";
 }
 
 /**
@@ -194,7 +194,11 @@ export function FindingDetailScreen({ findingId }: { findingId: string }) {
             ) : (
               <p className="text-[var(--text-xs)] text-[var(--fg-subtle)]">
                 {isOpen
-                  ? noFixCopy(automatedFixAvailable, f.remediationSteps.length > 0)
+                  ? noFixCopy(
+                      automatedFixAvailable,
+                      f.remediationSteps.length > 0,
+                      Boolean(f.remediationText ?? f.expected ?? c?.expectedState),
+                    )
                   : "No fix was recorded against this finding."}
               </p>
             )}
@@ -289,12 +293,47 @@ export function FindingDetailScreen({ findingId }: { findingId: string }) {
         title="How to fix it"
         description={
           f.remediationSteps.length > 0
-            ? "Apply these steps, then the control is checked again."
-            : "Once the change is made, the control is checked again."
+            ? "Apply these steps in your cloud account, then trigger Verify now on the control page."
+            : "Update the resource to the target state below, then record the fix and click Verify now on the control page."
         }
       >
         <VStack gap="sm">
           <RemediationSteps steps={f.remediationSteps} />
+          {(f.remediationText || f.expected || c?.expectedState || f.remediationUrl) && (
+            <Card>
+              <VStack gap="xs">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--fg-muted)]">
+                  Guidance &amp; verification workflow
+                </span>
+                {(f.remediationText || f.expected || c?.expectedState) && (
+                  <p className="text-[var(--text-sm)] text-[var(--fg)]">
+                    {f.remediationText ?? f.expected ?? c?.expectedState}
+                  </p>
+                )}
+                <p className="text-[var(--text-xs)] text-[var(--fg-muted)]">
+                  Once fixed in your AWS account, open the control page to record approval / notes and trigger an on-demand re-check (Verify now).
+                </p>
+                <HStack gap="md" className="pt-1 flex-wrap">
+                  <Link
+                    href={`/dashboard/controls/${encodeURIComponent(f.controlId)}`}
+                    className="text-[var(--text-xs)] font-medium text-[var(--fg)] underline"
+                  >
+                    Open control &amp; Verify now
+                  </Link>
+                  {f.remediationUrl && (
+                    <a
+                      href={f.remediationUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[var(--text-xs)] text-[var(--accent)] hover:underline"
+                    >
+                      Reference documentation &rarr;
+                    </a>
+                  )}
+                </HStack>
+              </VStack>
+            </Card>
+          )}
           {automatedFixAvailable && (
             <p className="text-[var(--text-xs)] text-[var(--fg-subtle)]">
               An automated fix exists for this control. It is requested on the control&rsquo;s page, needs a

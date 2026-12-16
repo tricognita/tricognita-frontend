@@ -3,11 +3,15 @@
 import { useEffect, useState } from "react";
 import { Button, Card, HStack, VStack } from "@/lib/ui";
 import {
+  AWS_COMMON_REGIONS,
+  buildAwsRegionsPayload,
   connectAccount,
   AWS_NOT_IN_BETA,
   awsConnectEnabled,
+  defaultConnectProvider,
   fetchAwsTrust,
   describeAssessment,
+  parseAwsRegionsInput,
   runAssessment,
   testConnection,
   visibleConnectProviders,
@@ -167,7 +171,9 @@ const ROLE_ARN = /^arn:aws:iam::\d{12}:role\/[\w+=,.@/-]+$/;
 const GUID = /^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$/;
 
 export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => void; onClose: () => void }) {
-  const [provider, setProvider] = useState<Provider>("azure");
+  const providers = visibleConnectProviders();
+  const awsEnabled = awsConnectEnabled();
+  const [provider, setProvider] = useState<Provider>(() => defaultConnectProvider(providers, awsEnabled));
   const [step, setStep] = useState<Step>({ kind: "idle" });
 
   // AWS
@@ -175,7 +181,10 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
   const [trustError, setTrustError] = useState<string | null>(null);
   const [label, setLabel] = useState("");
   const [roleArn, setRoleArn] = useState("");
-  const [region, setRegion] = useState("ap-south-1");
+  const [regionMode, setRegionMode] = useState<"all" | "selected">("all");
+  const [selectedRegions, setSelectedRegions] = useState<string[]>(["ap-south-1", "me-central-1"]);
+  const [customRegions, setCustomRegions] = useState("");
+  const [showIacSnippets, setShowIacSnippets] = useState(false);
   // Azure
   const [tenantId, setTenantId] = useState("");
   const [clientId, setClientId] = useState("");
@@ -186,8 +195,6 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
   const [gcpServiceAccountKey, setGcpServiceAccountKey] = useState("");
   // Tier 2 / Tier 3 declarative form state
   const [tierFields, setTierFields] = useState<Record<string, string>>({});
-  const providers = visibleConnectProviders();
-  const awsEnabled = awsConnectEnabled();
   const tierSpec = provider !== "aws" && provider !== "azure" && provider !== "gcp" ? TIER23_SPECS[provider] : null;
 
   useEffect(() => {
@@ -202,7 +209,9 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
   }, [provider, trust, trustError]);
 
   const busy = step.kind === "working";
-  const awsValid = label.trim() !== "" && ROLE_ARN.test(roleArn.trim()) && region.trim() !== "";
+  const resolvedAwsRegions = buildAwsRegionsPayload(regionMode, selectedRegions, customRegions);
+  const awsRegionsValid = regionMode === "all" || resolvedAwsRegions.length > 0;
+  const awsValid = label.trim() !== "" && ROLE_ARN.test(roleArn.trim()) && awsRegionsValid;
   const azureValid =
     label.trim() !== "" &&
     GUID.test(tenantId.trim()) &&
@@ -256,7 +265,7 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
               label: label.trim(),
               role_arn: roleArn.trim(),
               account_id: accountMatch?.[1],
-              regions: [region.trim()],
+              regions: resolvedAwsRegions,
             })
           : provider === "azure"
             ? await connectAccount({
@@ -367,9 +376,10 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
         {provider === "aws" ? (
           <VStack gap="sm">
             <p className="text-[var(--text-xs)] text-[var(--fg-muted)]">
-              Create a read-only IAM role in the account, attach the AWS managed policies{" "}
-              <code>SecurityAudit</code> and <code>ViewOnlyAccess</code>, and give it this trust policy. The
-              ExternalId is generated for your organisation and cannot be changed.
+              Deploy the read-only cross-account IAM role <code>TricognitaAuditRole</code> (from{" "}
+              <code>deploy/cloudformation/tricognita-client-role.yaml</code>, attaching AWS managed{" "}
+              <code>SecurityAudit</code> and <code>ViewOnlyAccess</code>) with the trust policy below. Your tenant{" "}
+              ExternalId prevents cross-tenant confusion.
             </p>
             {!trust && !trustError && (
               <p className="text-[var(--text-xs)] text-[var(--fg-muted)]">Loading the trust details…</p>
@@ -381,8 +391,7 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
             )}
             {trust && trust.platformPrincipalError === AWS_NOT_IN_BETA && (
               <p role="alert" className="text-[var(--text-xs)] text-[var(--fg)]">
-                Amazon Web Services is not part of this private beta. Connecting is disabled; connect an Azure
-                subscription instead.
+                Amazon Web Services is not enabled in this environment yet.
               </p>
             )}
             {trust && !trust.platformPrincipalArn && trust.platformPrincipalError !== AWS_NOT_IN_BETA && (
@@ -393,19 +402,123 @@ export function ConnectAccountPanel({ onChanged, onClose }: { onChanged: () => v
               </p>
             )}
             {trust && trust.platformPrincipalError !== AWS_NOT_IN_BETA && (
-              <pre
-                aria-label="Trust policy"
-                className="overflow-x-auto rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] p-2 text-[10px] text-[var(--fg)]"
-              >
-                {trustPolicy}
-              </pre>
+              <>
+                <pre
+                  aria-label="Trust policy"
+                  className="overflow-x-auto rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] p-2 text-[10px] text-[var(--fg)]"
+                >
+                  {trustPolicy}
+                </pre>
+                <div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setShowIacSnippets((v) => !v)}
+                  >
+                    {showIacSnippets ? "Hide CloudFormation / Terraform snippet" : "Show CloudFormation / Terraform snippet"}
+                  </Button>
+                  {showIacSnippets && (
+                    <pre
+                      aria-label="AWS role deployment snippet"
+                      className="mt-2 overflow-x-auto rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] p-2 text-[10px] text-[var(--fg)]"
+                    >{`# CloudFormation (deploy/cloudformation/tricognita-client-role.yaml)
+aws cloudformation deploy \\
+  --stack-name tricognita-audit-role \\
+  --template-file deploy/cloudformation/tricognita-client-role.yaml \\
+  --capabilities CAPABILITY_NAMED_IAM \\
+  --parameter-overrides \\
+    RoleName=TricognitaAuditRole \\
+    PlatformPrincipalArn=${trust.platformPrincipalArn ?? "<PLATFORM_PRINCIPAL_ARN>"} \\
+    ExternalId=${trust.externalId}
+
+# Terraform equivalent
+resource "aws_iam_role" "tricognita_audit" {
+  name = "TricognitaAuditRole"
+  assume_role_policy = jsonencode(${trustPolicy})
+}
+resource "aws_iam_role_policy_attachment" "security_audit" {
+  role       = aws_iam_role.tricognita_audit.name
+  policy_arn = "arn:aws:iam::aws:policy/SecurityAudit"
+}
+resource "aws_iam_role_policy_attachment" "view_only" {
+  role       = aws_iam_role.tricognita_audit.name
+  policy_arn = "arn:aws:iam::aws:policy/job-function/ViewOnlyAccess"
+}`}</pre>
+                  )}
+                </div>
+              </>
             )}
-            <Field label="Role ARN" hint="arn:aws:iam::<12-digit account>:role/<name>">
+            <Field label="Role ARN" hint="arn:aws:iam::<12-digit account>:role/TricognitaAuditRole">
               <input className={INPUT} value={roleArn} onChange={(e) => setRoleArn(e.target.value)} autoComplete="off" spellCheck={false} />
             </Field>
-            <Field label="Region" hint="The region Tricognita reads. One region per connection.">
-              <input className={INPUT} value={region} onChange={(e) => setRegion(e.target.value)} autoComplete="off" spellCheck={false} />
-            </Field>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[10px] uppercase tracking-wider text-[var(--fg-muted)]">Regions</span>
+              <HStack gap="xs" className="flex-wrap">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={regionMode === "all" ? "secondary" : "ghost"}
+                  onClick={() => setRegionMode("all")}
+                  disabled={busy}
+                >
+                  All enabled regions
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={regionMode === "selected" ? "secondary" : "ghost"}
+                  onClick={() => setRegionMode("selected")}
+                  disabled={busy}
+                >
+                  Selected regions
+                </Button>
+              </HStack>
+              {regionMode === "all" ? (
+                <span className="text-[10px] text-[var(--fg-subtle)]">
+                  Scans all enabled AWS regions in this account automatically (sends an empty region list).
+                </span>
+              ) : (
+                <VStack gap="xs">
+                  <div className="flex flex-wrap gap-1.5">
+                    {AWS_COMMON_REGIONS.map((r) => {
+                      const active = selectedRegions.includes(r.code);
+                      return (
+                        <button
+                          key={r.code}
+                          type="button"
+                          onClick={() =>
+                            setSelectedRegions((prev) =>
+                              prev.includes(r.code) ? prev.filter((x) => x !== r.code) : [...prev, r.code],
+                            )
+                          }
+                          className={`rounded-[var(--radius)] border px-2 py-1 text-[10px] transition-colors ${
+                            active
+                              ? "border-[var(--accent)] bg-[var(--surface-2)] text-[var(--fg)]"
+                              : "border-[var(--border)] bg-[var(--bg)] text-[var(--fg-muted)]"
+                          }`}
+                        >
+                          {r.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <Field
+                    label="Additional regions (comma-separated, optional)"
+                    hint={`Active selection: ${parseAwsRegionsInput(selectedRegions, customRegions).join(", ") || "select at least one region"}`}
+                  >
+                    <input
+                      className={INPUT}
+                      value={customRegions}
+                      onChange={(e) => setCustomRegions(e.target.value)}
+                      placeholder="e.g. ap-southeast-2, eu-north-1"
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                  </Field>
+                </VStack>
+              )}
+            </div>
           </VStack>
         ) : provider === "azure" ? (
           <VStack gap="sm">

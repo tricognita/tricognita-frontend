@@ -10,8 +10,12 @@ test("onboarding delegates credentials to the Azure-first product flow", () => {
   assert.match(page, /href="\/dashboard\/cloud-accounts"/);
   assert.doesNotMatch(page, /arn:aws|Security Admin|client_secret|will run|will email/i);
   const panel = read("app/dashboard/(product)/cloud-accounts/ConnectAccountPanel.tsx");
-  assert.match(panel, /useState<Provider>\("azure"\)/);
-  // AWS stays disabled unless the environment enables it (staging only); the API gate remains authoritative.
+  assert.doesNotMatch(panel, /useState<Provider>\("azure"\)/);
+  assert.match(panel, /defaultConnectProvider\(providers, awsEnabled\)/);
+  assert.doesNotMatch(panel, /One region per connection/);
+  assert.match(panel, /TricognitaAuditRole/);
+  assert.match(panel, /All enabled regions/);
+  // AWS stays disabled unless the environment enables it; the API gate remains authoritative.
   assert.match(panel, /disabled=\{busy \|\| \(p === "aws" && !awsEnabled\)\}/);
   assert.match(panel, /const awsEnabled = awsConnectEnabled\(\);/);
 });

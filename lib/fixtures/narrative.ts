@@ -181,7 +181,7 @@ export const FIXTURE_REPORTS: Report[] = [
     state: "READY",
     generatedAt: daysBefore(17),
     downloadUrl: "#",
-    formats: ["PDF", "CSV"],
+    formats: ["CSV", "JSON"],
     summary: { controlsVerified: 25, controlsFailing: 2, driftEvents: 1, remediations: 2 },
   },
   {
@@ -190,7 +190,7 @@ export const FIXTURE_REPORTS: Report[] = [
     periodStart: daysBefore(30),
     periodEnd: hoursBefore(3),
     state: "GENERATING",
-    formats: ["PDF"],
+    formats: ["CSV"],
   },
   {
     id: "rep-evidence-q3",

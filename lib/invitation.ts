@@ -41,7 +41,7 @@ export function resolveAppBaseUrl(env: Env): { ok: true; url: string } | { ok: f
   return { ok: true, url: u.origin };
 }
 
-export interface InviteInput { name: string; email: string; role: string; invitedBy: string }
+export interface InviteInput { name: string; email: string; role: string; invitedBy: string; setupToken?: string }
 export type SendEmail = (o: { from: string; to: string[]; subject: string; text: string }) => Promise<{ ok: true } | { ok: false; reason: "not_configured" | "send_failed" }>;
 
 export const INVITE_FROM = "info@tricognita.com";
@@ -49,16 +49,24 @@ export const INVITE_FROM = "info@tricognita.com";
 export async function deliverInvitation(input: InviteInput, deps: { env: Env; send: SendEmail }): Promise<InvitationOutcome> {
   const base = resolveAppBaseUrl(deps.env);
   if (!base.ok) return { status: "not_configured", reason: base.reason };
-  const link = `${base.url}/login`;
+  const from = deps.env.INVITE_FROM_EMAIL?.trim() || deps.env.NOTIFY_FROM_EMAIL?.trim() || INVITE_FROM;
+  const setupToken = input.setupToken?.trim();
+  const link = setupToken
+    ? `${base.url}/setup-password?token=${encodeURIComponent(setupToken)}`
+    : `${base.url}/login`;
+  const text = setupToken
+    ? `Hi ${input.name},\n\n${input.invitedBy} invited you to join Tricognita as ${input.role}.\n\n` +
+      `Set your password once to activate your account:\n${link}\n\n` +
+      `If you were not expecting this, you can ignore this message.`
+    : `Hi ${input.name},\n\n${input.invitedBy} invited you to join Tricognita as ${input.role}.\n\n` +
+      `Sign in at ${link}. Your administrator will give you a temporary password; you will be asked to choose your own.\n\n` +
+      `If you were not expecting this, you can ignore this message.`;
   try {
     const r = await deps.send({
-      from: INVITE_FROM,
+      from,
       to: [input.email],
       subject: "[Tricognita] You've been invited to Tricognita",
-      text:
-        `Hi ${input.name},\n\n${input.invitedBy} invited you to join Tricognita as ${input.role}.\n\n` +
-        `Sign in at ${link}. Your administrator will give you a temporary password; you will be asked to choose your own.\n\n` +
-        `If you were not expecting this, you can ignore this message.`,
+      text,
     });
     if (r.ok) return { status: "sent", link };
     return { status: r.reason === "not_configured" ? "not_configured" : "failed", reason: r.reason === "not_configured" ? "email_not_configured" : "email_send_failed", link };

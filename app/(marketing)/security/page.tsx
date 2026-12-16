@@ -160,10 +160,10 @@ export default function SecurityPage() {
         <div id="credentials" className="mt-4 rounded-2xl border border-hair bg-surface p-6 text-sm leading-relaxed text-muted">
           <h3 className="text-base font-semibold text-fg">Access and credentials</h3>
           <p className="mt-2">
-            Connection uses a service principal that you create and own. Read-only is not the same as no access:
-            Reader access reads the configuration of resources in the subscription, and we will walk you through exactly
-            what is read before you grant it. The permissions a services engagement uses are agreed in writing before it
-            starts.
+            Connection uses a cross-account least-privilege role that you create and own. Read-only is not the same
+            as no access: read-only permissions inspect the configuration of resources in your AWS account, and we
+            will walk you through exactly what is read before you grant it. The permissions a services engagement
+            uses are agreed in writing before it starts.
           </p>
         </div>
       </Section>

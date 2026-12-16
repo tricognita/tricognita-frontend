@@ -36,10 +36,21 @@ import type { CloudAccount, AccountConnection, CloudProvider } from "@/lib/domai
 const DOMAINS: ControlDomain[] = [
   "IDENTITY", "LOGGING", "STORAGE", "NETWORK", "ENCRYPTION", "ACCOUNT", "RESILIENCE",
 ];
-const FRAMEWORKS: FrameworkId[] = ["CIS_AWS", "SOC2", "ISO27001", "DPDP"];
+const FRAMEWORKS: FrameworkId[] = [
+  "CIS_AWS",
+  "CIS_AZURE",
+  "AWS_FSBP",
+  "MCSB",
+  "NIST",
+  "PCI_DSS",
+  "ISO27001",
+  "SOC2",
+  "DPDP",
+  "RBI",
+];
 const PROVIDERS: CloudProvider[] = [
   "AWS", "AZURE", "GCP", "KUBERNETES", "ORACLECLOUD", "ALIBABACLOUD",
-  "OPENSTACK", "GITHUB", "M365", "CLOUDFLARE", "OKTA", "VERCEL", "GOOGLEWORKSPACE",
+  "OPENSTACK", "GITHUB", "M365", "CLOUDFLARE", "OKTA", "VERCEL", "GOOGLEWORKSPACE", "UNKNOWN",
 ];
 const CONNECTIONS: AccountConnection[] = [
   "CONNECTING", "CONNECTED", "DISCONNECTED", "PERMISSION_FAILURE", "SCAN_FAILURE",
@@ -77,7 +88,7 @@ export function toControl(dto: ControlDTO): Control {
     domain: oneOf(dto.domain, DOMAINS, "ACCOUNT"),
     expectedState: dto.expectedState,
     severity: toSeverity(dto.severity),
-    provider: oneOf(dto.provider, PROVIDERS, "AWS"),
+    provider: oneOf(dto.provider, PROVIDERS, "UNKNOWN"),
     frameworkRefs: (dto.frameworkRefs ?? [])
       .filter((r) => (FRAMEWORKS as string[]).includes(r.framework))
       .map((r) => ({ framework: r.framework as FrameworkId, ref: r.ref })),
@@ -120,7 +131,7 @@ export function toResource(dto: ResourceDTO): Resource {
     label: dto.label,
     type: dto.type,
     service: dto.service,
-    provider: oneOf(dto.provider, PROVIDERS, "AWS"),
+    provider: oneOf(dto.provider, PROVIDERS, "UNKNOWN"),
     accountId: dto.accountId,
     regionLabel: dto.regionLabel,
     regionCode: dto.regionCode || undefined,
@@ -147,7 +158,7 @@ export function toCloudAccount(dto: CloudAccountDTO): CloudAccount {
   return {
     id: dto.id,
     alias: dto.alias,
-    provider: oneOf(dto.provider.toUpperCase(), PROVIDERS, "AWS"),
+    provider: oneOf(dto.provider.toUpperCase(), PROVIDERS, "UNKNOWN"),
     // The backend sends a masked identifier or nothing at all; the product
     // never receives the full account number, so there is nothing to mask here.
     accountIdMasked: dto.accountIdMasked || "••••",

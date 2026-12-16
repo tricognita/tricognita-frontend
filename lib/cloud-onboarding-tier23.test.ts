@@ -40,3 +40,29 @@ test("AWS is offered in the Connect form only when the environment enables it (t
   assert.equal(awsConnectEnabled(true), true);
   assert.equal(awsConnectEnabled(), process.env.NEXT_PUBLIC_ENABLE_AWS_PROVIDER === "true");
 });
+
+test("defaultConnectProvider prioritizes AWS when supported/enabled and falls back when AWS is disabled", async () => {
+  const { defaultConnectProvider, buildAwsRegionsPayload, servicePlaceholderForProvider, resolveScanCapabilityState } =
+    await import("./api/cloud-onboarding");
+
+  assert.equal(defaultConnectProvider(["aws", "azure"], true), "aws");
+  assert.equal(defaultConnectProvider(["azure", "aws"], true), "aws");
+  assert.equal(defaultConnectProvider(["aws", "azure"], false), "azure");
+
+  assert.deepEqual(buildAwsRegionsPayload("all", ["ap-south-1"], "us-east-1"), []);
+  assert.deepEqual(
+    buildAwsRegionsPayload("selected", ["ap-south-1", "me-central-1"], "eu-west-1, AP-SOUTH-1"),
+    ["ap-south-1", "me-central-1", "eu-west-1"],
+  );
+
+  assert.equal(servicePlaceholderForProvider(undefined), "All supported services for the selected account");
+  assert.match(servicePlaceholderForProvider("azure"), /entra, storage, keyvault/);
+  assert.match(servicePlaceholderForProvider("aws"), /iam, s3, ec2/);
+
+  assert.equal(resolveScanCapabilityState({ providerStatus: "available" }), "Supported");
+  assert.equal(resolveScanCapabilityState({ providerStatus: "beta" }), "Partially supported");
+  assert.equal(resolveScanCapabilityState({ providerStatus: "available", accountConnection: "PERMISSION_FAILURE" }), "Permission required");
+  assert.equal(resolveScanCapabilityState({ providerSupportedByEngine: false }), "Unsupported");
+  assert.equal(resolveScanCapabilityState({ enginesUnavailable: true }), "Temporarily unavailable");
+  assert.equal(resolveScanCapabilityState({ providerStatus: "not_validated" }), "Not assessed");
+});

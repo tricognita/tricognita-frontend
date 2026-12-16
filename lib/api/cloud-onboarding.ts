@@ -1,4 +1,5 @@
 import { NotImplementedError } from "@/lib/data/types";
+import { PROVIDER_READINESS, type CloudProvider, type ProviderReadiness } from "@/lib/domain";
 import { ApiError, apiDelete, apiGet, apiPost } from "./client";
 
 /**
@@ -72,6 +73,104 @@ export const TIER3_CONNECT_PROVIDERS: readonly Tier3Provider[] = ["github", "m36
  */
 export function awsConnectEnabled(flag = process.env.NEXT_PUBLIC_ENABLE_AWS_PROVIDER === "true"): boolean {
   return flag;
+}
+
+/**
+ * Derive initial Connect tab from runtime provider enablement & capability readiness
+ * (AWS first when supported and enabled, falling back cleanly when paused).
+ */
+export function defaultConnectProvider(
+  providers: readonly ConnectProvider[] = visibleConnectProviders(),
+  awsEnabled = awsConnectEnabled(),
+  readiness: Partial<Record<CloudProvider, ProviderReadiness>> = PROVIDER_READINESS,
+): ConnectProvider {
+  const isAvailable = (p: ConnectProvider) => (p === "aws" ? awsEnabled : true);
+  const rank = (p: ConnectProvider): number => {
+    const state = readiness[p.toUpperCase() as CloudProvider];
+    if (state === "SUPPORTED") return 0;
+    if (state === "IN_VALIDATION") return 1;
+    return 2;
+  };
+  const usable = providers.filter(isAvailable);
+  if (usable.length === 0) return providers[0] ?? "aws";
+  return [...usable].sort((a, b) => rank(a) - rank(b))[0]!;
+}
+
+export const AWS_COMMON_REGIONS = [
+  { code: "ap-south-1", label: "Mumbai (ap-south-1)" },
+  { code: "ap-south-2", label: "Hyderabad (ap-south-2)" },
+  { code: "me-central-1", label: "UAE (me-central-1)" },
+  { code: "me-south-1", label: "Bahrain (me-south-1)" },
+  { code: "us-east-1", label: "N. Virginia (us-east-1)" },
+  { code: "us-west-2", label: "Oregon (us-west-2)" },
+  { code: "eu-west-1", label: "Ireland (eu-west-1)" },
+  { code: "eu-central-1", label: "Frankfurt (eu-central-1)" },
+  { code: "ap-southeast-1", label: "Singapore (ap-southeast-1)" },
+  { code: "ap-northeast-1", label: "Tokyo (ap-northeast-1)" },
+] as const;
+
+export function parseAwsRegionsInput(selected: readonly string[], customCsv: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of [...selected, ...customCsv.split(/[,\s]+/)]) {
+    const clean = raw.trim().toLowerCase();
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    out.push(clean);
+  }
+  return out;
+}
+
+export function buildAwsRegionsPayload(
+  mode: "all" | "selected",
+  selected: readonly string[],
+  customCsv = "",
+): string[] {
+  if (mode === "all") return [];
+  return parseAwsRegionsInput(selected, customCsv);
+}
+
+const SERVICE_HINTS: Record<string, string> = {
+  aws: "All supported AWS services (e.g. iam, s3, ec2)",
+  azure: "All supported Azure services (e.g. entra, storage, keyvault)",
+  gcp: "All supported Google Cloud services (e.g. iam, storage, compute)",
+  kubernetes: "All supported cluster resources (e.g. rbac, apiserver, pods)",
+};
+
+export function servicePlaceholderForProvider(provider?: string): string {
+  const key = provider?.trim().toLowerCase();
+  if (!key) return "All supported services for the selected account";
+  return SERVICE_HINTS[key] ?? "All supported services for this provider";
+}
+
+export type CapabilityStateLabel =
+  | "Supported"
+  | "Partially supported"
+  | "Permission required"
+  | "Unsupported"
+  | "Temporarily unavailable"
+  | "Not assessed";
+
+export function resolveScanCapabilityState(input: {
+  enginesUnavailable?: boolean;
+  providerStatus?: "available" | "beta" | "not_validated" | "unknown";
+  accountConnection?: string;
+  providerSupportedByEngine?: boolean;
+}): CapabilityStateLabel {
+  if (input.enginesUnavailable) return "Temporarily unavailable";
+  if (input.providerSupportedByEngine === false) return "Unsupported";
+  if (input.accountConnection === "PERMISSION_FAILURE") return "Permission required";
+  switch (input.providerStatus) {
+    case "available":
+      return "Supported";
+    case "beta":
+      return "Partially supported";
+    case "not_validated":
+    case "unknown":
+      return "Not assessed";
+    default:
+      return "Not assessed";
+  }
 }
 
 export function visibleConnectProviders(

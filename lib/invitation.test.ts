@@ -42,3 +42,24 @@ test("delivery failures are explicit, carry a closed reason code and still retur
   assert.deepEqual(threw, { status: "failed", reason: "email_send_failed", link: "https://staging.tricognita.com/login" });
   assert.ok(!JSON.stringify(threw).includes("arn:aws"));
 });
+
+test("deliverInvitation points to /setup-password?token=... when a setupToken is provided", async () => {
+  let bodyText = "";
+  let sentTo: string[] = [];
+  const r = await deliverInvitation(
+    { name: "Priya", email: "priya@customer.test", role: "ADMIN", invitedBy: "platform@tricognita.com", setupToken: "tok+abc/123=" },
+    {
+      env: { APP_BASE_URL: "https://app.tricognita.test" },
+      send: async (o) => {
+        bodyText = o.text;
+        sentTo = o.to;
+        return { ok: true };
+      },
+    },
+  );
+  assert.equal(r.status, "sent");
+  assert.equal(r.link, "https://app.tricognita.test/setup-password?token=tok%2Babc%2F123%3D");
+  assert.deepEqual(sentTo, ["priya@customer.test"]);
+  assert.ok(bodyText.includes(r.link));
+  assert.ok(!bodyText.includes("/login"));
+});
