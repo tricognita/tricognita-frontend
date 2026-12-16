@@ -106,7 +106,12 @@ export function OverviewScreen() {
   // An account that is readable but cannot answer some controls (PERMISSION_FAILURE) is still
   // connected; Operations and its own card say what it cannot check.
   const connectedAccounts =
-    accounts.data?.filter((a) => a.connection === "CONNECTED" || a.connection === "PERMISSION_FAILURE").length ?? 0;
+    accounts.data?.filter(
+      (a) =>
+        a.connection === "CONNECTED" ||
+        a.connection === "PERMISSION_FAILURE" ||
+        a.connection === "PERMISSION_PARTIAL",
+    ).length ?? 0;
 
   // Drift and exceptions are not served by the backend yet (they report "unavailable"),
   // and that must not hide the failing controls: with them missing, the list is built from

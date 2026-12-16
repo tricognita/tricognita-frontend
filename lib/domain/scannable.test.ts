@@ -6,6 +6,7 @@ test("a readable account can start a scan, even when some controls lack a permis
   assert.equal(canStartScan("CONNECTED"), true);
   // Readable, but some controls come back Not assessed (missing permission): scanning it is still meaningful.
   assert.equal(canStartScan("PERMISSION_FAILURE"), true);
+  assert.equal(canStartScan("PERMISSION_PARTIAL"), true);
 });
 
 test("a saved account awaiting its first verifying scan can start one (hosted AWS roles are verified by the scan)", () => {

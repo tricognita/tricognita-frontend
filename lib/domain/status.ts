@@ -86,16 +86,23 @@ export type AccountConnection =
   | "CONNECTED"
   | "DISCONNECTED"
   | "PERMISSION_FAILURE"
+  | "PERMISSION_PARTIAL"
   | "SCAN_FAILURE";
 
 /**
- * Whether a scan may be started on an account. PERMISSION_FAILURE means the account is readable but some controls
- * lack a permission; they come back Not assessed (never Passing), so scanning it is still honest and useful.
+ * Whether a scan may be started on an account. PERMISSION_FAILURE / PERMISSION_PARTIAL means the account is readable
+ * but some controls or non-baseline checks lack a permission; they come back Not assessed (never Passing), so scanning
+ * it is still honest and useful.
  * CONNECTING is a saved account whose role only the scan worker can verify (hosted AWS): the first scan is that
  * verification, so it must be startable. An unreadable (SCAN_FAILURE) or disabled account cannot be scanned.
  */
 export function canStartScan(connection: AccountConnection): boolean {
-  return connection === "CONNECTED" || connection === "PERMISSION_FAILURE" || connection === "CONNECTING";
+  return (
+    connection === "CONNECTED" ||
+    connection === "PERMISSION_FAILURE" ||
+    connection === "PERMISSION_PARTIAL" ||
+    connection === "CONNECTING"
+  );
 }
 
 export type ControlDomain =
@@ -420,6 +427,7 @@ export const ACCOUNT_CONNECTION_LABEL: Record<AccountConnection, string> = {
   CONNECTED: "Connected",
   DISCONNECTED: "Disconnected — no controls are being checked",
   PERMISSION_FAILURE: "The connected role is missing a permission — some controls cannot be checked",
+  PERMISSION_PARTIAL: "Account scan succeeded; some non-baseline provider checks returned permission warnings",
   SCAN_FAILURE: "The last verification could not read this account",
 };
 
@@ -468,6 +476,12 @@ export const ACCOUNT_CONNECTION: Record<AccountConnection, StatusPresentation> =
     intent: "warning",
     shape: "half",
     meaning: "Some controls cannot be checked. Their results are Not assessed, never Passing.",
+  },
+  PERMISSION_PARTIAL: {
+    label: "Partial permissions",
+    intent: "warning",
+    shape: "half",
+    meaning: "Account scan succeeded; some non-baseline provider checks returned permission warnings.",
   },
   SCAN_FAILURE: {
     label: "Could not be read",

@@ -53,7 +53,7 @@ const PROVIDERS: CloudProvider[] = [
   "OPENSTACK", "GITHUB", "M365", "CLOUDFLARE", "OKTA", "VERCEL", "GOOGLEWORKSPACE", "UNKNOWN",
 ];
 const CONNECTIONS: AccountConnection[] = [
-  "CONNECTING", "CONNECTED", "DISCONNECTED", "PERMISSION_FAILURE", "SCAN_FAILURE",
+  "CONNECTING", "CONNECTED", "DISCONNECTED", "PERMISSION_FAILURE", "PERMISSION_PARTIAL", "SCAN_FAILURE",
 ];
 
 /** An unknown status is not a pass. It is a control nobody can vouch for. */
