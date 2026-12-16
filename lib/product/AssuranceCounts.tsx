@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Card, Stat } from "@/lib/ui";
-import { CONTROL_STATUS, countControls, type Control, type ControlStatus } from "@/lib/domain";
+import { CONTROL_STATUS, countControls, type Control, type ControlStatus, type DriftEvent } from "@/lib/domain";
 
 /**
  * AssuranceCounts — the factual answer to "what is the current state?".
@@ -26,8 +26,8 @@ const INTENT: Partial<Record<ControlStatus, "success" | "danger" | "warning" | "
   NOT_ASSESSED: "neutral",
 };
 
-export function AssuranceCounts({ controls }: { controls: Control[] }) {
-  const counts = countControls(controls);
+export function AssuranceCounts({ controls, drift }: { controls: Control[]; drift?: DriftEvent[] }) {
+  const counts = countControls(controls, drift);
 
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">

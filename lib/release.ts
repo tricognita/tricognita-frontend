@@ -30,15 +30,16 @@ export interface ReleaseInfo {
   sha: string;
   /** Branch name. "main" in production by convention. */
   branch: string;
-  /** Deployment environment label: production | preview | development | dev. */
-  env: "production" | "preview" | "development" | "dev";
+  /** Deployment environment label: production | staging | preview | development | dev. */
+  env: "production" | "staging" | "preview" | "development" | "dev";
   /** ISO timestamp of the deploy. Best-effort. */
   deployedAt: string | null;
   /** Pretty display string: "v0.1.0 · a1b2c3d4 · production". */
   label: string;
 }
 
-function pickEnv(raw: string | undefined): ReleaseInfo["env"] {
+function pickEnv(raw: string | undefined, prodHost?: string): ReleaseInfo["env"] {
+  if (raw === "staging" || prodHost?.includes("staging.")) return "staging";
   if (raw === "production") return "production";
   if (raw === "preview") return "preview";
   if (raw === "development") return "development";
@@ -60,13 +61,21 @@ export function getReleaseInfo(): ReleaseInfo {
       ? String(packageJson.version)
       : null) ?? "0.0.0";
   const sha = shortSha(
-    process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ?? process.env.VERCEL_GIT_COMMIT_SHA,
+    process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ??
+      process.env.VERCEL_GIT_COMMIT_SHA ??
+      process.env.NEXT_PUBLIC_BUILD_SHA,
   );
   const branch =
     process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_REF ??
     process.env.VERCEL_GIT_COMMIT_REF ??
     "local";
-  const env = pickEnv(process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.NODE_ENV);
+  const env = pickEnv(
+    process.env.NEXT_PUBLIC_APP_ENV ??
+      process.env.APP_ENV ??
+      process.env.NEXT_PUBLIC_VERCEL_ENV ??
+      process.env.NODE_ENV,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.NEXT_PUBLIC_API_URL,
+  );
   const deployedAt =
     process.env.NEXT_PUBLIC_DEPLOY_TIMESTAMP ?? process.env.DEPLOY_TIMESTAMP ?? null;
 

@@ -203,7 +203,22 @@ export function NotificationCenter({ isCollapsed }: { isCollapsed?: boolean }) {
     let retryDelay = 1000;
     const timers = toastTimers.current;
 
-    function connect() {
+    async function connect() {
+      if (cancelled) return;
+      try {
+        const probeCtrl = new AbortController();
+        const probe = await fetch("/api/aria/stream", {
+          method: "GET",
+          headers: { Accept: "text/event-stream" },
+          signal: probeCtrl.signal,
+        });
+        probeCtrl.abort();
+        if (probe.status === 401 || probe.status === 403 || probe.status === 404) {
+          return;
+        }
+      } catch {
+        if (cancelled) return;
+      }
       if (cancelled) return;
       es = new EventSource("/api/aria/stream");
 

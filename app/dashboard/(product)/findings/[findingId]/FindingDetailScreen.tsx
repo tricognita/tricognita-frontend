@@ -311,7 +311,7 @@ export function FindingDetailScreen({ findingId }: { findingId: string }) {
                   </p>
                 )}
                 <p className="text-[var(--text-xs)] text-[var(--fg-muted)]">
-                  Once fixed in your AWS account, open the control page to record approval / notes and trigger an on-demand re-check (Verify now).
+                  Once fixed in your cloud account, open the control page to record approval / notes and trigger an on-demand re-check (Verify now).
                 </p>
                 <HStack gap="md" className="pt-1 flex-wrap">
                   <Link

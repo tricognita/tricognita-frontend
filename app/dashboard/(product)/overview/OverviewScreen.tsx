@@ -204,7 +204,7 @@ export function OverviewScreen() {
                 description="Your baseline is set during onboarding, then verified for the first time."
               />
             ) : (
-              <AssuranceCounts controls={data} />
+              <AssuranceCounts controls={data} drift={drift.data} />
             )
           }
         </SectionBody>

@@ -42,8 +42,11 @@ export interface ControlCounts {
   needsAttention: number;
 }
 
-export function countControls(controls: Control[]): ControlCounts {
-  const by = (s: ControlStatus) => controls.filter((c) => c.status === s).length;
+export function countControls(controls: Control[], drift: DriftEvent[] = []): ControlCounts {
+  const openDriftControls = new Set(drift.filter((d) => !d.resolvedAt).map((d) => d.controlId));
+  const effectiveStatus = (c: Control): ControlStatus =>
+    c.status === "FAIL" && openDriftControls.has(c.id) ? "DRIFTED" : c.status;
+  const by = (s: ControlStatus) => controls.filter((c) => effectiveStatus(c) === s).length;
   const failing = by("FAIL");
   const drifted = by("DRIFTED");
   return {

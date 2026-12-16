@@ -6,6 +6,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
+import type { Control, DriftEvent } from "./entities";
 
 import {
   activeExceptions,
@@ -1043,4 +1044,33 @@ test("no remediation derivation produces a score, priority or rank", () => {
     }
     assert.equal(typeof r.state, "string", "state stays categorical, never numeric");
   }
+});
+
+test("countControls reconciles open drift events with failing controls without double-counting", () => {
+  const c1: Control = { ...FIXTURE_CONTROLS[0], id: "TC-DRIFT-1", status: "FAIL" };
+  const c2: Control = { ...FIXTURE_CONTROLS[0], id: "TC-FAIL-2", status: "FAIL" };
+  const c3: Control = { ...FIXTURE_CONTROLS[0], id: "TC-PASS-3", status: "PASS" };
+  const openDriftEvt: DriftEvent = {
+    ...FIXTURE_DRIFT[0],
+    id: "d-open",
+    controlId: "TC-DRIFT-1",
+    resourceId: "res-1",
+    detectedAt: "2026-12-12T00:00:00Z",
+    resolvedAt: undefined,
+  };
+  const resolvedDriftEvt: DriftEvent = {
+    ...FIXTURE_DRIFT[0],
+    id: "d-closed",
+    controlId: "TC-PASS-3",
+    resourceId: "res-3",
+    detectedAt: "2026-12-10T00:00:00Z",
+    resolvedAt: "2026-12-11T00:00:00Z",
+  };
+
+  const counts = countControls([c1, c2, c3], [openDriftEvt, resolvedDriftEvt]);
+  assert.equal(counts.total, 3);
+  assert.equal(counts.drifted, 1);
+  assert.equal(counts.failing, 1);
+  assert.equal(counts.passing, 1);
+  assert.equal(counts.needsAttention, 2);
 });
