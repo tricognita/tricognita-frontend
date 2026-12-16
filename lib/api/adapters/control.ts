@@ -143,6 +143,7 @@ export function toVerificationRun(dto: VerificationRunDTO): VerificationRun {
   const counts = dto.counts ?? { evaluated: 0, passed: 0, failed: 0, notAssessed: 0 };
   return {
     id: dto.id,
+    sourceScanId: dto.sourceScanId || undefined,
     trigger: oneOf(dto.trigger, ["SCHEDULED", "MANUAL", "POST_REMEDIATION"] as const as VerificationRun["trigger"][], "SCHEDULED"),
     state: toVerification(dto.state),
     startedAt: dto.startedAt,

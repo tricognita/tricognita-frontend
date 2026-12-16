@@ -55,6 +55,7 @@ export interface ResourceDTO {
 
 export interface VerificationRunDTO {
   id: string;
+  sourceScanId?: string;
   trigger: string;
   state: string;
   startedAt: string;

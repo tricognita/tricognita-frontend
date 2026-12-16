@@ -31,7 +31,11 @@ export function EvidenceList({
   }
 
   const controlById = new Map(controls.map((c) => [c.id, c]));
-  const runById = new Map(runs.map((r) => [r.id, r]));
+  const runById = new Map<string, VerificationRun>();
+  for (const r of runs) {
+    runById.set(r.id, r);
+    if (r.sourceScanId && !runById.has(r.sourceScanId)) runById.set(r.sourceScanId, r);
+  }
 
   return (
     <ul className="flex flex-col gap-2">

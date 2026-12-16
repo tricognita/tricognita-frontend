@@ -155,6 +155,7 @@ export type VerificationTrigger = "SCHEDULED" | "MANUAL" | "POST_REMEDIATION";
 
 export interface VerificationRun {
   id: string;
+  sourceScanId?: string;
   trigger: VerificationTrigger;
   state: VerificationState;
   startedAt: Timestamp;
