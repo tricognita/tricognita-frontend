@@ -515,16 +515,17 @@ export function resolvedDrift(drift: DriftEvent[]): DriftEvent[] {
   return sortedDrift(drift.filter((d) => Boolean(d.resolvedAt)));
 }
 
+/** Active and awaiting-approval exceptions: both are live records the team still has to act on. */
 export function activeExceptions(exceptions: Exception[]): Exception[] {
   return exceptions
-    .filter((e) => e.state === "ACTIVE")
+    .filter((e) => e.state === "ACTIVE" || e.state === "PENDING")
     .sort((a, b) => Date.parse(a.expiresAt) - Date.parse(b.expiresAt));
 }
 
 /** Exceptions that no longer hold — kept, because the record matters at audit. */
 export function pastExceptions(exceptions: Exception[]): Exception[] {
   return exceptions
-    .filter((e) => e.state !== "ACTIVE")
+    .filter((e) => e.state !== "ACTIVE" && e.state !== "PENDING")
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 }
 

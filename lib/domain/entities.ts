@@ -256,7 +256,8 @@ export interface AuditEvent {
   occurredAt: Timestamp;
 }
 
-export type ExceptionState = "ACTIVE" | "EXPIRED" | "REVOKED";
+/** PENDING is recorded but not yet approved by a second manager; it excludes nothing until ACTIVE. */
+export type ExceptionState = "PENDING" | "ACTIVE" | "EXPIRED" | "REVOKED";
 
 export interface Exception {
   id: string;
@@ -264,10 +265,14 @@ export interface Exception {
   resourceIds: string[];
   reason: string;
   owner: string;
+  /** Who recorded it. Approval needs a different manager. */
+  requestedBy: string;
   createdAt: Timestamp;
   /** At most 180 days after createdAt. */
   expiresAt: Timestamp;
   state: ExceptionState;
+  approvedBy?: string;
+  approvedAt?: Timestamp;
   revokedBy?: string;
   revokedAt?: Timestamp;
 }

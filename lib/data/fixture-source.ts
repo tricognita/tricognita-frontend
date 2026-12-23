@@ -50,6 +50,9 @@ export const fixtureSource: DataSource = {
   getVerificationRuns: () => resolve(FIXTURE_RUNS),
   getDriftEvents: () => resolve(FIXTURE_DRIFT),
   getExceptions: () => resolve(FIXTURE_EXCEPTIONS),
+  createException: () => Promise.reject(new NotImplementedError("recording an exception")),
+  approveException: () => Promise.reject(new NotImplementedError("approving an exception")),
+  revokeException: () => Promise.reject(new NotImplementedError("revoking an exception")),
   getRemediations: () => resolve(FIXTURE_REMEDIATIONS),
   // Offers and mutations have no fixture form. A fixture can show what a fix
   // WOULD look like; it cannot tell you whether one is switched on for your

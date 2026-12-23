@@ -1,12 +1,15 @@
 "use client";
 
+import { useState } from "react";
 import { Button, Section, VStack } from "@/lib/ui";
 import { ExceptionsList, ResourceNamesNotice } from "@/lib/product";
 import { activeExceptions, pastExceptions } from "@/lib/domain";
-import { useControls, useExceptions, useResources } from "@/lib/data";
+import { useControls, useExceptionMutations, useExceptions, useResources } from "@/lib/data";
+import type { Exception } from "@/lib/domain";
 import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
 import { QueryBoundary, SkeletonRows } from "../QueryBoundary";
+import { AddExceptionForm } from "./AddExceptionForm";
 
 /**
  * Exceptions — risk the customer accepted, in writing, with an expiry.
@@ -16,12 +19,34 @@ import { QueryBoundary, SkeletonRows } from "../QueryBoundary";
  * a date it lapses.
  */
 export function ExceptionsScreen() {
-  const { role } = useSession();
+  const { role, email } = useSession();
   const exceptions = useExceptions();
   const controls = useControls();
   const resources = useResources();
 
   const canManage = canDo(role, "manageExceptions");
+  const [adding, setAdding] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const { approve, revoke, error: actionError } = useExceptionMutations();
+
+  // The mutation hook keeps and shows the server's own message (a 409 says why); the failure is not swallowed there.
+  async function act(e: Exception, fn: (id: string) => Promise<Exception>) {
+    setBusyId(e.id);
+    try {
+      await fn(e.id);
+    } catch {
+      /* shown below from actionError */
+    } finally {
+      setBusyId(null);
+    }
+  }
+  const actions = {
+    viewerEmail: email,
+    canManage,
+    busyId,
+    onApprove: (e: Exception) => void act(e, approve),
+    onRevoke: (e: Exception) => void act(e, revoke),
+  };
 
   return (
     <VStack gap="xl">
@@ -29,20 +54,24 @@ export function ExceptionsScreen() {
       <Section
         eyebrow="Active"
         title="Accepted risk"
-        description="Every active exception names who accepted it, why, and when it lapses."
+        description="Every exception names who accepted it, why, and when it lapses. One awaiting approval excludes nothing yet."
         actions={
           canManage ? (
             <Button
               variant="secondary"
               size="sm"
-              disabled
-              title="Recording an exception arrives with the exceptions API. Existing exceptions are shown as recorded."
+              onClick={() => setAdding(true)}
             >
               Add exception
             </Button>
           ) : null
         }
       >
+        {actionError && (
+          <p role="alert" className="mb-2 text-[var(--text-sm)] text-[var(--intent-danger)]">
+            {actionError.message}
+          </p>
+        )}
         <QueryBoundary
           query={exceptions}
           unavailableMessage="Risk your team has accepted in writing, with an expiry."
@@ -51,6 +80,7 @@ export function ExceptionsScreen() {
           {(data) => (
             <ExceptionsList
               exceptions={activeExceptions(data)}
+              {...actions}
               controls={controls.data ?? []}
               resources={resources.data ?? []}
               emptyTitle="No active exceptions"
@@ -81,6 +111,9 @@ export function ExceptionsScreen() {
           )}
         </QueryBoundary>
       </Section>
+      {canManage && (
+        <AddExceptionForm open={adding} onClose={() => setAdding(false)} controls={controls.data ?? []} resources={resources.data ?? []} />
+      )}
     </VStack>
   );
 }

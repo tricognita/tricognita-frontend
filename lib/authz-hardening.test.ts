@@ -128,7 +128,7 @@ test("only ADMIN may create or delete API keys", () => {
   // with /api/credentials/test kept at the operator roles.
   // 2026-12-05 (Prowler integration contract section 4): /api/scans added; starting or cancelling a scan is ADMIN or SECOPS.
   // 2026-12-23: /api/remediation/{policies,kill-switch}, the Go writer roles; see api/remediation-governance.test.ts.
-  assert.deepEqual(MUTATION_POLICY.map((p) => p.prefix).sort(), ["/api/alert-deliveries", "/api/alert-routes", "/api/api-keys", "/api/credentials", "/api/credentials/test", "/api/remediation/actions", "/api/remediation/kill-switch", "/api/remediation/policies", "/api/reports", "/api/scans"]);
+  assert.deepEqual(MUTATION_POLICY.map((p) => p.prefix).sort(), ["/api/alert-deliveries", "/api/alert-routes", "/api/api-keys", "/api/credentials", "/api/credentials/test", "/api/exceptions", "/api/remediation/actions", "/api/remediation/kill-switch", "/api/remediation/policies", "/api/reports", "/api/scans"]);
   assert.deepEqual(MUTATION_POLICY.find((p) => p.prefix === "/api/scans")?.roles, ["ADMIN", "SECOPS"], "no role beyond the Go writer roles");
 });
 
@@ -309,4 +309,17 @@ test("middleware enforces the method-aware decision", () => {
   assert.ok(mw.includes("if (!isRoleAllowed(pathname, session.role))"), "middleware does not gate dashboard pages");
   const auth = readFileSync(join(ROOT, "lib", "auth.ts"), "utf8");
   assert.ok(auth.includes('export { isRoleAllowed } from "./dashboard-authz";'));
+});
+
+test("exceptions: every read role may list, only the manageExceptions roles may write, DESIGNER may only read", () => {
+  for (const role of ["ADMIN", "SECOPS", "SOC_LEAD", "AUDITOR", "VIEWER", "CLIENT", "DEVSECOPS", "CLOUD_ENGINEER"]) {
+    assert.equal(roleMayCallApi(role, "/api/exceptions", "GET"), true, `${role} GET`);
+  }
+  for (const m of ["POST", "DELETE"]) {
+    for (const role of ["ADMIN", "SECOPS", "SOC_LEAD"]) assert.equal(roleMayCallApi(role, "/api/exceptions/x/approve", m), true, `${role} ${m}`);
+    for (const role of ["AUDITOR", "VIEWER", "CLIENT", "DEVSECOPS", "CLOUD_ENGINEER", "DESIGNER"]) {
+      assert.equal(roleMayCallApi(role, "/api/exceptions/x", m), false, `${role} ${m}`);
+    }
+  }
+  assert.equal(roleMayCallApi("DESIGNER", "/api/exceptions", "GET"), true);
 });

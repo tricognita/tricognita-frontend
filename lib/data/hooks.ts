@@ -25,6 +25,7 @@ import type {
   User,
   VerificationRun,
 } from "@/lib/domain";
+import type { ExceptionInput } from "@/lib/api/exceptions";
 import type { RemediationOffer } from "@/lib/api/adapters/remediation";
 import type { RemediationRequestInput } from "@/lib/api/remediation";
 import type { RemediationEvidenceEventDTO } from "@/lib/api/dto/remediation-governance";
@@ -135,6 +136,53 @@ export const useDriftEvents = (): Query<DriftEvent[]> =>
 
 export const useExceptions = (): Query<Exception[]> =>
   useQuery("exceptions", () => dataSource.getExceptions());
+
+/**
+ * Exception mutations (ADR-002). Pessimistic like the remediation ones: the list shows what the server last said,
+ * and is revalidated after every attempt, including a refused one, so a 409 (someone else already moved it on)
+ * clears stale state. The error text is the server's own and is rethrown, never swallowed.
+ */
+export interface ExceptionMutations {
+  create: (input: ExceptionInput, idempotencyKey: string) => Promise<Exception>;
+  approve: (id: string) => Promise<Exception>;
+  revoke: (id: string) => Promise<Exception>;
+  pending: boolean;
+  error: Error | undefined;
+}
+
+export function useExceptionMutations(): ExceptionMutations {
+  const { mutate } = useSWRConfig();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<Error | undefined>(undefined);
+
+  const run = useCallback(
+    async <T,>(fn: () => Promise<T>): Promise<T> => {
+      setPending(true);
+      setError(undefined);
+      try {
+        const out = await fn();
+        await Promise.all([mutate("exceptions"), mutate("controls")]);
+        return out;
+      } catch (e) {
+        const err = e instanceof Error ? e : new Error(String(e));
+        setError(err);
+        await mutate("exceptions");
+        throw err;
+      } finally {
+        setPending(false);
+      }
+    },
+    [mutate],
+  );
+
+  return {
+    create: (input, key) => run(() => dataSource.createException(input, key)),
+    approve: (id) => run(() => dataSource.approveException(id)),
+    revoke: (id) => run(() => dataSource.revokeException(id)),
+    pending,
+    error,
+  };
+}
 
 // Remediation reads sit behind the edge's SECOPS-tier prefix rule. A role the
 // edge refuses (AUDITOR) gets "unavailable" rather than a 403 on every page.

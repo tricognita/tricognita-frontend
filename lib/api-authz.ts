@@ -195,6 +195,8 @@ export const AUDITOR_API = [
   "/api/controls",
   "/api/verification-runs",
   "/api/cloud-accounts",
+  // Risk exceptions (ADR-002). Reading is the viewControls roster; writing is MUTATION_POLICY below.
+  "/api/exceptions",
   // Evidence (Phase 4E). AUDITOR_API is the right list for it twice over: the
   // roster grants viewEvidence to the same roles as viewControls, and reading a
   // chain of custody is an auditor's action.
@@ -272,6 +274,9 @@ export const MUTATION_POLICY: Array<{ prefix: string; roles: Role[] }> = [
   { prefix: "/api/remediation/kill-switch", roles: ["ADMIN", "SECOPS"] },
   // Starting or cancelling an extended scan (scan:write) is ADMIN or SECOPS. Reading stays with the read policy.
   { prefix: "/api/scans", roles: ["ADMIN", "SECOPS"] },
+  // Recording, approving and revoking an accepted risk is the manageExceptions roster (rbac.ts); the Go API
+  // enforces the same three roles and also refuses self-approval.
+  { prefix: "/api/exceptions", roles: ["ADMIN", "SECOPS", "SOC_LEAD"] },
 ];
 
 // Who approved and ran a fix: the roles that decide a fix plus AUDITOR, read only. Equals
@@ -305,6 +310,7 @@ export const DESIGNER_API: Array<{ prefix: string; methods: string[] }> = [
   { prefix: "/api/assurance",           methods: ["GET"] },
   { prefix: "/api/compliance",          methods: ["GET"] },
   { prefix: "/api/cloud-accounts",      methods: ["GET"] },
+  { prefix: "/api/exceptions",          methods: ["GET"] },
 ];
 
 const matches = (path: string, prefix: string) => path === prefix || path.startsWith(prefix + "/") || path.startsWith(prefix + "?");

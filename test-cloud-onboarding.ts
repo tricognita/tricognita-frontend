@@ -89,6 +89,33 @@ const createValidate = (b: unknown) => (isObj(b) && typeof b.id === "string" && 
   r = await callUpstream({ path: "/api/reports/x/download", raw: RAW }, deps(async () => { throw new Error("down"); }));
   ok(r.status === 502 && (await r.json()).error === "backend_unreachable", "an unreachable API is an outage, not an empty file");
 
+  // --- Findings are derived from persisted control results, never invented ---
+  const calls: string[] = [];
+  const realFetch = globalThis.fetch;
+  const res = (b: unknown, s = 200) => Response.json(b, { status: s });
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const u = String(input); calls.push(u);
+    if (u === "/api/controls") return res({ controls: [
+      { id: "C-FAIL", name: "Failing one", description: "", whyItMatters: "", domain: "IDENTITY", expectedState: "", severity: "HIGH", provider: "AWS", frameworkRefs: [], status: "FAIL", resourcesInScope: 2, resourcesFailing: 1, verification: "VERIFIED", remediationAvailable: false, evidenceRefs: [] },
+      { id: "C-PASS", name: "Passing one", description: "", whyItMatters: "", domain: "IDENTITY", expectedState: "", severity: "LOW", provider: "AWS", frameworkRefs: [], status: "PASS", resourcesInScope: 1, resourcesFailing: 0, verification: "VERIFIED", remediationAvailable: false, evidenceRefs: [] },
+    ] });
+    if (u.endsWith("/results")) return res({ results: [{ id: "r1", controlId: "C-FAIL", resourceId: "res-1", runId: "run-1", status: "FAIL", checkedAt: "2026-10-12T10:00:00Z" }, { id: "r2", controlId: "C-FAIL", resourceId: "res-2", runId: "run-1", status: "PASS", checkedAt: "2026-10-12T10:00:00Z" }], resources: [{ id: "res-1", label: "bucket-a", type: "s3", service: "s3", provider: "AWS", accountId: "acct", regionLabel: "r", identifierMasked: "••" }] });
+    if (u.endsWith("/history")) return res({ results: [
+      { id: "r1", controlId: "C-FAIL", resourceId: "res-1", runId: "run-1", status: "FAIL", checkedAt: "2026-10-12T10:00:00Z" },
+      { id: "h0", controlId: "C-FAIL", resourceId: "res-1", runId: "run-0", status: "FAIL", checkedAt: "2026-10-10T10:00:00Z" },
+      { id: "h-1", controlId: "C-FAIL", resourceId: "res-1", runId: "run--1", status: "PASS", checkedAt: "2026-10-01T10:00:00Z" },
+    ], resources: [] });
+    return res({}, 404);
+  }) as typeof fetch;
+  try {
+    const { fetchFindings } = await import("./lib/api/findings");
+    const f = await fetchFindings();
+    ok(f.length === 1 && f[0].resourceId === "res-1" && f[0].status === "OPEN", "only the FAIL result becomes a finding (PASS resource and PASS control excluded)");
+    ok(f[0].firstSeenAt === "2026-10-10T10:00:00Z", "firstSeenAt is the start of the unbroken FAIL run, not earlier than observed");
+    ok(f[0].lastSeenAt === "2026-10-12T10:00:00Z" && f[0].remediationSteps.length === 0, "lastSeenAt from the latest result; no invented remediation steps");
+    ok(calls.filter((c) => c.endsWith("/results")).length === 1 && !calls.some((c) => c.includes("C-PASS")), "only failing controls are fetched (bounded fan-out)");
+  } finally { globalThis.fetch = realFetch; }
+
   if (failed) { console.error(`\n${failed} FAILED`); process.exit(1); }
   console.log("\nall passed");
 })();
