@@ -44,7 +44,7 @@ test("defaults: ADMIN gets every module, other roles everything except the admin
 test("routeModule: longest prefix on a segment boundary; unrelated and look-alike paths are not gated", () => {
   const cases: Record<string, string | null> = {
     "/api/aria/incidents": "ARIA Console", "/api/audit-trail": "Audit Trail", "/api/audit-trail/export": "Audit Trail",
-    "/api/audit/events": "Audit Trail", "/api/findings": "Findings", "/api/findings/abc": "Findings", "/api/cloud-accounts": null,
+    "/api/audit/events": "Audit Trail", "/api/audit/client-event": null, "/api/audit/client-eventX": "Audit Trail", "/api/findings": "Findings", "/api/findings/abc": "Findings", "/api/cloud-accounts": null,
     "/api/cloud/status": null, "/api/api-keys": null, "/api/alert-deliveries": null, "/api/reports/123": "Overview", "/api/auth/me": null, "/api/sessions": null,
     "/api/internal/identity": null, "/api/arias": null, "/api/findingsX": null, "/api/platform/tenants": null, "/healthz": null,
   };

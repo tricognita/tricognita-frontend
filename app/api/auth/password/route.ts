@@ -3,7 +3,7 @@ import { verifySession, sessionCookieName, refreshCookieName } from "@/lib/auth"
 import { auditOwnCredentialEvent } from "@/lib/server-audit";
 import { revokeJti, deleteRefreshToken } from "@/lib/token-store";
 import { clearedAuthCookieHeaders } from "@/lib/session-clear";
-import { changePassword } from "@/lib/users";
+import { changePassword, verifyPassword } from "@/lib/users";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,9 +27,15 @@ export async function POST(req: Request): Promise<Response> {
     { status: 400 }
   );
 
-  // Privileged: audit record saved BEFORE the change, else 503 and the password is not changed.
-  const refused = await auditOwnCredentialEvent(session, "auth.password_changed", { reason: "user_change" });
-  if (refused) return refused;
+  // Go-owned identity records identity.password.change in the same transaction as the change. The legacy store has no
+  // record of its own: check the current password, save the record, then change it (503 and no change if not saved).
+  if (process.env.IDENTITY_SOURCE !== "postgres") {
+    if (!(await verifyPassword(session.email, currentPw))) {
+      return Response.json({ error: "wrong_password", message: "Current password is incorrect." }, { status: 401 });
+    }
+    const refused = await auditOwnCredentialEvent(session, "auth.password_changed", { reason: "user_change" });
+    if (refused) return refused;
+  }
   const result = await changePassword(session.email, currentPw, nextPw);
 
   if (result === "wrong_password") {

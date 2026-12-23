@@ -93,15 +93,8 @@ export function CurrentFindingDetailScreen({ findingId }: { findingId: string })
           </>
         }
         actions={
-          actionable ? (
-            <HStack gap="sm">
-              {canDo(role, "requestRemediation") && controlHref && (
-                <Link href={controlHref} className={linkCls}>Request remediation</Link>
-              )}
-              {canDo(role, "manageExceptions") && (
-                <Link href="/dashboard/assurance/exceptions" className={linkCls}>Request an exception</Link>
-              )}
-            </HStack>
+          actionable && controlHref && canDo(role, "requestRemediation") ? (
+            <Link href={controlHref} className={linkCls}>Request remediation</Link>
           ) : null
         }
       />

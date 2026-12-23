@@ -265,11 +265,11 @@ export async function DELETE(
     return Response.json({ error: "cannot_delete_self" }, { status: 400 });
   }
 
-  // Removing a user reduces authority: recorded best-effort, never blocked by an audit outage.
-  await recordServerAuditEvent({ email: gate.selfEmail, tenantId: gate.tenantId, role: "ADMIN" }, "user.removed", { target_id: id });
   try {
     const ok = await deleteUser(id);
     if (!ok) return Response.json({ error: "not_found" }, { status: 404 });
+    // Removing a user reduces authority: recorded best-effort once it happened, never blocked by an audit outage.
+    await recordServerAuditEvent({ email: gate.selfEmail, tenantId: gate.tenantId, role: "ADMIN" }, "user.removed", { target_id: id });
     return Response.json({ deleted: true });
   } catch (err) {
     if (err instanceof Error && err.message === "last_admin") return lastAdminResponse();

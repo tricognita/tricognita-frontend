@@ -68,6 +68,8 @@ export const MODULE_ROUTES: ReadonlyArray<readonly [string, ModuleId]> = [
 
 /** The module governing `pathname`, or null when the path is not module-gated. Prefixes match on a path-segment boundary. */
 export function routeModule(pathname: string): ModuleId | null {
+  // Writing one's own audit record (sign-in, password change) is not reading the log. Same exemption in api/modules.go.
+  if (pathname === "/api/audit/client-event") return null;
   let best = 0;
   let mod: ModuleId | null = null;
   for (const [prefix, m] of MODULE_ROUTES) {

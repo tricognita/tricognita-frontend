@@ -25,24 +25,13 @@ export const dynamic = "force-dynamic";
  *     failure does not block the user flow, but it is no longer hidden.
  */
 
+// Identity, access, credential and remediation events are absent on purpose: the server that performs them records
+// them. Accepted from a browser, they would let a user put an approval or role change that never happened in the log.
 const ALLOWED_EVENT_TYPES = new Set<string>([
-  "auth.login",
   "auth.logout",
-  "auth.password_changed",
-  "auth.mfa_enabled",
-  "auth.mfa_disabled",
-  "auth.account_deleted",
-  "role.changed",
-  "user.invited",
-  "user.removed",
-  "credentials.connected",
-  "credentials.removed",
   "scan.triggered",
   "scan.completed",
   "scan.failed",
-  "remediation.approved",
-  "remediation.rejected",
-  "remediation.executed",
   "alert.acknowledged",
   "alert.dismissed",
   "finding.suppressed",

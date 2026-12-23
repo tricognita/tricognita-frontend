@@ -61,25 +61,29 @@ export async function requireServerAuditEvent(
   requestId = "",
 ): Promise<Response | null> {
   const rid = requestId || `srv-${Date.now().toString(36)}`;
+  return (await auditRefusal(session, type, metadata, rid)) === null ? null : auditUnavailableResponse(rid);
+}
+
+/** null when Go confirmed the record, otherwise why not (logged). */
+async function auditRefusal(session: UpstreamSession, type: string, metadata: Record<string, unknown>, rid: string): Promise<string | null> {
+  let reason: string;
   try {
     if (secretOrError() instanceof Response) {
-      console.error(`[server-audit] ${type}: JIT secret not configured; action refused`);
-      return auditUnavailableResponse(rid);
+      reason = "JIT secret not configured";
+    } else {
+      const token = await getJitToken(auditTokenOptions(session));
+      const result = await requireAuditEvent({ type, resource: "session", metadata }, token, rid, {
+        fetch: (url, init) => fetch(url, init),
+        goApi: GO_API,
+      });
+      if (result.ok) return null;
+      reason = result.reason;
     }
-    const token = await getJitToken(auditTokenOptions(session));
-    const result = await requireAuditEvent({ type, resource: "session", metadata }, token, rid, {
-      fetch: (url, init) => fetch(url, init),
-      goApi: GO_API,
-    });
-    if (!result.ok) {
-      console.error(`[server-audit] ${type}: not persisted (${result.reason}); action refused`);
-      return auditUnavailableResponse(rid);
-    }
-    return null;
   } catch (err) {
-    console.error(`[server-audit] ${type}: ${err instanceof Error ? err.message : "failed"}; action refused`);
-    return auditUnavailableResponse(rid);
+    reason = err instanceof Error ? err.message : "failed";
   }
+  console.error(`[server-audit] ${type}: not persisted (${reason})`);
+  return reason;
 }
 
 /**
@@ -99,7 +103,13 @@ export async function auditOwnCredentialEvent(
     await recordServerAuditEvent(session, type, metadata, requestId);
     return null;
   }
-  return requireServerAuditEvent(session, type, metadata, requestId);
+  const rid = requestId || `srv-${Date.now().toString(36)}`;
+  const reason = await auditRefusal(session, type, metadata, rid);
+  if (reason === null) return null;
+  // Legacy identity, organisation mandates MFA, not enrolled yet: Go refuses this session everywhere, so all it can do
+  // is enrol. Only this exact answer passes; an outage or any other refusal still stops the sign-in.
+  if (reason === "mfa_required" && session.mfa !== true) return null;
+  return auditUnavailableResponse(rid);
 }
 
 /**

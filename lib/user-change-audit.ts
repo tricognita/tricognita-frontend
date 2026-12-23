@@ -1,8 +1,9 @@
 /**
  * lib/user-change-audit: classifies a user-administration change as PRIVILEGED (grants authority; audit record must
  * be saved BEFORE the change, otherwise 503 and nothing changes) or AUTHORITY-REDUCING (never blocked by an audit
- * outage; recorded best-effort). Pure on purpose: unit-tested directly, no imports.
+ * outage; recorded best-effort). Pure on purpose: unit-tested directly.
  */
+import { ROLES_BY_CAPABILITY } from "./rbac-roster";
 
 export interface UserChange {
   role?: string;
@@ -37,11 +38,12 @@ const ROLE_RANK: Record<string, number> = {
   DESIGNER: 10,
 };
 
-/** True only for a move to a strictly lower-ranked role. Lateral and unknown moves count as privileged. */
+/** True only for a move to a strictly lower-ranked role that gains no capability. Any other move counts as privileged. */
 export function isRoleDemotion(from: string, to: string): boolean {
   const a = ROLE_RANK[from];
   const b = ROLE_RANK[to];
-  return a !== undefined && b !== undefined && b < a;
+  const gains = Object.values(ROLES_BY_CAPABILITY).some((r) => (r as string[]).includes(to) && !(r as string[]).includes(from));
+  return a !== undefined && b !== undefined && b < a && !gains;
 }
 
 /** The audit events a change requires, in the order role, plan, modules, status. */

@@ -10,7 +10,7 @@
  */
 
 export interface AuditGateDeps {
-  fetch: (url: string, init: RequestInit) => Promise<{ status: number }>;
+  fetch: (url: string, init: RequestInit) => Promise<{ status: number; json?: () => Promise<unknown> }>;
   goApi: string;
 }
 
@@ -35,7 +35,9 @@ export async function requireAuditEvent(
       body: JSON.stringify({ ...(row as object), mandatory: true }),
       signal: AbortSignal.timeout(5000),
     });
-    return res.status === 202 ? { ok: true } : { ok: false, reason: `upstream_status_${res.status}` };
+    if (res.status === 202) return { ok: true };
+    const code = res.status === 403 ? ((await res.json?.().catch(() => null)) as { error?: unknown } | null)?.error : undefined;
+    return { ok: false, reason: code === "mfa_required" ? code : `upstream_status_${res.status}` };
   } catch (err) {
     return { ok: false, reason: err instanceof Error ? err.message : "unreachable" };
   }

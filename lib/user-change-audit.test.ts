@@ -18,6 +18,12 @@ test("demotion is authority-reducing", () => {
   assert.equal(classifyUserChange({ role: "AUDITOR" }, { role: "SECOPS", status: "active" }), "reducing");
 });
 
+test("a lower-ranked role that gains a capability is privileged", () => {
+  // SOC_LEAD cannot view credentials; both of these can.
+  assert.equal(classifyUserChange({ role: "CLOUD_ENGINEER" }, { role: "SOC_LEAD", status: "active" }), "privileged");
+  assert.equal(classifyUserChange({ role: "DEVSECOPS" }, { role: "SOC_LEAD", status: "active" }), "privileged");
+});
+
 test("lateral or unknown role moves are privileged", () => {
   assert.equal(classifyUserChange({ role: "FINOPS_ANALYST" }, { role: "AUDITOR", status: "active" }), "privileged");
   assert.equal(classifyUserChange({ role: "MYSTERY" }, admin), "privileged");
