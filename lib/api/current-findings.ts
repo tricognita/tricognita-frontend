@@ -49,7 +49,7 @@ export interface FindingsPage {
   findings: ApiFinding[];
   nextCursor: string | null;
   counts: FindingCounts;
-  basis: { source: string; asOf: string };
+  basis: { source: string; asOf: string | null }; // asOf is null until a scan has finished
 }
 
 // ── query whitelist ────────────────────────────────────────────────────────
@@ -161,7 +161,7 @@ export function validateFindingsPage(b: unknown): string | null {
     if (p) return p;
   }
   if (!(b.nextCursor === null || b.nextCursor === undefined || isStr(b.nextCursor))) return "malformed nextCursor";
-  if (!isObj(b.basis) || !isStr(b.basis.asOf)) return "missing basis";
+  if (!isObj(b.basis) || !strOrNull(b.basis.asOf)) return "missing basis";
   if (!isObj(b.counts)) return "missing counts";
   for (const k of API_FINDING_STATUSES) {
     const n = b.counts[k];

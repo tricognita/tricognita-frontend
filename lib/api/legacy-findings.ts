@@ -36,7 +36,7 @@ export interface LegacyFindingsResponse {
   findings: LegacyFinding[];
   summary: { total: number; critical: number; high: number; medium: number; low: number; open: number; resolved: number; suppressed: number };
   source: "current_findings";
-  asOf: string;
+  asOf: string | null;
   truncated: boolean;
 }
 

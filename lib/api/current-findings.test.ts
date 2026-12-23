@@ -129,3 +129,9 @@ test("BFF plans: finding id must be a uuid, else 404 with no upstream call", () 
   assert.equal(planFindingRequest("a/b").ok, false);
   assert.deepEqual(planFindingRequest(ID), { ok: true, path: `/api/findings/${ID}` });
 });
+
+test("an organisation without a finished scan gets an empty page, not an error", () => {
+  const page = { findings: [], nextCursor: null, counts: { open: 0, fixed: 0, not_assessed: 0, excepted: 0 }, basis: { source: "current_findings", asOf: null } };
+  assert.equal(validateFindingsPage(page), null);
+  assert.equal(validateFindingsPage({ ...page, basis: undefined }), "missing basis");
+});
