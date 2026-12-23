@@ -40,7 +40,8 @@ export function AddExceptionForm({
   const [expiresOn, setExpiresOn] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [done, setDone] = useState(false);
-  const key = useRef<string>("");
+  // The key and the exact expiry it was first sent with: a retry must repeat the same request, not a later clock.
+  const sent = useRef<{ key: string; expiresAt: string } | null>(null);
   const { create, pending, error } = useExceptionMutations();
 
   // Clock read once per mount and again at submit; render stays pure.
@@ -50,20 +51,14 @@ export function AddExceptionForm({
 
   function edit<T>(set: (v: T) => void) {
     return (v: T) => {
-      key.current = ""; // a changed request gets a new key
+      sent.current = null; // a changed request gets a new key
       set(v);
     };
   }
 
+  // The screen mounts this only while it is open, so closing clears everything. Not while a request is in flight.
   function handleClose() {
-    setControlId("");
-    setPicked([]);
-    setReason("");
-    setExpiresOn("");
-    setSubmitted(false);
-    setDone(false);
-    key.current = "";
-    onClose();
+    if (!pending) onClose();
   }
 
   async function submit() {
@@ -72,9 +67,9 @@ export function AddExceptionForm({
     setSubmitted(true);
     const { errors: found, expiresAt } = checkExceptionDraft({ controlId, reason, expiresOn }, fresh);
     if (!expiresAt || Object.keys(found).length > 0) return;
-    if (!key.current) key.current = crypto.randomUUID();
+    sent.current ??= { key: crypto.randomUUID(), expiresAt };
     try {
-      await create({ controlId, resourceIds: picked, reason, expiresAt }, key.current);
+      await create({ controlId, resourceIds: picked, reason, expiresAt: sent.current.expiresAt }, sent.current.key);
       setDone(true);
     } catch {
       // The error is shown from the hook; the key is kept so pressing again is a safe retry.

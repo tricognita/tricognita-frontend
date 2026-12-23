@@ -94,7 +94,7 @@ export function ExceptionsList({
                       {e.state === "PENDING" ? "Requested by" : "Accepted by"}
                     </dt>
                     <dd className="text-[var(--fg)]">
-                      {e.owner}
+                      {e.state === "PENDING" ? (e.requestedBy ?? e.owner) : e.owner}
                       {e.approvedBy ? <span className="text-[var(--fg-muted)]">, approved by {e.approvedBy}</span> : null}
                     </dd>
                   </div>

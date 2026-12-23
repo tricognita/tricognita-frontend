@@ -111,8 +111,8 @@ export function ExceptionsScreen() {
           )}
         </QueryBoundary>
       </Section>
-      {canManage && (
-        <AddExceptionForm open={adding} onClose={() => setAdding(false)} controls={controls.data ?? []} resources={resources.data ?? []} />
+      {canManage && adding && (
+        <AddExceptionForm open onClose={() => setAdding(false)} controls={controls.data ?? []} resources={resources.data ?? []} />
       )}
     </VStack>
   );
