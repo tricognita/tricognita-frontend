@@ -52,7 +52,7 @@ export const blankPolicyForm = (): PolicyForm => ({
   windowOn: false, tz: "UTC", days: [], start: "22:00", end: "23:00", expires: "", disabled: false,
 });
 
-/** The levels this page can write. Environment and resource group rules wait for founder decision D-13. */
+/** The levels this page can write. Environment and resource group rules are not available yet. */
 export const editable = (p: RemediationPolicyDTO) =>
   (p.level === "tenant" || p.level === "account" || p.level === "action") && !p.environment && !p.resourceGroup &&
   // the editor holds one window; saving a new version of more would silently remove the others

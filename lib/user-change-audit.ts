@@ -63,10 +63,10 @@ export function userChangeAudits(id: string, change: UserChange, current: UserCu
     out.push({ type: "user.modules_changed", privileged: true, metadata: { target_id: id, modules: change.modules } });
   }
   if (change.status !== undefined) {
-    // Only a move INTO "active" from another state grants access back; deactivating or suspending reduces it.
+    // A closed account moving to "active" or "invite" can be used again; deactivating or suspending reduces access.
     out.push({
       type: "user.status_changed",
-      privileged: change.status === "active" && current.status !== "active",
+      privileged: current.status !== "active" && change.status !== current.status && (change.status === "active" || change.status === "invite"),
       metadata: { target_id: id, status: change.status, previous_status: current.status },
     });
   }

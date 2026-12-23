@@ -1,5 +1,5 @@
 /**
- * W3-05 / W3-03: the rollback route plan, who is offered a rollback, approval progress taken only from the
+ * The rollback route plan, who is offered a rollback, approval progress taken only from the
  * server, and an evidence trail whose failure never reads as "no evidence".
  */
 import { isAwaitingVerification, remediationQueue, remediationsNeedingAction } from "@/lib/domain";

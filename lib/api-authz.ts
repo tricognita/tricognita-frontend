@@ -274,7 +274,7 @@ export const MUTATION_POLICY: Array<{ prefix: string; roles: Role[] }> = [
   { prefix: "/api/scans", roles: ["ADMIN", "SECOPS"] },
 ];
 
-// Who approved and ran a fix (founder decision D-11): the roles that decide a fix plus AUDITOR, read only. Equals
+// Who approved and ran a fix: the roles that decide a fix plus AUDITOR, read only. Equals
 // viewRemediationEvidence in rbac.ts. The id comes before the verb, so this one is a pattern, not a prefix.
 const REMEDIATION_EVIDENCE_API = /^\/api\/remediation\/[^/?]+\/evidence(\?|$)/;
 export const REMEDIATION_EVIDENCE_ROLES: Role[] = ["ADMIN", "SECOPS", "SOC_LEAD", "AUDITOR"];

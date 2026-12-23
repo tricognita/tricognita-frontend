@@ -30,6 +30,7 @@ test("lateral or unknown role moves are privileged", () => {
 });
 
 test("reactivation is privileged, deactivation is reducing", () => {
+  assert.equal(classifyUserChange({ status: "invite" }, { role: "ADMIN", status: "deactivated" }), "privileged");
   assert.equal(classifyUserChange({ status: "active" }, suspended), "privileged");
   assert.equal(classifyUserChange({ status: "deactivated" }, viewer), "reducing");
   assert.equal(classifyUserChange({ status: "invite" }, viewer), "reducing");

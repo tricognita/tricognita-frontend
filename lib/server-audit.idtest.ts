@@ -29,26 +29,18 @@ test("an MFA-verified sign-in fails closed, and its record carries the session's
   assert.equal((await auditOwnCredentialEvent({ ...session, mfa: true }, "auth.login"))?.status, 503);
 });
 
-test("someone without a second factor is not locked out when Go refuses the mirror record with mfa_required", async () => {
+test("without a second factor, only Go's mfa_required lets a person in to enrol; anything else still fails closed", async () => {
   const { auditOwnCredentialEvent } = await load();
-  start(403, "postgres");
-  assert.equal(await auditOwnCredentialEvent({ ...session, mfa: false }, "auth.login"), null);
-  assert.equal(calls.length, 1, "the record is still attempted");
-});
-
-test("without Go-owned identity there is no other record, so the same step fails closed for everyone", async () => {
-  const { auditOwnCredentialEvent } = await load();
-  start(403, "");
-  assert.equal((await auditOwnCredentialEvent({ ...session, mfa: false }, "auth.login"))?.status, 503);
-});
-
-test("organisation mandates MFA under legacy identity: only Go's mfa_required lets an unenrolled person in to enrol", async () => {
-  const { auditOwnCredentialEvent } = await load();
-  start(403, ""); error = "mfa_required";
-  assert.equal(await auditOwnCredentialEvent({ ...session, mfa: false }, "auth.login"), null);
-  assert.equal((await auditOwnCredentialEvent({ ...session, mfa: true }, "auth.login"))?.status, 503, "not for a session that has its second factor");
-  error = "module_not_permitted";
-  assert.equal((await auditOwnCredentialEvent({ ...session, mfa: false }, "auth.login"))?.status, 503);
+  for (const source of ["postgres", ""]) {
+    start(403, source); error = "mfa_required";
+    assert.equal(await auditOwnCredentialEvent({ ...session, mfa: false }, "auth.login"), null, source);
+    assert.equal(calls.length, 1, "the record is still attempted");
+    assert.equal((await auditOwnCredentialEvent({ ...session, mfa: true }, "auth.login"))?.status, 503, "not for a session that has its second factor");
+    error = "module_not_permitted";
+    assert.equal((await auditOwnCredentialEvent({ ...session, mfa: false }, "auth.login"))?.status, 503, source);
+    start(503, source);
+    assert.equal((await auditOwnCredentialEvent({ ...session, mfa: false }, "auth.login"))?.status, 503, source);
+  }
 });
 
 test("administration is refused when its record is refused, and when no session can vouch for the caller", async () => {

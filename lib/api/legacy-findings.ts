@@ -88,6 +88,7 @@ async function readStatus(fetchPage: PageFetcher, status: ApiFindingStatus, cap:
     first ??= page;
     rows.push(...page.findings);
     if (!page.nextCursor) return { rows, first, truncated: false };
+    if (page.nextCursor === cursor) throw new Error("The findings API repeated a page.");
     if (rows.length >= cap) return { rows, first, truncated: true };
     cursor = page.nextCursor;
   }

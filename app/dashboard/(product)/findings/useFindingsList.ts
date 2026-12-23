@@ -32,8 +32,16 @@ export function useFindingsList(query: FindingsQuery, key: string): FindingsList
     queryRef.current = query;
   });
 
+  // One number per first-page load. A "load more" answer that arrives after the filters changed or a refresh is dropped.
+  const generation = React.useRef(0);
+  const moreInFlight = React.useRef(false);
+
   React.useEffect(() => {
     let live = true;
+    generation.current++;
+    moreInFlight.current = false;
+    setLoadingMore(false);
+    setCursor(null);
     setLoading(true);
     setError(null);
     setLoadMoreError(null);
@@ -50,7 +58,7 @@ export function useFindingsList(query: FindingsQuery, key: string): FindingsList
         if (!live) return;
         setItems([]);
         setCounts(null);
-        setCursor(null);
+        setAsOf(null);
         setError(e instanceof Error ? e : new Error(String(e)));
         setLoading(false);
       });
@@ -60,18 +68,27 @@ export function useFindingsList(query: FindingsQuery, key: string): FindingsList
   }, [key, nonce]);
 
   const loadMore = React.useCallback(() => {
-    if (!cursor || isLoadingMore) return;
+    if (!cursor || moreInFlight.current) return;
+    const mine = generation.current;
+    moreInFlight.current = true;
     setLoadingMore(true);
     setLoadMoreError(null);
     fetchFindingsPage({ ...queryRef.current, cursor })
       .then((p) => {
+        if (mine !== generation.current) return;
         setItems((prev) => [...prev, ...p.findings]);
         setCounts(p.counts);
         setCursor(p.nextCursor);
       })
-      .catch((e: unknown) => setLoadMoreError(e instanceof Error ? e : new Error(String(e))))
-      .finally(() => setLoadingMore(false));
-  }, [cursor, isLoadingMore]);
+      .catch((e: unknown) => {
+        if (mine === generation.current) setLoadMoreError(e instanceof Error ? e : new Error(String(e)));
+      })
+      .finally(() => {
+        if (mine !== generation.current) return;
+        moreInFlight.current = false;
+        setLoadingMore(false);
+      });
+  }, [cursor]);
 
   return { items, counts, asOf, hasMore: cursor !== null, isLoading, isLoadingMore, error, loadMoreError, loadMore, refresh: () => setNonce((n) => n + 1) };
 }

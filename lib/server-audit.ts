@@ -88,10 +88,9 @@ async function auditRefusal(session: UpstreamSession, type: string, metadata: Re
 
 /**
  * Audit step for a person's own sign-in or password change. Fail closed like requireServerAuditEvent, with one
- * exception: under Go-owned identity a session without a second factor may be one the Go API refuses with
- * mfa_required (enrolment pending, privileged role, or the organisation requires MFA). Refusing the sign-in or the
- * mandatory password change for that would lock the person out of enrolling. Go has then already saved, or saves in
- * the same transaction, its own record (auth.password.verified, identity.password.*), so this mirror is best-effort.
+ * exception: a session without a second factor that Go refuses with exactly mfa_required (enrolment pending, privileged
+ * role, or the organisation mandates MFA). Go refuses that session everywhere, so all it can do is enrol; stopping it
+ * here would lock the person out for good. Under Go-owned identity Go has its own record of the sign-in or change.
  */
 export async function auditOwnCredentialEvent(
   session: UpstreamSession,
@@ -99,16 +98,9 @@ export async function auditOwnCredentialEvent(
   metadata: Record<string, unknown> = {},
   requestId = "",
 ): Promise<Response | null> {
-  if (process.env.IDENTITY_SOURCE === "postgres" && session.mfa !== true) {
-    await recordServerAuditEvent(session, type, metadata, requestId);
-    return null;
-  }
   const rid = requestId || `srv-${Date.now().toString(36)}`;
   const reason = await auditRefusal(session, type, metadata, rid);
-  if (reason === null) return null;
-  // Legacy identity, organisation mandates MFA, not enrolled yet: Go refuses this session everywhere, so all it can do
-  // is enrol. Only this exact answer passes; an outage or any other refusal still stops the sign-in.
-  if (reason === "mfa_required" && session.mfa !== true) return null;
+  if (reason === null || (reason === "mfa_required" && session.mfa !== true)) return null;
   return auditUnavailableResponse(rid);
 }
 

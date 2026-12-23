@@ -43,6 +43,9 @@ export async function POST(req: Request): Promise<Response> {
     return Response.json({ error: "not_found" }, { status: 404 });
   }
 
+  const deactivated = () => Response.json({ error: "account_deactivated", message: "Reactivate the account before resetting its password." }, { status: 409 });
+  if (target.status === "deactivated") return deactivated();
+
   // Privileged: the audit record is saved BEFORE the password changes; without it nothing changes (503).
   const refused = await requireServerAuditEvent({ email: session.email, tenantId: session.tenantId, role: session.role }, "user.password_reset", { target_id: userId });
   if (refused) return refused;
@@ -51,9 +54,7 @@ export async function POST(req: Request): Promise<Response> {
     updated = await adminResetPassword(userId, tempPassword);
   } catch (err) {
     const code = err instanceof Error ? err.message : "";
-    if (code === "account_deactivated") {
-      return Response.json({ error: "account_deactivated", message: "Reactivate the account before resetting its password." }, { status: 409 });
-    }
+    if (code === "account_deactivated") return deactivated();
     throw err;
   }
   if (!updated) return Response.json({ error: "not_found" }, { status: 404 });

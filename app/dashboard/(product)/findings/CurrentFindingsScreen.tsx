@@ -62,6 +62,10 @@ export function CurrentFindingsScreen() {
           className="flex flex-wrap items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
+            // Enter does not leave the box, so its own onBlur has not run.
+            const form = new FormData(e.currentTarget);
+            filters.set("control", String(form.get("control") ?? "").trim() || null);
+            filters.set("check", String(form.get("check") ?? "").trim() || null);
             filters.set("q", search.trim().slice(0, 100) || null);
           }}
         >
@@ -75,6 +79,7 @@ export function CurrentFindingsScreen() {
           </select>
           <input
             aria-label="Control id"
+            name="control"
             placeholder="Control (e.g. TC-IAM-01)"
             defaultValue={filters.control}
             key={`c-${filters.control}`}
@@ -84,6 +89,7 @@ export function CurrentFindingsScreen() {
           />
           <input
             aria-label="Check id"
+            name="check"
             placeholder="Check id"
             defaultValue={filters.check}
             key={`k-${filters.check}`}

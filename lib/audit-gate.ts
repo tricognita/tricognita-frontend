@@ -1,7 +1,7 @@
 /**
  * lib/audit-gate: the BFF's fail-closed audit step for privileged changes.
  *
- * Policy (founder decision 2026-12-18): a privileged action's audit record is saved BEFORE the change. The BFF
+ * Policy: a privileged action's audit record is saved BEFORE the change. The BFF
  * calls POST /api/audit/client-event first and performs the change only when the Go API answers 202. Any other
  * answer (503 audit_unavailable, 4xx, 5xx, network failure, timeout) means: do not change anything, tell the
  * caller plainly. Protective and ordinary events keep using the best-effort recordServerAuditEvent.

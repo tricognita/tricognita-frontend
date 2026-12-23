@@ -187,7 +187,6 @@ export async function POST(req: Request): Promise<Response> {
     // ── Success path ───────────────────────────────────────────────────────────
     if (attributed) await clearOnSuccess(ipKey);
     await clearOnSuccess(emailKey);
-    await touchLogin(email);
 
     // Bind access token to the client's User-Agent fingerprint
     const userAgent    = req.headers.get("user-agent") ?? "";
@@ -207,6 +206,7 @@ export async function POST(req: Request): Promise<Response> {
       rid,
     );
     if (auditRefused) return auditRefused;
+    await touchLogin(email);
 
     const refreshToken = await signRefreshToken(user.email, user.role, user.tenantId, mfaVerified, sessionsValidAfter, undefined, sat);
 

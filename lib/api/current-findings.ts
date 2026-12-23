@@ -98,7 +98,7 @@ export function buildFindingsQuery(input: URLSearchParams): QueryResult {
   const q = input.get("q");
   if (q !== null) {
     const t = q.trim();
-    if (t.length > 100) return bad("q");
+    if (t.length > 100 || /[\x00-\x1f\x7f]/.test(t)) return bad("q");
     if (t !== "") out.set("q", t);
   }
   const cursor = input.get("cursor");
@@ -161,6 +161,7 @@ export function validateFindingsPage(b: unknown): string | null {
     if (p) return p;
   }
   if (!(b.nextCursor === null || b.nextCursor === undefined || isStr(b.nextCursor))) return "malformed nextCursor";
+  if (!isObj(b.basis) || !isStr(b.basis.asOf)) return "missing basis";
   if (!isObj(b.counts)) return "missing counts";
   for (const k of API_FINDING_STATUSES) {
     const n = b.counts[k];

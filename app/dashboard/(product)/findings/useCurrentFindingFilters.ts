@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { API_FINDING_STATUSES, API_SEVERITIES, type ApiFindingStatus, type FindingsQuery } from "@/lib/api/current-findings";
 
@@ -37,11 +38,19 @@ export function useCurrentFindingFilters(): FindingFilterState {
   const check = params.get("check") ?? "";
   const search = params.get("q") ?? "";
 
+  // Leaving a text box and pressing a button are two changes in one tick, before the URL updates: build each on the last.
+  const latest = React.useRef(params.toString());
+  React.useEffect(() => {
+    latest.current = params.toString();
+  }, [params]);
+
   const set = (key: string, value: string | null) => {
-    const next = new URLSearchParams(params.toString());
+    const next = new URLSearchParams(latest.current);
     if (!value) next.delete(key);
     else next.set(key, value);
     const query = next.toString();
+    if (query === latest.current) return;
+    latest.current = query;
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
 
@@ -63,7 +72,10 @@ export function useCurrentFindingFilters(): FindingFilterState {
     check,
     search,
     set,
-    clear: () => router.replace(`${pathname}?view=checks`, { scroll: false }),
+    clear: () => {
+      latest.current = "view=checks";
+      router.replace(`${pathname}?view=checks`, { scroll: false });
+    },
     isFiltered: status !== "open" || !!(severity || account || control || check || search),
     query,
     key: JSON.stringify(query),
