@@ -40,7 +40,9 @@ export type RemediationState =
   | "PARTIAL"
   | "FAILED"
   | "REJECTED"
-  | "EXPIRED";
+  | "EXPIRED"
+  /** The change was made and later undone: the earlier setting is back. */
+  | "ROLLED_BACK";
 
 /**
  * What the product may CLAIM about a remediation, as opposed to what happened
@@ -55,7 +57,8 @@ export type RemediationVerdict =
   | "NOT_EFFECTIVE"
   | "UNVERIFIED"
   | "FAILED"
-  | "REJECTED";
+  | "REJECTED"
+  | "ROLLED_BACK";
 
 export type FindingStatus =
   | "OPEN"
@@ -212,6 +215,7 @@ export const REMEDIATION_STATE: Record<RemediationState, StatusPresentation> = {
   FAILED: { label: "Failed", intent: "danger", shape: "square", meaning: "The change did not apply." },
   REJECTED: { label: "Rejected", intent: "neutral", shape: "diamond", meaning: "An approver declined the change." },
   EXPIRED: { label: "Expired", intent: "neutral", shape: "hollow", meaning: "The approval window closed." },
+  ROLLED_BACK: { label: "Rolled back", intent: "neutral", shape: "diamond", meaning: "The change was undone. The earlier setting is back." },
 };
 
 export const REMEDIATION_VERDICT: Record<RemediationVerdict, StatusPresentation> = {
@@ -221,6 +225,7 @@ export const REMEDIATION_VERDICT: Record<RemediationVerdict, StatusPresentation>
   UNVERIFIED: { label: "Unconfirmed", intent: "warning", shape: "half", meaning: "The change was made. The control could not be re-checked, so nothing is claimed." },
   FAILED: { label: "Failed", intent: "danger", shape: "square", meaning: "The change could not be applied." },
   REJECTED: { label: "Rejected", intent: "neutral", shape: "diamond", meaning: "An approver declined the change." },
+  ROLLED_BACK: { label: "Rolled back", intent: "neutral", shape: "diamond", meaning: "The earlier setting was restored, so the problem may be back." },
 };
 
 export const FINDING_STATUS: Record<FindingStatus, StatusPresentation> = {

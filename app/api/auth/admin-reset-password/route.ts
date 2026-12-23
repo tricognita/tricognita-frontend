@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { verifySession, sessionCookieName } from "@/lib/auth";
 import { findById, adminResetPassword, sanitize } from "@/lib/users";
-import { recordServerAuditEvent } from "@/lib/server-audit";
+import { requireServerAuditEvent } from "@/lib/server-audit";
 import { canSeeTenant } from "@/lib/tenant-assign";
 
 export const runtime = "nodejs";
@@ -43,6 +43,9 @@ export async function POST(req: Request): Promise<Response> {
     return Response.json({ error: "not_found" }, { status: 404 });
   }
 
+  // Privileged: the audit record is saved BEFORE the password changes; without it nothing changes (503).
+  const refused = await requireServerAuditEvent({ email: session.email, tenantId: session.tenantId, role: session.role }, "user.password_reset", { target_id: userId });
+  if (refused) return refused;
   let updated;
   try {
     updated = await adminResetPassword(userId, tempPassword);
@@ -55,7 +58,6 @@ export async function POST(req: Request): Promise<Response> {
   }
   if (!updated) return Response.json({ error: "not_found" }, { status: 404 });
 
-  await recordServerAuditEvent({ email: session.email, tenantId: session.tenantId, role: session.role }, "user.password_reset", { target: updated.email });
   return Response.json({
     user: sanitize(updated),
     mustReset: true,

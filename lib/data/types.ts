@@ -1,5 +1,6 @@
 import type { RemediationOffer } from "@/lib/api/adapters/remediation";
 import type { RemediationRequestInput } from "@/lib/api/remediation";
+import type { RemediationEvidenceEventDTO } from "@/lib/api/dto/remediation-governance";
 import type { VerifyNowResult } from "@/lib/api/controls";
 import type { ManualAppliedInput, ManualProposalInput, ManualVerifyResult } from "@/lib/api/manual-remediation";
 import type { AuditPage } from "@/lib/api/audit";
@@ -15,6 +16,7 @@ import type {
   Exception,
   Finding,
   Remediation,
+  ApprovalProgress,
   Organisation,
   Report,
   Resource,
@@ -59,7 +61,10 @@ export interface DataSource {
   // customer's cloud, and one that pretended to would be worse than one that
   // admits it cannot.
   requestRemediation(input: RemediationRequestInput): Promise<{ id: string }>;
-  approveRemediation(id: string): Promise<void>;
+  /** Returns the server's approval count while more approvers are needed. */
+  approveRemediation(id: string): Promise<ApprovalProgress | undefined>;
+  requestRemediationRollback(id: string): Promise<void>;
+  getRemediationEvidence(id: string): Promise<RemediationEvidenceEventDTO[]>;
   rejectRemediation(id: string, reason: string): Promise<void>;
   executeRemediation(id: string): Promise<Remediation>;
   /** On-demand re-check of one resource against one control ("Verify now"). */

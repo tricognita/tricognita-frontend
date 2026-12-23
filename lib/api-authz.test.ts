@@ -87,3 +87,13 @@ test("/api/scan: only ADMIN may call it, and only from the platform tenant; cust
   assert.equal(isPlatformOnlyApi("/api/cloud/scan"), false);
   assert.equal(roleMayCallApi("SECOPS", "/api/cloud/scan"), apiRequiredRoles("/api/cloud/scan") === null || (apiRequiredRoles("/api/cloud/scan") as string[]).includes("SECOPS"));
 });
+
+test("W2: scan history is read like findings; only ADMIN and SECOPS may start a scan", () => {
+  assert.equal(roleMayCallApi("VIEWER", "/api/scans", "GET"), true);
+  assert.equal(roleMayCallApi("AUDITOR", "/api/scans/abc", "GET"), true);
+  assert.equal(roleMayCallApi("ADMIN", "/api/scans", "POST"), true);
+  assert.equal(roleMayCallApi("SECOPS", "/api/scans", "POST"), true);
+  for (const r of ["VIEWER", "AUDITOR", "SOC_LEAD", "DEVSECOPS", "CLOUD_ENGINEER", "CLIENT"]) {
+    assert.equal(roleMayCallApi(r, "/api/scans", "POST"), false, `${r} must not start a scan`);
+  }
+});

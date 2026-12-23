@@ -6,7 +6,10 @@ import {
   approveRemediation as approveRemediationApi,
   rejectRemediation as rejectRemediationApi,
   executeRemediation as executeRemediationApi,
+  requestRemediationRollback as requestRemediationRollbackApi,
+  fetchRemediationEvidence,
 } from "@/lib/api/remediation";
+import { toApprovalProgress } from "@/lib/api/adapters/remediation";
 import type { DataSource } from "./types";
 import { NotImplementedError } from "./types";
 import {
@@ -101,9 +104,11 @@ export const apiSource: DataSource = {
   getRemediations: fetchRemediations,
   getRemediationOffers: fetchRemediationOffers,
   requestRemediation: requestRemediationApi,
-  approveRemediation: async (id: string) => {
-    await approveRemediationApi(id);
+  approveRemediation: async (id: string) => toApprovalProgress(await approveRemediationApi(id)),
+  requestRemediationRollback: async (id: string) => {
+    await requestRemediationRollbackApi(id);
   },
+  getRemediationEvidence: fetchRemediationEvidence,
   rejectRemediation: async (id: string, reason: string) => {
     await rejectRemediationApi(id, reason);
   },

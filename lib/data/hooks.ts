@@ -19,6 +19,7 @@ import type {
   Finding,
   Organisation,
   Remediation,
+  ApprovalProgress,
   Report,
   Resource,
   User,
@@ -26,6 +27,7 @@ import type {
 } from "@/lib/domain";
 import type { RemediationOffer } from "@/lib/api/adapters/remediation";
 import type { RemediationRequestInput } from "@/lib/api/remediation";
+import type { RemediationEvidenceEventDTO } from "@/lib/api/dto/remediation-governance";
 import type { VerifyNowResult } from "@/lib/api/controls";
 import { PartialResourcesError } from "@/lib/api/controls";
 import { isAbortError } from "@/lib/api/client";
@@ -141,6 +143,10 @@ export const useRemediations = (): Query<Remediation[]> => {
   return useQuery(may ? "remediations" : null, () => dataSource.getRemediations(), undefined, may === false);
 };
 
+/** Read only once mounted, so a trail loads when someone opens it. The BFF and the Go API check the role. */
+export const useRemediationEvidence = (id: string): Query<RemediationEvidenceEventDTO[]> =>
+  useQuery(`remediation-evidence:${id}`, () => dataSource.getRemediationEvidence(id));
+
 export const useRemediationOffers = (controlId?: string): Query<RemediationOffer[]> => {
   const may = useMayRead("/api/remediation/actions");
   return useQuery(
@@ -171,7 +177,7 @@ const family = (prefix: string) => (key: unknown) => typeof key === "string" && 
 
 // Exported for the unit test: SWR matches a string key exactly, so "control-results" alone refreshed nothing.
 export const REMEDIATION_KEYS = ["remediations", "controls", "verification-runs", "evidence", "assurance-record", "drift", "resources"];
-export const REMEDIATION_KEY_FAMILIES = ["control:", "control-results:", "control-history:", "remediation-offers"];
+export const REMEDIATION_KEY_FAMILIES = ["control:", "control-results:", "control-history:", "remediation-offers", "remediation-evidence:"];
 
 export async function revalidateAfterRemediation(mutate: Mutate): Promise<void> {
   await Promise.all([
@@ -182,7 +188,8 @@ export async function revalidateAfterRemediation(mutate: Mutate): Promise<void> 
 
 export interface RemediationMutations {
   request: (input: RemediationRequestInput) => Promise<string>;
-  approve: (id: string) => Promise<void>;
+  approve: (id: string) => Promise<ApprovalProgress | undefined>;
+  rollback: (id: string) => Promise<void>;
   reject: (id: string, reason: string) => Promise<void>;
   apply: (id: string) => Promise<Remediation>;
   pending: boolean;
@@ -226,6 +233,7 @@ export function useRemediationMutations(): RemediationMutations {
   return {
     request: (input) => run(async () => (await dataSource.requestRemediation(input)).id),
     approve: (id) => run(() => dataSource.approveRemediation(id)),
+    rollback: (id) => run(() => dataSource.requestRemediationRollback(id)),
     reject: (id, reason) => run(() => dataSource.rejectRemediation(id, reason)),
     apply: (id) => run(() => dataSource.executeRemediation(id)),
     pending,

@@ -1,0 +1,71 @@
+"use client";
+
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { API_FINDING_STATUSES, API_SEVERITIES, type ApiFindingStatus, type FindingsQuery } from "@/lib/api/current-findings";
+
+/**
+ * Check-findings filter state, kept in the URL so a filtered queue can be sent to a colleague.
+ * Values are the API's own (status open|fixed|not_assessed|excepted, lowercase severity); the default status is open.
+ */
+
+export interface FindingFilterState {
+  status: ApiFindingStatus;
+  severity: string | null;
+  account: string;
+  control: string;
+  check: string;
+  search: string;
+  set: (key: "status" | "severity" | "account" | "control" | "check" | "q", value: string | null) => void;
+  clear: () => void;
+  isFiltered: boolean;
+  query: FindingsQuery;
+  /** Stable key for the current filters; a change resets pagination. */
+  key: string;
+}
+
+export function useCurrentFindingFilters(): FindingFilterState {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+
+  const rawStatus = params.get("status")?.toLowerCase() ?? "";
+  const status = (API_FINDING_STATUSES as readonly string[]).includes(rawStatus) ? (rawStatus as ApiFindingStatus) : "open";
+  const rawSev = params.get("severity")?.toLowerCase() ?? "";
+  const severity = (API_SEVERITIES as readonly string[]).includes(rawSev) ? rawSev : null;
+  const account = params.get("account") ?? "";
+  const control = params.get("control") ?? "";
+  const check = params.get("check") ?? "";
+  const search = params.get("q") ?? "";
+
+  const set = (key: string, value: string | null) => {
+    const next = new URLSearchParams(params.toString());
+    if (!value) next.delete(key);
+    else next.set(key, value);
+    const query = next.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  };
+
+  const query: FindingsQuery = {
+    status,
+    ...(severity ? { severity: [severity] } : {}),
+    ...(account ? { cloud_account_id: account } : {}),
+    ...(control ? { control_id: control } : {}),
+    ...(check ? { check_id: check } : {}),
+    ...(search ? { q: search } : {}),
+    limit: 50,
+  };
+
+  return {
+    status,
+    severity,
+    account,
+    control,
+    check,
+    search,
+    set,
+    clear: () => router.replace(`${pathname}?view=checks`, { scroll: false }),
+    isFiltered: status !== "open" || !!(severity || account || control || check || search),
+    query,
+    key: JSON.stringify(query),
+  };
+}

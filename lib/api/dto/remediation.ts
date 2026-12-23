@@ -23,9 +23,9 @@ export interface RemediationDTO {
   controlId: string;
   action: string;
   summary: string;
-  /** REQUESTED | APPROVED | EXECUTING | SUCCEEDED | FAILED | REJECTED | EXPIRED */
+  /** REQUESTED | APPROVED | EXECUTING | SUCCEEDED | FAILED | REJECTED | EXPIRED | ROLLED_BACK */
   state: string;
-  /** PENDING | REMEDIATED | NOT_EFFECTIVE | UNVERIFIED | FAILED | REJECTED */
+  /** PENDING | REMEDIATED | NOT_EFFECTIVE | UNVERIFIED | FAILED | REJECTED | ROLLED_BACK */
   outcome: string;
   verificationRunId?: string;
   verificationStatus?: string;
@@ -36,4 +36,11 @@ export interface RemediationDTO {
   executedAt?: string;
   finishedAt?: string;
   failureReason?: string;
+  /** Distinct approvals so far, and how many are needed. Sent only while state is REQUESTED. */
+  approvals?: number;
+  approvalsRequired?: number;
+  /** Sent only when true: a rollback can be requested. */
+  canRollback?: boolean;
+  /** The remediation this request restores. */
+  rollbackOf?: string;
 }

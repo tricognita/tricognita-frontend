@@ -1,5 +1,5 @@
 import { callUpstream } from "@/lib/bff-upstream";
-import { checkCreateBody, checkIdempotencyKey, checkListQuery, upstreamValidators } from "@/lib/api/scans";
+import { checkCreateBody, checkIdempotencyKey, checkListQuery, shapeScanList, upstreamValidators } from "@/lib/api/scans";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,6 +18,7 @@ export async function GET(req: Request): Promise<Response> {
     timeoutMs: 10_000,
     precheck: () => (q.ok ? null : Response.json({ error: q.error }, { status: 400 })),
     validate: upstreamValidators.list,
+    transform: (b, session) => shapeScanList(b, session.role),
   });
 }
 

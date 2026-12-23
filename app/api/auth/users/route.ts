@@ -4,7 +4,7 @@ import { sendPlainEmail } from "@/lib/notify";
 import { cookies } from "next/headers";
 import { verifySession, sessionCookieName, ROLES, type Role } from "@/lib/auth";
 import { listUsers, inviteUser, sanitize, type UserPlan } from "@/lib/users";
-import { recordServerAuditEvent } from "@/lib/server-audit";
+import { recordServerAuditEvent, requireServerAuditEvent } from "@/lib/server-audit";
 import { resolveInviteTenant, canSeeTenant } from "@/lib/tenant-assign";
 import { isPlausibleEmail } from "@/lib/email-format";
 
@@ -70,6 +70,9 @@ export async function POST(req: Request): Promise<Response> {
     return Response.json({ error: tenant.error }, { status: tenant.error === "invalid_tenant" ? 400 : 403 });
   }
 
+  // Privileged: the audit record is saved BEFORE the invitation exists; without it nothing is created (503).
+  const refused = await requireServerAuditEvent(session, "user.invited", { invited: email, role, tenant: tenant.tenantId });
+  if (refused) return refused;
   try {
     const user = await inviteUser({ email, name, role, plan, modules: modules ?? defaultModulesFor(role), tenantId: tenant.tenantId });
     const setupToken = "setupToken" in user && typeof (user as { setupToken?: unknown }).setupToken === "string"
@@ -80,6 +83,7 @@ export async function POST(req: Request): Promise<Response> {
       { name, email, role, invitedBy: session.email || "an administrator", ...(setupToken ? { setupToken } : {}) },
       { env: process.env, send: sendPlainEmail },
     );
+    // The outcome of the delivery, best-effort: the invitation itself was recorded above, before it existed.
     await recordServerAuditEvent(session, "user.invited", {
       invited: email, role, tenant: tenant.tenantId, delivery: invitation.status, delivery_reason: invitation.reason ?? null,
     });

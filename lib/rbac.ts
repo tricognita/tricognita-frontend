@@ -81,6 +81,9 @@ export type Capability =
   | "runVerification"      // POST /api/controls/:id/verify
   | "requestRemediation"   // POST /api/remediation
   | "approveRemediation"   // POST /api/remediation/:id/approve|reject
+  | "manageRemediationPolicy" // POST /api/remediation/policies (the Go API also needs MFA)
+  | "operateKillSwitch"    // POST /api/remediation/kill-switch (the Go API needs MFA to release)
+  | "viewRemediationEvidence" // GET /api/remediation/:id/evidence
   | "manageExceptions"     // POST/DELETE /api/exceptions
   | "viewEvidence"         // GET /api/assurance/evidence/:id, /verify/:id
   | "exportReports"        // GET /api/reports, /api/reports/:id
@@ -148,6 +151,9 @@ const CAPABILITIES: Record<Capability, Role[]> = {
   // Approval and risk acceptance stay with Security Operations and Admin.
   approveRemediation:  ["ADMIN", "SECOPS", "SOC_LEAD"],
   manageExceptions:    ["ADMIN", "SECOPS", "SOC_LEAD"],
+  manageRemediationPolicy: ["ADMIN"],
+  operateKillSwitch:   ["ADMIN", "SECOPS"],
+  viewRemediationEvidence: ["ADMIN", "SECOPS", "SOC_LEAD", "AUDITOR"],
   viewOperations:      ["ADMIN", "SECOPS", "SOC_LEAD"],
 
   // Administration + alert routing (AUD-15: matches MUTATION_POLICY / Go TierOperator).

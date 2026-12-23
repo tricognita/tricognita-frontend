@@ -711,6 +711,7 @@ export function isRemediationConfirmed(remediation: Remediation): boolean {
 }
 
 export function isAwaitingVerification(remediation: Remediation): boolean {
+  if (remediation.verdict === "ROLLED_BACK") return false; // undone: there is nothing left to confirm
   if (remediation.state === "APPLIED") {
     return !isRemediationConfirmed(remediation) && remediation.verdict !== "NOT_EFFECTIVE";
   }
@@ -769,6 +770,19 @@ export function remediationActionVisibility(
 }
 
 /**
+ * Whether a rollback may be asked for: the write succeeded, the server says it can be restored, and the viewer may
+ * approve. A missing flag means no. The server decides again, and the rollback still needs a second person.
+ */
+export function remediationRollbackOffered(remediation: Remediation, mayApprove: boolean): boolean {
+  return mayApprove && remediation.state === "APPLIED" && remediation.canRollback === true;
+}
+
+/** The undecided or running request that undoes `id`, if there is one. A rejected or failed one does not count. */
+export function openRollbackOf(id: string, all: readonly Remediation[]): Remediation | undefined {
+  return all.find((r) => r.rollbackOf === id && ["PENDING_APPROVAL", "APPROVED", "EXECUTING"].includes(r.state));
+}
+
+/**
  * The operational queue: every remediation in exactly one bucket.
  *
  * Buckets, not a ranked list. A single ordering would have to decide that a
@@ -817,12 +831,14 @@ export function remediationQueue(remediations: Remediation[]): RemediationQueue 
         // A change the provider accepted, sorted by what re-checking found.
         // Without this case every applied change fell through the switch and
         // vanished from the board, including ones verification had confirmed.
-        if (isRemediationConfirmed(r)) queue.confirmed.push(r);
+        if (r.verdict === "ROLLED_BACK") queue.closed.push(r); // a finished rollback request
+        else if (isRemediationConfirmed(r)) queue.confirmed.push(r);
         else if (r.verdict === "NOT_EFFECTIVE") queue.needsAttention.push(r);
         else queue.awaitingVerification.push(r);
         break;
       case "REJECTED":
       case "EXPIRED":
+      case "ROLLED_BACK":
         queue.closed.push(r);
         break;
       case "NOT_STARTED":

@@ -107,6 +107,12 @@ export function RemediationScreen() {
       <nav aria-label="Related surfaces">
         <HStack gap="lg" className="flex-wrap">
           <Link
+            href="/dashboard/remediation/governance"
+            className="text-[var(--text-xs)] underline underline-offset-2 text-[var(--fg-muted)] hover:text-[var(--fg)] rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)]"
+          >
+            Fix rules and kill switch
+          </Link>
+          <Link
             href="/dashboard/findings"
             className="text-[var(--text-xs)] underline underline-offset-2 text-[var(--fg-muted)] hover:text-[var(--fg)] rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)]"
           >

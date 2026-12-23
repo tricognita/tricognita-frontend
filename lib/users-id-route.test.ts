@@ -8,22 +8,29 @@ const st = {
   session: null as Sess,
   target: { id: "u2", email: "t@a.test", role: "VIEWER", tenantId: "t-a", modules: ["Findings"] } as Record<string, unknown> | null,
   updated: [] as Array<[string, string[]]>,
+  order: [] as string[], auditRefuses: false, statusError: null as string | null,
   deleteResult: true as boolean, deleteError: null as string | null, deleted: [] as string[],
 };
 mock.module("next/headers", { namedExports: { cookies: async () => ({ get: () => ({ value: "sess" }) }) } });
 mock.module("@/lib/auth", { namedExports: { verifySession: async () => st.session, sessionCookieName: () => "session", ROLES: ["ADMIN", "SECOPS", "VIEWER"] } });
-mock.module("@/lib/server-audit", { namedExports: { recordServerAuditEvent: async () => {} } });
+mock.module("@/lib/server-audit", { namedExports: {
+  recordServerAuditEvent: async () => {},
+  auditUserChange: async (_s: unknown, audits: Array<{ type: string; privileged: boolean }>) => {
+    st.order.push(...audits.map((a) => `audit:${a.type}`));
+    return st.auditRefuses && audits.some((a) => a.privileged) ? Response.json({ error: "audit_unavailable" }, { status: 503 }) : null;
+  },
+} });
 mock.module("@/lib/users", { namedExports: {
-  updateRole: async () => null, setStatus: async () => null, updatePlan: async () => null, deleteUser: async (id: string) => { if (st.deleteError) throw new Error(st.deleteError); st.deleted.push(id); return st.deleteResult; },
+  updateRole: async () => { st.order.push("role"); return st.target; }, setStatus: async () => { if (st.statusError) throw new Error(st.statusError); st.order.push("status"); return st.target; }, updatePlan: async () => null, deleteUser: async (id: string) => { if (st.deleteError) throw new Error(st.deleteError); st.deleted.push(id); return st.deleteResult; },
   sanitize: (u: Record<string, unknown>) => ({ id: u.id, modules: u.modules }),
   findByEmail: async () => ({ id: "u-admin", email: "admin@a.test", role: "ADMIN", tenantId: "t-a" }),
   findById: async () => st.target,
-  updateModules: async (id: string, m: string[]) => { st.updated.push([id, m]); return { ...st.target, modules: m }; },
+  updateModules: async (id: string, m: string[]) => { st.updated.push([id, m]); st.order.push("modules"); return { ...st.target, modules: m }; },
 } });
 
 const put = async (body: unknown, id = "u2") => (await import("../app/api/auth/users/[id]/route")).PUT(
   new Request(`http://localhost/api/auth/users/${id}`, { method: "PUT", body: JSON.stringify(body) }), { params: Promise.resolve({ id }) });
-const reset = () => { st.session = { email: "admin@a.test", role: "ADMIN", tenantId: "t-a" }; st.target = { id: "u2", email: "t@a.test", role: "VIEWER", tenantId: "t-a", modules: ["Findings"] }; st.updated = []; st.deleteResult = true; st.deleteError = null; st.deleted = []; };
+const reset = () => { st.session = { email: "admin@a.test", role: "ADMIN", tenantId: "t-a" }; st.target = { id: "u2", email: "t@a.test", role: "VIEWER", tenantId: "t-a", modules: ["Findings"] }; st.updated = []; st.order = []; st.auditRefuses = false; st.statusError = null; st.deleteResult = true; st.deleteError = null; st.deleted = []; };
 
 test("no session 401; non-admin 403; nothing changes", async () => {
   reset(); st.session = null;
@@ -105,4 +112,29 @@ test("DELETE: a 409 from the identity service becomes a 409 with its code, an ad
 test("DELETE of a user the service does not know is 404", async () => {
   reset(); st.deleteResult = false;
   assert.equal((await del()).status, 404);
+});
+
+const patch = async (body: unknown, id = "u2") => (await import("../app/api/auth/users/[id]/route")).PATCH(
+  new Request(`http://localhost/api/auth/users/${id}`, { method: "PATCH", body: JSON.stringify(body) }), { params: Promise.resolve({ id }) });
+
+test("PATCH records every change before it makes the first one", async () => {
+  reset();
+  assert.equal((await patch({ role: "SECOPS", modules: ["Findings"] })).status, 200);
+  assert.deepEqual(st.order, ["audit:role.changed", "audit:user.modules_changed", "role", "modules"]);
+});
+
+test("PATCH: a refused record is 503 and nothing changes; one bad field means nothing is recorded or changed", async () => {
+  reset(); st.auditRefuses = true;
+  assert.equal((await patch({ role: "ADMIN", modules: ["Findings"] })).status, 503);
+  assert.ok(!st.order.includes("role") && !st.order.includes("modules"), st.order.join());
+  reset();
+  assert.equal((await patch({ role: "SECOPS", modules: ["No such module"] })).status, 400);
+  assert.deepEqual(st.order, []);
+});
+
+test("PATCH: a refusal from the identity service stays a clear 409", async () => {
+  reset(); st.statusError = "invite_must_set_password";
+  const r = await patch({ status: "active" });
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).error, "invite_must_set_password");
 });

@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { verifySession, sessionCookieName, refreshCookieName, signSession, sessionCookieOptions } from "@/lib/auth";
 import { resetUserPassword } from "@/lib/users";
-import { recordServerAuditEvent } from "@/lib/server-audit";
+import { auditOwnCredentialEvent } from "@/lib/server-audit";
 import { revokeJti, deleteRefreshToken } from "@/lib/token-store";
 import { clearedAuthCookieHeaders } from "@/lib/session-clear";
 
@@ -45,13 +45,14 @@ export async function POST(req: Request): Promise<Response> {
     );
   }
 
+  // Privileged: the audit record is saved BEFORE the password changes; without it nothing changes (503).
+  const refused = await auditOwnCredentialEvent(session, "auth.password_changed", { reason: "mandatory_rotation" });
+  if (refused) return refused;
   const success = await resetUserPassword(session.email, password);
 
   if (!success) {
     return Response.json({ error: "user_not_found" }, { status: 404 });
   }
-
-  await recordServerAuditEvent({ email: session.email, tenantId: session.tenantId, role: session.role }, "auth.password_changed", { reason: "mandatory_rotation" });
 
   // With Go-owned identity the write voided every earlier session of the account, this one included
   // (re-issuing a cookie inside the same second would be voided too): end it and sign in again.

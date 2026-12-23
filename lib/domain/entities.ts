@@ -175,6 +175,12 @@ export interface RemediationOutcome {
   message?: string;
 }
 
+/** Distinct approvals on record and required, exactly as the server counted them. */
+export interface ApprovalProgress {
+  have: number;
+  need: number;
+}
+
 export interface Remediation {
   id: string;
   controlId: string;
@@ -194,6 +200,12 @@ export interface Remediation {
   approvedBy?: string;
   approvedAt?: Timestamp;
   approvalExpiresAt?: Timestamp;
+  /** Absent when the server sent no count. Never computed here. */
+  approvals?: ApprovalProgress;
+  /** True only when the server says this applied change can be restored. */
+  canRollback?: boolean;
+  /** The request this one restores. */
+  rollbackOf?: string;
   executedAt?: Timestamp;
   completedAt?: Timestamp;
   /** Plain language: what will change, in the customer's words. */

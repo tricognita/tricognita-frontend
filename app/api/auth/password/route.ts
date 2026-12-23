@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { verifySession, sessionCookieName, refreshCookieName } from "@/lib/auth";
+import { auditOwnCredentialEvent } from "@/lib/server-audit";
 import { revokeJti, deleteRefreshToken } from "@/lib/token-store";
 import { clearedAuthCookieHeaders } from "@/lib/session-clear";
 import { changePassword } from "@/lib/users";
@@ -26,6 +27,9 @@ export async function POST(req: Request): Promise<Response> {
     { status: 400 }
   );
 
+  // Privileged: audit record saved BEFORE the change, else 503 and the password is not changed.
+  const refused = await auditOwnCredentialEvent(session, "auth.password_changed", { reason: "user_change" });
+  if (refused) return refused;
   const result = await changePassword(session.email, currentPw, nextPw);
 
   if (result === "wrong_password") {

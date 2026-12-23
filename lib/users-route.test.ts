@@ -9,6 +9,7 @@ const st = {
   invite: (async (u: Record<string, unknown>) => ({ id: "u1", ...u })) as (u: Record<string, unknown>) => Promise<unknown>,
   invited: [] as Array<Record<string, unknown>>,
   audits: [] as Array<{ action: string; detail: Record<string, unknown> }>,
+  gated: [] as string[], auditRefuses: false,
 };
 mock.module("next/headers", { namedExports: { cookies: async () => ({ get: () => ({ value: "sess" }) }) } });
 mock.module("@/lib/auth", { namedExports: { verifySession: async () => st.session, sessionCookieName: () => "session", ROLES: ["ADMIN", "SECOPS", "VIEWER"] } });
@@ -19,13 +20,15 @@ mock.module("@/lib/users", {
     sanitize: (u: Record<string, unknown>) => ({ id: u.id, email: u.email, role: u.role, modules: u.modules }),
   },
 });
-mock.module("@/lib/server-audit", { namedExports: { recordServerAuditEvent: async (_s: unknown, action: string, detail: Record<string, unknown>) => { st.audits.push({ action, detail }); } } });
+mock.module("@/lib/server-audit", { namedExports: {
+  requireServerAuditEvent: async (_s: unknown, action: string) => { st.gated.push(action); return st.auditRefuses ? Response.json({ error: "audit_unavailable" }, { status: 503 }) : null; },
+  recordServerAuditEvent: async (_s: unknown, action: string, detail: Record<string, unknown>) => { st.audits.push({ action, detail }); } } });
 mock.module("@/lib/notify", { namedExports: { sendPlainEmail: async () => { throw new Error("no provider in this test"); } } });
 
 const admin = (tenantId = "t-a"): NonNullable<Session> => ({ email: "admin@a.test", role: "ADMIN", tenantId, jti: "j", exp: Math.floor(Date.now() / 1000) + 600 });
 const good = { email: "New.User@Example.Invalid", name: "New User", role: "VIEWER" };
 const post = async (body: unknown) => (await import("../app/api/auth/users/route")).POST(new Request("http://localhost/api/auth/users", { method: "POST", body: JSON.stringify(body) }));
-const reset = () => { st.session = admin(); st.invited = []; st.audits = []; st.invite = async (u) => ({ id: "u1", ...u }); delete process.env.APP_BASE_URL; };
+const reset = () => { st.session = admin(); st.invited = []; st.audits = []; st.gated = []; st.auditRefuses = false; st.invite = async (u) => ({ id: "u1", ...u }); delete process.env.APP_BASE_URL; };
 
 test("no session 401; non-admin 403; nothing is created", async () => {
   reset(); st.session = null;
@@ -78,4 +81,11 @@ test("an unexpected failure is 500 invite_failed and never echoes the internal m
   assert.equal(r.status, 500);
   const text = JSON.stringify(await r.json());
   assert.ok(text.includes("invite_failed")); assert.ok(!/ECONNREFUSED|10\.1\.2\.3|svc/.test(text));
+});
+
+test("the invitation is recorded before it exists: a refused record is 503 and creates nothing", async () => {
+  reset(); st.auditRefuses = true;
+  assert.equal((await post(good)).status, 503);
+  assert.deepEqual(st.gated, ["user.invited"]);
+  assert.equal(st.invited.length, 0);
 });

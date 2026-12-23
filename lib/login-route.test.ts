@@ -10,6 +10,9 @@ const st = {
   failures: [] as string[],
   cleared: [] as string[],
   audits: [] as string[],
+  auditSessions: [] as Array<Record<string, unknown>>,
+  auditRefuses: false,
+  stored: 0,
 };
 const identity = { email: "u@a.test", role: "VIEWER", tenantId: "t-a", name: "U", mustReset: false, mfaEnabled: true, mfaVerified: true, mfaEnrolRequired: false, sessionsValidAfter: 0 };
 mock.module("@/lib/identity-client", { namedExports: {
@@ -22,20 +25,26 @@ mock.module("@/lib/rate-limit", { namedExports: {
   clearOnSuccess: async (k: string) => { st.cleared.push(k); },
 } });
 mock.module("@/lib/auth", { namedExports: {
+  verifySession: async () => ({ sat: 1700000000, jti: "jti-of-the-new-session" }),
   signSession: async () => "ACCESS", signRefreshToken: async () => "REFRESH",
   sessionCookieName: () => "session", sessionCookieOptions: () => "Path=/; HttpOnly", refreshCookieName: () => "refresh", refreshCookieOptions: () => "Path=/api/auth; HttpOnly",
 } });
 mock.module("@/lib/users", { namedExports: { verifyPassword: async () => null, touchLogin: async () => {} } });
 mock.module("@/lib/mfa", { namedExports: { verifyMFAToken: () => false } });
 mock.module("@/lib/datasets", { namedExports: { recordEvent: async () => {} } });
-mock.module("@/lib/token-store", { namedExports: { storeRefreshToken: async () => {}, recordSecurityEvent: async () => {}, revocationFailClosed: () => false } });
-mock.module("@/lib/server-audit", { namedExports: { recordServerAuditEvent: async (_s: unknown, a: string) => { st.audits.push(a); } } });
+mock.module("@/lib/token-store", { namedExports: { storeRefreshToken: async () => { st.stored++; }, recordSecurityEvent: async () => {}, revocationFailClosed: () => false } });
+mock.module("@/lib/server-audit", { namedExports: {
+  auditOwnCredentialEvent: async (s: Record<string, unknown>, a: string) => {
+    st.audits.push(a); st.auditSessions.push(s);
+    return st.auditRefuses ? Response.json({ error: "audit_unavailable" }, { status: 503 }) : null;
+  },
+} });
 
 const login = async (body: unknown) => (await import("../app/api/auth/login/route")).POST(new Request("http://localhost/api/auth/login", {
   method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.7" }, body: JSON.stringify(body),
 }));
 const base = { email: "U@A.test", password: "correct horse battery" };
-const reset = (r: R = { kind: "ok" }) => { st.result = r; st.verifyArgs = []; st.failures = []; st.cleared = []; st.audits = []; process.env.IDENTITY_SOURCE = "postgres"; };
+const reset = (r: R = { kind: "ok" }) => { st.result = r; st.verifyArgs = []; st.failures = []; st.cleared = []; st.audits = []; st.auditSessions = []; st.auditRefuses = false; st.stored = 0; process.env.IDENTITY_SOURCE = "postgres"; };
 
 test("a recovery code is forwarded to the Go API alone (no authenticator code), trimmed to 32 characters", async () => {
   reset();
@@ -91,4 +100,19 @@ test("a non-string recovery code is ignored, not forwarded", async () => {
   reset();
   await login({ ...base, recoveryCode: { a: 1 } });
   assert.equal((st.verifyArgs[0] as unknown[])[3], undefined);
+});
+
+test("the sign-in record speaks for the new session (its own sat, jti and second factor)", async () => {
+  reset();
+  assert.equal((await login({ ...base, mfaCode: "123456" })).status, 200);
+  const { sat, jti, mfa } = st.auditSessions[0];
+  assert.deepEqual({ sat, jti, mfa }, { sat: 1700000000, jti: "jti-of-the-new-session", mfa: true });
+});
+
+test("no record, no session: a refused audit step is 503 with no cookies and no stored refresh token", async () => {
+  reset(); st.auditRefuses = true;
+  const r = await login({ ...base, mfaCode: "123456" });
+  assert.equal(r.status, 503);
+  assert.equal(r.headers.getSetCookie().length, 0);
+  assert.equal(st.stored, 0);
 });

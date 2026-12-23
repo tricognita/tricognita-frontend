@@ -72,7 +72,7 @@ export interface UpstreamCall {
   /** Returns a reason string when a 2xx body is not a complete, usable result. */
   validate?: (body: unknown) => string | null;
   /** Shapes the body the browser receives (e.g. drop scanner output). Runs after onSuccess. */
-  transform?: (body: unknown) => unknown;
+  transform?: (body: unknown, session: UpstreamSession) => unknown;
   /** Side effects that are only valid after a verified 2xx. Errors are swallowed. */
   onSuccess?: (session: UpstreamSession, body: unknown) => void | Promise<void>;
   /**
@@ -319,7 +319,7 @@ export async function interpretUpstream(
       /* side effects must never alter a verified result */
     }
   }
-  const out = call.transform ? call.transform(parsed) : parsed;
+  const out = call.transform ? call.transform(parsed, session) : parsed;
   return Response.json(out, { status: upstream.status });
 }
 

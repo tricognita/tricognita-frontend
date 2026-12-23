@@ -543,8 +543,8 @@ export async function fetchEngines(): Promise<Engine[]> {
 
 export interface StartScanInput {
   cloudAccountId: string;
-  /** An engine name from /api/engines (an opaque id; never shown to the user); the product never assumes one. */
-  engine: string;
+  /** An engine name from /api/engines, only when the user picked one. Left out, the server chooses. */
+  engine?: string;
   provider: string;
   checks?: string[];
   services?: string[];
@@ -564,9 +564,9 @@ export async function startScan(
   const attempts = opts.attempts ?? 3;
   const body: Record<string, unknown> = {
     cloud_account_id: input.cloudAccountId,
-    engine: input.engine,
     provider: apiProvider(input.provider),
   };
+  if (input.engine) body.engine = input.engine;
   if (input.checks && input.checks.length > 0) body.checks = input.checks;
   if (input.services && input.services.length > 0) body.services = input.services;
   if (input.excludedChecks && input.excludedChecks.length > 0) body.excluded_checks = input.excludedChecks;
@@ -745,7 +745,7 @@ export const MAX_CHECKS = 2000;
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; error: string };
 
-/** POST /api/scans body: exactly {cloud_account_id, engine, provider, checks?}. The engine is a name from /api/engines. */
+/** POST /api/scans body: {cloud_account_id, provider, engine?, checks?}. Without an engine the Go API chooses one. */
 export function checkCreateBody(raw: string): Checked<string> {
   if (raw.length > 256 * 1024) return { ok: false, error: "payload_too_large" };
   let parsed: unknown;
@@ -757,9 +757,10 @@ export function checkCreateBody(raw: string): Checked<string> {
   if (!isObj(parsed)) return { ok: false, error: "invalid_json" };
   const id = parsed.cloud_account_id;
   if (typeof id !== "string" || !SCAN_ID.test(id)) return { ok: false, error: "cloud_account_id_required" };
-  if (typeof parsed.engine !== "string" || !ENGINE.test(parsed.engine)) return { ok: false, error: "invalid_engine" };
+  if (parsed.engine !== undefined && (typeof parsed.engine !== "string" || !ENGINE.test(parsed.engine))) return { ok: false, error: "invalid_engine" };
   if (typeof parsed.provider !== "string" || !PROVIDERS.has(parsed.provider)) return { ok: false, error: "invalid_provider" };
-  const clean: Record<string, unknown> = { cloud_account_id: id, engine: parsed.engine, provider: parsed.provider };
+  const clean: Record<string, unknown> = { cloud_account_id: id, provider: parsed.provider };
+  if (parsed.engine !== undefined) clean.engine = parsed.engine;
   if (parsed.checks !== undefined) {
     const c = parsed.checks;
     if (!Array.isArray(c) || c.length > MAX_CHECKS || !c.every((x) => typeof x === "string" && CHECK_ID.test(x)))
@@ -862,3 +863,48 @@ export const upstreamValidators = {
   coverage: (b: unknown) => (rowsOf(b, "checks", "expected", "coverage") ? null : "missing coverage list"),
   engines: (b: unknown) => (rowsOf(b, "engines") ? null : "missing engine list"),
 };
+
+/** Full scan detail (who asked, raw engine error, scope, permission warnings) stays with the roles that run scans. */
+export const SCAN_DETAIL_ROLES: readonly string[] = ["ADMIN", "SECOPS"];
+
+const ACCOUNT_DIGITS = /(?<![0-9])[0-9]{12}(?![0-9])/g;
+const ARN = /arn:aws[a-z-]*:[^\s"',;)]*/gi;
+/** Masks 12-digit account numbers and ARNs in free text (a failed scan's error carries the engine's stderr tail). */
+export const maskScanText = (s: string): string =>
+  s.replace(ARN, "[resource]").replace(ACCOUNT_DIGITS, (d) => `••••${d.slice(-4)}`);
+
+const SCAN_FIELDS = [
+  "id", "status", "engine", "engine_version", "simulated", "provider", "cloud_account_id",
+  "attempt", "progress", "cancel_requested", "created_at", "started_at", "finished_at", "summary",
+] as const;
+
+/**
+ * Shapes GET /api/scans and /api/scans/{id} for the caller's role. Every role gets the scan's identity, state, timestamps and summary,
+ * with labels and the error masked. Viewer-like roles get no person (requested_by), no scope snapshot, no
+ * permission warnings and no raw error text.
+ */
+export function shapeScanList(body: unknown, role: string | null | undefined): unknown {
+  const detail = !!role && SCAN_DETAIL_ROLES.includes(role);
+  const shape = (s: unknown): unknown => {
+    if (!isObj(s)) return s;
+    const out: Record<string, unknown> = {};
+    for (const k of SCAN_FIELDS) if (k in s) out[k] = s[k];
+    for (const k of ["cloud_account_label", "account_label"] as const) {
+      if (typeof s[k] === "string") out[k] = maskScanText(s[k] as string);
+    }
+    out.checks_count = Array.isArray(s.checks) ? s.checks.length : 0;
+    const err = typeof s.error === "string" && s.error !== "" ? s.error : null;
+    if (detail) {
+      out.error = err === null ? null : maskScanText(err);
+      if (Array.isArray(s.permission_warnings)) out.permission_warnings = s.permission_warnings.map((w) => (typeof w === "string" ? maskScanText(w) : w));
+      if (typeof s.requested_by === "string") out.requested_by = s.requested_by;
+    } else {
+      out.error = err === null ? null : "The scan did not complete. An administrator can see the details.";
+    }
+    return out;
+  };
+  if (Array.isArray(body)) return body.map(shape);
+  if (isObj(body) && Array.isArray(body.scans)) return { ...body, scans: body.scans.map(shape) };
+  if (isObj(body) && Array.isArray(body.items)) return { ...body, items: body.items.map(shape) };
+  return shape(body);
+}

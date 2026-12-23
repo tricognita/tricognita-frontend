@@ -1,5 +1,5 @@
-import { recordServerAuditEvent } from "@/lib/server-audit";
-import { type Role, signSession, signRefreshToken, sessionCookieName, sessionCookieOptions, refreshCookieName, refreshCookieOptions } from "@/lib/auth";
+import { auditOwnCredentialEvent } from "@/lib/server-audit";
+import { type Role, signSession, signRefreshToken, verifySession, sessionCookieName, sessionCookieOptions, refreshCookieName, refreshCookieOptions } from "@/lib/auth";
 import { verifyPassword, touchLogin } from "@/lib/users";
 import { verifyViaGo, isIdentityServiceUnavailable } from "@/lib/identity-client";
 import { checkLimit, recordFailure, clearOnSuccess } from "@/lib/rate-limit";
@@ -195,6 +195,19 @@ export async function POST(req: Request): Promise<Response> {
     // once so both tokens carry the same value; every refresh copies it unchanged.
     const sat = Math.max(Math.floor(Date.now() / 1000), sessionsValidAfter);
     const accessToken  = await signSession(user.email, user.role, user.tenantId, userAgent, user.mustReset, mfaVerified, mfaEnrolRequired, sessionsValidAfter, Infinity, sat);
+
+    // Organisation audit trail (hash-chained, tenant-scoped). The record is saved BEFORE any token leaves this process:
+    // if it cannot be saved no session is issued (503). It is written with the new session's own sat and jti, because
+    // no session cookie exists yet and the Go API refuses a user token without them.
+    const signed = await verifySession(accessToken, "", false);
+    const auditRefused = await auditOwnCredentialEvent(
+      { email: user.email, tenantId: user.tenantId, role: user.role, sat: signed?.sat, jti: signed?.jti, mfa: mfaVerified },
+      "auth.login",
+      { mfa: mfaVerified, must_reset: user.mustReset, mfa_enrol_required: mfaEnrolRequired, ip },
+      rid,
+    );
+    if (auditRefused) return auditRefused;
+
     const refreshToken = await signRefreshToken(user.email, user.role, user.tenantId, mfaVerified, sessionsValidAfter, undefined, sat);
 
     // Persist refresh token in Redis for server-side rotation + revocation. Under the fail-closed policy
@@ -219,14 +232,6 @@ export async function POST(req: Request): Promise<Response> {
         );
       }
     }
-
-    // Organisation audit trail (hash-chained, tenant-scoped). Awaited, bounded, never blocks sign-in on failure.
-    await recordServerAuditEvent(
-      { email: user.email, tenantId: user.tenantId, role: user.role },
-      "auth.login",
-      { mfa: mfaVerified, must_reset: user.mustReset, mfa_enrol_required: mfaEnrolRequired, ip },
-      rid,
-    );
 
     // Security telemetry
     recordSecurityEvent({

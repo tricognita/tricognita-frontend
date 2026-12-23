@@ -265,9 +265,19 @@ export const MUTATION_POLICY: Array<{ prefix: string; roles: Role[] }> = [
   // 2026-11-15 staging acceptance: a SECOPS POST /api/credentials reached the handler (400) instead of a 403.
   { prefix: "/api/credentials/test", roles: ["ADMIN", "SECOPS", "SOC_LEAD", "DEVSECOPS", "RED_TEAMER", "FINOPS_ANALYST", "CLOUD_ENGINEER"] },
   { prefix: "/api/credentials", roles: ["ADMIN"] },
+  // Remediation governance (ADR-003): manageRemediationPolicy and operateKillSwitch in rbac.ts, the same roles the Go
+  // API enforces. Rollback (/api/remediation/{id}/rollback) has its id before the verb, so like approve and execute it
+  // is narrowed to approveRemediation in the BFF route.
+  { prefix: "/api/remediation/policies", roles: ["ADMIN"] },
+  { prefix: "/api/remediation/kill-switch", roles: ["ADMIN", "SECOPS"] },
   // Starting or cancelling an extended scan (scan:write) is ADMIN or SECOPS. Reading stays with the read policy.
   { prefix: "/api/scans", roles: ["ADMIN", "SECOPS"] },
 ];
+
+// Who approved and ran a fix (founder decision D-11): the roles that decide a fix plus AUDITOR, read only. Equals
+// viewRemediationEvidence in rbac.ts. The id comes before the verb, so this one is a pattern, not a prefix.
+const REMEDIATION_EVIDENCE_API = /^\/api\/remediation\/[^/?]+\/evidence(\?|$)/;
+export const REMEDIATION_EVIDENCE_ROLES: Role[] = ["ADMIN", "SECOPS", "SOC_LEAD", "AUDITOR"];
 
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
 const isSafeMethod = (method: string) => SAFE_METHODS.has(method.toUpperCase());
@@ -323,6 +333,8 @@ export function apiRequiredRoles(path: string, method = "GET"): Role[] | "any" |
   if (!isSafeMethod(method)) {
     const guarded = MUTATION_POLICY.find(m => covers(path, m.prefix));
     if (guarded) return guarded.roles;
+  } else if (REMEDIATION_EVIDENCE_API.test(path)) {
+    return REMEDIATION_EVIDENCE_ROLES;
   }
   if (ADMIN_API.some(p => covers(path, p)))    return ["ADMIN"];
   if (ADMIN_SECOPS_API.some(p => covers(path, p))) return ["ADMIN", "SECOPS"];
