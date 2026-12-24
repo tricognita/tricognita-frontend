@@ -2,6 +2,7 @@
 
 import useSWR from "swr";
 import { Button, EmptyState, ErrorState, Section, Skeleton, Table, TBody, TD, TH, THead, TR, UnavailableState } from "@/lib/ui";
+import { isAbortError } from "@/lib/api/client";
 import { fetchFrameworkScores, scoreLabel } from "@/lib/api/compliance";
 import { isFixtureData, isNotImplemented } from "@/lib/data";
 
@@ -10,19 +11,20 @@ export function FrameworkScores() {
   const scores = useSWR(isFixtureData ? null : "compliance:scores", fetchFrameworkScores, { revalidateOnFocus: false, shouldRetryOnError: false });
   if (isFixtureData) return null; // demo data has no scores
   const rows = scores.data ?? [];
+  const error = isAbortError(scores.error) ? undefined : scores.error; // the session ended: not a failure
 
   return (
     <Section
       title="Frameworks"
       description="The share of passing results among the check results that were decided in your latest scans. A framework maps to the checks Tricognita runs, not to every requirement in it, so a score is not a certification."
     >
-      {scores.error && isNotImplemented(scores.error) ? (
+      {error && isNotImplemented(error) ? (
         <UnavailableState willShow="Your score for each compliance framework." />
-      ) : scores.error ? (
+      ) : error ? (
         <ErrorState
           title="We could not load your framework scores"
           description="No score is shown in its place."
-          detail={scores.error instanceof Error ? scores.error.message : undefined}
+          detail={error instanceof Error ? error.message : undefined}
           action={
             <Button variant="secondary" size="sm" onClick={() => void scores.mutate()}>
               Try again

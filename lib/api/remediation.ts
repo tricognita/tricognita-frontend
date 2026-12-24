@@ -59,7 +59,7 @@ async function postDecision<T>(path: string, what: string): Promise<T> {
     throw new ApiError(0, `${what} could not be reached: ${String(cause)}`);
   }
   const body = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
-  if (body?.error === "mfa_required") throw new ApiError(res.status, mfaNeeded(what), body.error);
+  if ((res.status === 401 || res.status === 403) && body?.error === "mfa_required") throw new ApiError(res.status, mfaNeeded(what), body.error);
   if (!res.ok) throw new ApiError(res.status, body?.message ?? body?.error ?? `${what} failed (${res.status})`);
   if (!body) throw new ApiError(res.status, `${what}: the response could not be read, so the result is unknown`);
   return body as T;

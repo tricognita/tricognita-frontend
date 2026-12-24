@@ -27,13 +27,15 @@ export function toFrameworkScores(body: unknown): FrameworkScore[] | null {
     if (typeof framework !== "string" || !framework || !count(passing) || !count(failing) || !count(notAssessed)) return null;
     if (typeof asOf !== "string" || Number.isNaN(Date.parse(asOf))) return null;
     if (score !== null && (typeof score !== "number" || !(score >= 0 && score <= 100))) return null;
+    if (score === null && passing + failing > 0) return null;
     out.push({ framework, score: passing + failing === 0 ? null : score, passing, failing, notAssessed, asOf });
   }
   return out.sort((a, b) => a.framework.localeCompare(b.framework));
 }
 
-/** Rounded down, so a framework with a failure never reads 100%. */
-export const scoreLabel = (s: FrameworkScore): string => (s.score === null ? "Not assessed" : `${Math.floor(s.score)}%`);
+/** Rounded down, and a framework with a failure never reads 100%, even when the API rounded it up. */
+export const scoreLabel = (s: FrameworkScore): string =>
+  s.score === null ? "Not assessed" : `${Math.min(Math.floor(s.score), s.failing > 0 ? 99 : 100)}%`;
 
 export async function fetchFrameworkScores(): Promise<FrameworkScore[]> {
   const scores = toFrameworkScores(await apiGet<unknown>("/api/compliance/score", "framework scores"));

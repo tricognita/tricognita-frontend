@@ -15,6 +15,12 @@ test("a score never reads better than it is", () => {
   assert.equal(scoreLabel(toFrameworkScores({ compliance: [row({ score: null, controls_passing: 0, controls_failing: 0 })] })![0]), "Not assessed");
 });
 
+test("the score and the counts must agree", () => {
+  const rounded = toFrameworkScores({ compliance: [row({ score: 100, controls_passing: 19999 })] })![0];
+  assert.equal(scoreLabel(rounded), "99%");
+  assert.equal(toFrameworkScores({ compliance: [row({ score: null })] }), null);
+});
+
 test("an answer in another shape is refused, not read as a number", () => {
   assert.deepEqual(toFrameworkScores({ compliance: [] }), []);
   for (const body of [null, {}, { overall_score: 80, frameworks: {} }, { compliance: [null] },

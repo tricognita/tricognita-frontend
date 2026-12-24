@@ -38,6 +38,9 @@ test("every way to change something explains a missing second factor and keeps t
       mock.restoreAll();
     }
   }
+  answer(500, '{"error":"mfa_required"}');
+  assert.doesNotMatch((await refusal(approveRemediation("r1"))).message, /authenticator/); // not a refusal
+  mock.restoreAll();
   answer(403, '{"error":{"detail":"denied"}}');
   assert.equal((await refusal(apiPost("/x", "do this"))).code, undefined);
 });
