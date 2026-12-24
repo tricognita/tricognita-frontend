@@ -34,6 +34,10 @@ export function SsoSignIn() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (organisation.includes("@")) {
+      setError(ssoErrorMessage("organisation_name_only"));
+      return;
+    }
     setError(null);
     setBusy(true);
     const { ok, data } = await post("/api/auth/sso/start", { organisation });
@@ -55,11 +59,11 @@ export function SsoSignIn() {
   return (
     <form onSubmit={onSubmit} className="space-y-3 border-t border-zinc-800 pt-4" noValidate>
       <div>
-        <label htmlFor="ssoOrganisation" className={LABEL}>Organisation or work email</label>
+        <label htmlFor="ssoOrganisation" className={LABEL}>Organisation</label>
         <input
           id="ssoOrganisation"
           type="text"
-          autoComplete="email"
+          autoComplete="organization"
           autoCapitalize="none"
           spellCheck={false}
           autoFocus
@@ -68,8 +72,9 @@ export function SsoSignIn() {
           value={organisation}
           onChange={(e) => setOrganisation(e.target.value)}
           className={AUTH_INPUT}
-          placeholder="you@company.com"
+          aria-describedby="ssoOrganisation-hint"
         />
+        <p id="ssoOrganisation-hint" className="mt-2 text-xs text-zinc-500">Your administrator can tell you the name.</p>
       </div>
       <Alert message={error} />
       <button type="submit" disabled={busy || !organisation.trim()} className={AUTH_SUBMIT}>

@@ -82,9 +82,9 @@ const noSession = (r: Response) => {
 
 // ─── start ───────────────────────────────────────────────────────────────────
 
-test("start: an email sends only its domain, with the hash of a fresh HttpOnly binding cookie", async () => {
+test("start: the organisation name is sent with the hash of a fresh HttpOnly binding cookie", async () => {
   await reset({ status: 200, body: { authorize_url: "https://idp.test/authorize?state=s", state: "s" } });
-  const r = await start("Someone@Example.COM");
+  const r = await start(" Acme-Co ");
   assert.equal(r.status, 200);
   assert.deepEqual(await r.json(), { authorize_url: "https://idp.test/authorize?state=s" });
   const c = cookie(r, "sso_binding");
@@ -93,7 +93,7 @@ test("start: an email sends only its domain, with the hash of a fresh HttpOnly b
   const value = c.split(";")[0].split("=")[1];
   assert.equal(st.go[0].url, "http://go.test/api/internal/sso/start");
   assert.equal(st.go[0].headers.Authorization, "Internal synthetic-internal-key-for-tests");
-  assert.deepEqual(st.go[0].body, { tenant: "example.com", binding: hash(value) });
+  assert.deepEqual(st.go[0].body, { tenant: "acme-co", binding: hash(value) });
   const second = cookie(await start("acme"), "sso_binding").split(";")[0].split("=")[1];
   assert.notEqual(second, value);
 });
@@ -120,7 +120,7 @@ test("start: an authorize URL that is not https is never returned", async () => 
 });
 
 test("start: upstream refusals become fixed codes; legacy identity mode looks like an unknown organisation", async () => {
-  for (const [status, want, code] of [[404, 404, "sso_not_found"], [429, 429, "too_many_attempts"], [503, 503, "sso_unavailable"], [400, 503, "sso_unavailable"]] as const) {
+  for (const [status, want, code] of [[404, 404, "sso_not_found"], [503, 503, "sso_unavailable"], [400, 503, "sso_unavailable"]] as const) {
     await reset({ status, body: { error: "upstream text" } });
     const r = await start("acme");
     assert.equal(r.status, want);
@@ -132,6 +132,18 @@ test("start: upstream refusals become fixed codes; legacy identity mode looks li
   assert.equal(r.status, 404);
   assert.deepEqual(await r.json(), { error: "sso_not_found" });
   assert.equal(st.go.length, 0);
+});
+
+test("start: an email address is refused and nothing from it is sent on", async () => {
+  await reset();
+  for (const typed of ["someone@example.com", "@example.com", "a@"]) {
+    const r = await start(typed);
+    assert.equal(r.status, 400, typed);
+    assert.deepEqual(await r.json(), { error: "organisation_name_only" });
+    assert.equal(r.headers.getSetCookie().length, 0);
+  }
+  assert.equal(st.go.length, 0);
+  assert.ok(!st.logs.join().includes("example.com"));
 });
 
 // ─── callback ────────────────────────────────────────────────────────────────
@@ -304,10 +316,49 @@ test("config: anyone else, and the platform organisation, is refused without a c
 });
 
 test("config: Go's refusal code reaches the browser", async () => {
-  await reset({ status: 409, body: { error: "domain_taken" } });
+  await reset({ status: 400, body: { error: "invalid_domains" } });
   st.session = admin;
   const r = await config("PUT", "{}");
-  assert.deepEqual([r.status, (await r.json()).error], [409, "domain_taken"]);
+  assert.deepEqual([r.status, (await r.json()).error], [400, "invalid_domains"]);
+});
+
+// ─── reset a user's link ─────────────────────────────────────────────────────
+
+const unlink = async (userId: string) =>
+  (await import("../app/api/sso/links/[userId]/route")).DELETE(new Request("http://localhost/api/sso/links/x", { method: "DELETE" }), { params: Promise.resolve({ userId }) });
+
+test("unlink: an administrator's request reaches Go for that user only", async () => {
+  await reset({ status: 200, body: {} });
+  st.session = admin;
+  const r = await unlink("4f9c1d2e-0000-4000-8000-000000000001");
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { ok: true });
+  assert.equal(st.go[0].url, "http://go.test/api/sso/links/4f9c1d2e-0000-4000-8000-000000000001");
+  assert.equal(st.go[0].method, "DELETE");
+  assert.equal(st.go[0].headers.Authorization, "Bearer JIT");
+});
+
+test("unlink: a malformed id, a non-administrator or legacy identity mode never reaches Go", async () => {
+  for (const id of ["", ".", "..", "a/b", "a%2Fb", "a?x=1", "a b", "x".repeat(65)]) {
+    await reset();
+    st.session = admin;
+    assert.equal((await unlink(id)).status, 400, id);
+    assert.equal(st.go.length, 0);
+  }
+  await reset();
+  st.session = { ...admin, role: "SECOPS" };
+  assert.equal((await unlink("u1")).status, 403);
+  await reset();
+  st.session = admin;
+  delete process.env.IDENTITY_SOURCE;
+  assert.equal((await unlink("u1")).status, 404);
+  assert.equal(st.go.length, 0);
+});
+
+test("unlink: an unknown user stays 404", async () => {
+  await reset({ status: 404, body: { error: "user_not_found" } });
+  st.session = admin;
+  assert.equal((await unlink("u1")).status, 404);
 });
 
 // ─── one way to a session ────────────────────────────────────────────────────

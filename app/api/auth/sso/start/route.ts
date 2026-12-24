@@ -1,9 +1,9 @@
 /**
- * POST /api/auth/sso/start {organisation}: an organisation name or a work email (only its domain is sent on).
+ * POST /api/auth/sso/start {organisation}: the organisation name only. An email address is refused: a domain can be
+ * claimed by anyone, so it never chooses the organisation.
  * Sets the browser binding cookie and returns the identity provider address to navigate to.
  */
 import { ssoPost } from "@/lib/identity-client";
-import { isPlausibleEmail } from "@/lib/email-format";
 import { BINDING_COOKIE, MFA_COOKIE, bindingHash, newBinding, ssoCookie, ssoEnabled, ssoLimited } from "@/lib/sso";
 
 export const runtime = "nodejs";
@@ -31,8 +31,8 @@ export async function POST(req: Request): Promise<Response> {
   } catch {
     return refuse(400, "invalid_json");
   }
-  const typed = typeof organisation === "string" ? organisation.trim().toLowerCase() : "";
-  const tenant = typed.includes("@") ? (isPlausibleEmail(typed) ? typed.slice(typed.lastIndexOf("@") + 1) : "") : typed;
+  const tenant = typeof organisation === "string" ? organisation.trim().toLowerCase() : "";
+  if (tenant.includes("@")) return refuse(400, "organisation_name_only");
   if (!tenant || tenant.length > 253) return refuse(400, "invalid_organisation");
   if (!ssoEnabled()) return refuse(404, "sso_not_found");
 
@@ -40,7 +40,6 @@ export async function POST(req: Request): Promise<Response> {
     const binding = newBinding();
     const { status, data } = await ssoPost("start", { tenant, binding: bindingHash(binding) });
     if (status === 404) return refuse(404, "sso_not_found");
-    if (status === 429) return refuse(429, "too_many_attempts");
     const url = status === 200 && typeof data.authorize_url === "string" ? data.authorize_url : "";
     if (!URL.canParse(url) || new URL(url).protocol !== "https:") {
       console.error(`[auth/sso/start] rid=${rid} no usable answer (upstream ${status})`);

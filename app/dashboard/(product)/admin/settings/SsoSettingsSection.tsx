@@ -33,7 +33,7 @@ function Check({ id, label, warning, checked, onChange }: { id: string; label: s
 }
 
 /** The organisation's own identity provider (OIDC). Administrators only; the API enforces it. */
-export function SsoSettingsSection() {
+export function SsoSettingsSection({ organisationName }: { organisationName: string | null }) {
   const [settings, setSettings] = useState<SsoSettings | null>(null);
   const [form, setForm] = useState<SsoForm | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -107,6 +107,12 @@ export function SsoSettingsSection() {
             {error && <p role="alert" className="text-[var(--text-xs)] text-[var(--fg)]">{error}</p>}
             {notice && <p className={HINT}>{notice}</p>}
           </div>
+          {organisationName && (
+            <p className={HINT}>
+              At sign-in, members choose Sign in with SSO and type this organisation name:{" "}
+              <strong className="select-all font-mono text-[var(--fg)]">{organisationName}</strong>
+            </p>
+          )}
           {!form || !settings ? (
             error ? (
               <div><Button size="sm" variant="secondary" onClick={() => { setError(null); setReload((n) => n + 1); }}>Try again</Button></div>
@@ -121,8 +127,8 @@ export function SsoSettingsSection() {
                   <Button size="sm" variant="secondary" type="button" onClick={() => void copyRedirect()}>Copy</Button>
                 </div>
               </Field>
-              <Field id="sso-issuer" label="Issuer address">
-                <input id="sso-issuer" type="url" className={INPUT} autoComplete="off" value={form.issuer} onChange={(e) => set("issuer", e.target.value)} />
+              <Field id="sso-issuer" label="Issuer address" hint="Saving a different issuer or client ID makes everyone link their account again at their next sign-in.">
+                <input id="sso-issuer" type="url" className={INPUT} autoComplete="off" value={form.issuer} onChange={(e) => set("issuer", e.target.value)} aria-describedby="sso-issuer-hint" />
               </Field>
               <Field id="sso-client" label="Client ID">
                 <input id="sso-client" className={INPUT} autoComplete="off" value={form.clientId} onChange={(e) => set("clientId", e.target.value)} />
@@ -139,7 +145,7 @@ export function SsoSettingsSection() {
                   aria-describedby="sso-secret-hint"
                 />
               </Field>
-              <Field id="sso-domains" label="Email domains" hint="Separate several with commas. Each domain can belong to one organisation only.">
+              <Field id="sso-domains" label="Email domains" hint="Separate several with commas. They only limit which addresses of existing users may sign in.">
                 <input id="sso-domains" className={INPUT} autoComplete="off" value={form.domains} onChange={(e) => set("domains", e.target.value)} aria-describedby="sso-domains-hint" />
               </Field>
               <Field id="sso-claim" label="Group claim (optional)" hint="The claim that lists a person's groups. Empty means groups.">
@@ -148,7 +154,7 @@ export function SsoSettingsSection() {
               <Field
                 id="sso-mapping"
                 label="Role mapping (optional)"
-                hint="One per line: group name = ADMIN, SECOPS, AUDITOR or VIEWER. A matching group changes the person's role when they sign in."
+                hint="One per line: group name = ADMIN, SECOPS, AUDITOR or VIEWER. A matching group changes the person's role when they sign in. Removing someone from all mapped groups does not lower their role: change it under Users."
               >
                 <textarea id="sso-mapping" rows={3} className={INPUT} value={form.roleMapping} onChange={(e) => set("roleMapping", e.target.value)} aria-describedby="sso-mapping-hint" />
               </Field>

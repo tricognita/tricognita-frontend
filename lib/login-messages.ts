@@ -33,9 +33,11 @@ export function ssoErrorMessage(code: unknown): string | null {
     case "mfa":
       return null;
     case "sso_not_found":
-      return "Single sign-on is not set up for that organisation or email domain.";
+      return "Single sign-on is not set up for that organisation.";
     case "invalid_organisation":
-      return "Enter your organisation name or your work email.";
+      return "Enter your organisation name.";
+    case "organisation_name_only":
+      return "Enter your organisation name, not an email address. Your administrator can tell you the name.";
     case "cancelled":
       return "Single sign-on was cancelled or refused at your identity provider.";
     case "expired":
@@ -44,7 +46,6 @@ export function ssoErrorMessage(code: unknown): string | null {
     case "sso_invalid_mfa_code":
       return "That code was not accepted. Start single sign-on again and enter a new code from your authenticator app.";
     case "rate_limited":
-    case "too_many_attempts":
       return "Too many sign-in attempts. Try again in a few minutes.";
     case "failed":
     case "sso_failed":

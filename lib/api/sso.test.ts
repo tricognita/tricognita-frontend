@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { ApiError } from "./client";
 import { parseRoleMapping, parseSsoConfig, ssoSaveError, ssoPayload } from "./sso";
 import { ssoErrorMessage } from "@/lib/login-messages";
+import { resetSsoLink } from "./admin";
 
 const wire = {
   configured: true, enabled: true, issuer: "https://idp.test", client_id: "cid", client_secret_set: true, allowed_domains: ["example.com"],
@@ -43,7 +44,7 @@ test("the secret is sent only when one was typed", () => {
 
 test("error codes become plain sentences", () => {
   for (const code of ["invalid_issuer", "invalid_client_id", "invalid_client_secret", "invalid_domains", "invalid_group_claim", "invalid_role_mapping",
-    "client_secret_required", "organisation_admin_only", "mfa_required", "sso_not_available_for_platform", "domain_taken"]) {
+    "client_secret_required", "organisation_admin_only", "mfa_required", "sso_not_available_for_platform"]) {
     const text = ssoSaveError(new ApiError(400, "raw", code));
     assert.ok(text.length > 20 && !text.includes(code) && text !== "raw", code);
   }
@@ -55,5 +56,25 @@ test("the login page never shows text taken from the address bar", () => {
   for (const code of ["failed", "cancelled", "expired", "unavailable", "rate_limited", "<b>x</b>"]) {
     const m = ssoErrorMessage(code)!;
     assert.ok(m.length > 10 && !m.includes("<b>"), code);
+  }
+});
+
+test("an email typed as the organisation gets a plain sentence", () => {
+  assert.match(ssoErrorMessage("organisation_name_only")!, /organisation name, not an email/);
+});
+
+test("resetting a link: refusals are said plainly, never as success", async () => {
+  const real = globalThis.fetch;
+  try {
+    for (const [status, want] of [[404, /not found|not available/i], [503, /could not be confirmed/i]] as const) {
+      globalThis.fetch = (async () => Response.json({ error: "x" }, { status })) as typeof fetch;
+      await assert.rejects(resetSsoLink("u1"), want);
+    }
+    let url = "";
+    globalThis.fetch = (async (u: string) => { url = u; return Response.json({ ok: true }); }) as typeof fetch;
+    await resetSsoLink("u1");
+    assert.equal(url, "/api/sso/links/u1");
+  } finally {
+    globalThis.fetch = real;
   }
 });

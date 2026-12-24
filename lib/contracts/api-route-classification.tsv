@@ -135,6 +135,7 @@
 /api/scans/x/export	GET=roles(10)	POST=ADMIN|SECOPS
 /api/scans/x/results	GET=roles(10)	POST=ADMIN|SECOPS
 /api/sso/config	GET=ADMIN	POST=ADMIN
+/api/sso/links/x	GET=ADMIN	POST=ADMIN
 /api/system-health	GET=any	POST=any	PLATFORM
 /api/system-health/e2e	GET=any	POST=any	PLATFORM
 /api/telemetry	GET=any	POST=any

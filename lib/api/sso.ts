@@ -88,7 +88,6 @@ const SENTENCES: Record<string, string> = {
   organisation_admin_only: "Only an administrator of the organisation can manage single sign-on.",
   mfa_required: "Managing single sign-on needs two-step verification on your current sign-in. Set it up under Account security, then sign in again.",
   sso_not_available_for_platform: "Single sign-on is not available for this organisation.",
-  domain_taken: "One of those email domains is already used by another organisation.",
 };
 
 export function ssoSaveError(e: unknown): string {
