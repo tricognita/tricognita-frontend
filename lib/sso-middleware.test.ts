@@ -26,3 +26,11 @@ test("sign-on start keeps the same-origin rule of password sign-in", async () =>
     assert.equal(res.status, 403, path);
   }
 });
+
+test("the development server does not write the callback address, with its code and state, to its log", async () => {
+  const { default: config } = await import("../next.config");
+  const incoming = typeof config.logging === "object" ? config.logging.incomingRequests : undefined;
+  const ignored = typeof incoming === "object" ? (incoming.ignore ?? []) : [];
+  assert.ok(ignored.some((re) => re.test("/api/auth/sso/callback?state=s&code=c")));
+  assert.ok(!ignored.some((re) => re.test("/api/auth/login")));
+});
