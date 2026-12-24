@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Button, DateTime, EmptyState, ErrorState, FilterBar, FilterChip, PageHeader, Skeleton, VStack } from "@/lib/ui";
 import { API_FINDING_STATUSES, API_SEVERITIES } from "@/lib/api/current-findings";
 import { useCloudAccounts } from "@/lib/data";
+import { formatDueDate, ownerLabel } from "@/lib/api/finding-ownership";
+import { OverdueMark } from "@/lib/product/FindingOwnership";
 import { FindingState, SeverityText } from "./FindingState";
 import { RunScan } from "./RunScan";
 import { useCurrentFindingFilters } from "./useCurrentFindingFilters";
@@ -57,6 +59,12 @@ export function CurrentFindingsScreen() {
               {s}
             </FilterChip>
           ))}
+        </FilterBar>
+        <FilterBar label="Ownership">
+          <FilterChip active={!filters.owner} onClick={() => filters.set("owner", null)}>Anyone</FilterChip>
+          <FilterChip active={filters.owner === "me"} onClick={() => filters.set("owner", "me")}>Assigned to me</FilterChip>
+          <FilterChip active={filters.owner === "none"} onClick={() => filters.set("owner", "none")}>Unassigned</FilterChip>
+          <FilterChip active={filters.overdue} onClick={() => filters.set("overdue", filters.overdue ? null : "true")}>Overdue</FilterChip>
         </FilterBar>
         <form
           className="flex flex-wrap items-center gap-2"
@@ -143,6 +151,8 @@ export function CurrentFindingsScreen() {
                   <th className="py-2 pr-3">Check / control</th>
                   <th className="pr-3">Severity</th>
                   <th className="pr-3">Status</th>
+                  <th className="pr-3">Owner</th>
+                  <th className="pr-3">Due</th>
                   <th className="pr-3">Account</th>
                   <th className="pr-3">Resource</th>
                   <th className="pr-3">First seen</th>
@@ -163,6 +173,11 @@ export function CurrentFindingsScreen() {
                     </td>
                     <td className="pr-3"><SeverityText severity={f.severity} /></td>
                     <td className="pr-3"><FindingState finding={f} /></td>
+                    <td className="pr-3 text-[var(--text-xs)]">{ownerLabel(f.ownership ?? null)}</td>
+                    <td className="pr-3 text-[var(--text-xs)]">
+                      <div>{f.ownership?.due_date ? formatDueDate(f.ownership.due_date) : "—"}</div>
+                      <OverdueMark ownership={f.ownership ?? null} />
+                    </td>
                     <td className="pr-3 font-mono text-[var(--text-xs)]">{f.account.ref}</td>
                     <td className="pr-3">
                       <div>{f.resource.label || "Account-level"}</div>

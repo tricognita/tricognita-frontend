@@ -1,7 +1,14 @@
 import { callUpstream, defaultUpstreamDeps, type UpstreamDeps } from "@/lib/bff-upstream";
+import { roleMayCallApi } from "@/lib/api-authz";
+import { planOwnershipUpdate, validateAssignees } from "@/lib/api/finding-ownership";
+import { canDo } from "@/lib/rbac";
+import type { Role } from "@/lib/auth";
 import { planFindingRequest, planFindingsRequest, validateFinding, validateFindingsPage, type Plan } from "@/lib/api/current-findings";
 
-/** BFF for findings (read only). Only the contract's query parameters reach the Go API; responses are shape-checked. */
+/**
+ * BFF for findings. Only the contract's query parameters and fields reach the Go API; responses are shape-checked.
+ * The one write is ownership: it and the list of assignable people are for the manageExceptions roles, as in Go.
+ */
 const refuse = (status: number, message: string) => Response.json({ error: status === 404 ? "not_found" : "invalid_request", message }, { status });
 
 // A bad request is refused in precheck, so only after the session is verified.
@@ -16,4 +23,38 @@ export async function listFindings(req: Request, deps: UpstreamDeps = defaultUps
 export async function getFinding(id: string, deps: UpstreamDeps = defaultUpstreamDeps): Promise<Response> {
   const plan = planFindingRequest(id);
   return relay(plan, validateFinding, deps);
+}
+
+const MAX_BODY = 8 * 1024;
+
+/** 401 without a session, 403 for a role that may not assign; otherwise the deps with the session resolved once. */
+async function assignerGate(path: string, method: string, deps: UpstreamDeps): Promise<{ refused: Response } | { refused: null; deps: UpstreamDeps }> {
+  const session = await deps.getSession();
+  if (!session) return { refused: Response.json({ error: "authentication_required" }, { status: 401 }) };
+  if (!roleMayCallApi(session.role, path, method) || !canDo(session.role as Role, "manageExceptions")) {
+    return { refused: Response.json({ error: "forbidden", message: "your role cannot assign findings" }, { status: 403 }) };
+  }
+  return { refused: null, deps: { ...deps, getSession: async () => session } };
+}
+
+export async function listAssignees(deps: UpstreamDeps = defaultUpstreamDeps): Promise<Response> {
+  const path = "/api/findings/assignees";
+  const g = await assignerGate(path, "GET", deps);
+  return g.refused ?? callUpstream({ path, validate: validateAssignees }, g.deps);
+}
+
+export async function updateOwnership(req: Request, id: string, deps: UpstreamDeps = defaultUpstreamDeps): Promise<Response> {
+  const g = await assignerGate("/api/findings/x/ownership", "PUT", deps);
+  if (g.refused) return g.refused;
+  const raw = await req.text();
+  if (raw.length > MAX_BODY) return Response.json({ error: "payload_too_large", message: "The request is too large." }, { status: 413 });
+  let input: unknown = null;
+  try {
+    input = JSON.parse(raw);
+  } catch {
+    // Not JSON: the plan refuses it.
+  }
+  const plan = planOwnershipUpdate(id, input);
+  if (!plan.ok) return refuse(plan.status, plan.message);
+  return callUpstream({ path: plan.path, method: "PUT", contentType: "application/json", body: plan.body, validate: validateFinding }, g.deps);
 }

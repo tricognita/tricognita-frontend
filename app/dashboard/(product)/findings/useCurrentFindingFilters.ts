@@ -16,7 +16,10 @@ export interface FindingFilterState {
   control: string;
   check: string;
   search: string;
-  set: (key: "status" | "severity" | "account" | "control" | "check" | "q", value: string | null) => void;
+  /** "me" or "none"; null means anyone. */
+  owner: "me" | "none" | null;
+  overdue: boolean;
+  set: (key: "status" | "severity" | "account" | "control" | "check" | "q" | "owner" | "overdue", value: string | null) => void;
   clear: () => void;
   isFiltered: boolean;
   query: FindingsQuery;
@@ -37,6 +40,9 @@ export function useCurrentFindingFilters(): FindingFilterState {
   const control = params.get("control") ?? "";
   const check = params.get("check") ?? "";
   const search = params.get("q") ?? "";
+  const rawOwner = params.get("owner");
+  const owner = rawOwner === "me" || rawOwner === "none" ? rawOwner : null;
+  const overdue = params.get("overdue") === "true";
 
   // Leaving a text box and pressing a button are two changes in one tick, before the URL updates: build each on the last.
   const latest = React.useRef(params.toString());
@@ -61,6 +67,8 @@ export function useCurrentFindingFilters(): FindingFilterState {
     ...(control ? { control_id: control } : {}),
     ...(check ? { check_id: check } : {}),
     ...(search ? { q: search } : {}),
+    ...(owner ? { owner } : {}),
+    ...(overdue ? { overdue } : {}),
     limit: 50,
   };
 
@@ -71,12 +79,14 @@ export function useCurrentFindingFilters(): FindingFilterState {
     control,
     check,
     search,
+    owner,
+    overdue,
     set,
     clear: () => {
       latest.current = "view=checks";
       router.replace(`${pathname}?view=checks`, { scroll: false });
     },
-    isFiltered: status !== "open" || !!(severity || account || control || check || search),
+    isFiltered: status !== "open" || !!(severity || account || control || check || search || owner || overdue),
     query,
     key: JSON.stringify(query),
   };

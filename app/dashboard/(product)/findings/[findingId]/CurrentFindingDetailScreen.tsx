@@ -7,6 +7,7 @@ import { fetchFindingDetail, frameworkLabels, remediationLines, type ApiFinding 
 import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
 import { FindingState, SeverityText } from "../FindingState";
+import { OwnershipPanel } from "./OwnershipPanel";
 
 type Load =
   | { state: "loading" }
@@ -116,6 +117,15 @@ export function CurrentFindingDetailScreen({ findingId }: { findingId: string })
             {f.reason && <p className="text-[var(--text-sm)] text-[var(--fg-muted)]">{f.reason}</p>}
           </VStack>
         </Card>
+      </Section>
+
+      <Section eyebrow="Ownership" title="Who is working on it">
+        <OwnershipPanel
+          key={f.id}
+          finding={f}
+          onSaved={(finding) => setLoad({ state: "ready", finding })}
+          onReload={() => setNonce((n) => n + 1)}
+        />
       </Section>
 
       <Section eyebrow="Affected resource" title="Resource">

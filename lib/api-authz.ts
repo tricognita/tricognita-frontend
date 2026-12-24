@@ -284,6 +284,11 @@ export const MUTATION_POLICY: Array<{ prefix: string; roles: Role[] }> = [
 const REMEDIATION_EVIDENCE_API = /^\/api\/remediation\/[^/?]+\/evidence(\?|$)/;
 export const REMEDIATION_EVIDENCE_ROLES: Role[] = ["ADMIN", "SECOPS", "SOC_LEAD", "AUDITOR"];
 
+// Assigning a finding is the manageExceptions roster, as is listing who can be assigned. The id comes before the verb.
+const FINDING_ASSIGNEES_API = /^\/api\/findings\/assignees(\/|\?|$)/;
+const FINDING_OWNERSHIP_API = /^\/api\/findings\/[^/?]+\/ownership(\/|\?|$)/;
+const FINDING_ASSIGNER_ROLES: Role[] = ["ADMIN", "SECOPS", "SOC_LEAD"];
+
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
 const isSafeMethod = (method: string) => SAFE_METHODS.has(method.toUpperCase());
 
@@ -336,6 +341,7 @@ const covers = (path: string, entry: string) =>
 export function apiRequiredRoles(path: string, method = "GET"): Role[] | "any" | "public" | "deny" {
   if (isDisabledApi(path)) return "deny"; // not released: no role, however privileged, may call it
   if (PUBLIC_API.some(p => covers(path, p)))   return "public";
+  if (FINDING_ASSIGNEES_API.test(path) || (!isSafeMethod(method) && FINDING_OWNERSHIP_API.test(path))) return FINDING_ASSIGNER_ROLES;
   if (!isSafeMethod(method)) {
     const guarded = MUTATION_POLICY.find(m => covers(path, m.prefix));
     if (guarded) return guarded.roles;

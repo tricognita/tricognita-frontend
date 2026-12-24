@@ -1,5 +1,6 @@
 import type { Finding, RemediationStep, Severity } from "@/lib/domain";
-import { ApiError, apiGet } from "./client";
+import { ApiError, apiGet, apiSend } from "./client";
+import { validateOwnership, type FindingOwnership, type OwnershipUpdate } from "./finding-ownership";
 import { NotImplementedError } from "@/lib/data/types";
 
 /**
@@ -36,6 +37,8 @@ export interface ApiFinding {
   lastScanId: string | null;
   evidenceId: string | null;
   exception: { id: string; expiresAt: string } | null;
+  /** Always set by the fetchers; null when nothing is assigned. */
+  ownership?: FindingOwnership | null;
 }
 
 export interface FindingCounts {
@@ -101,6 +104,16 @@ export function buildFindingsQuery(input: URLSearchParams): QueryResult {
     if (t.length > 100 || /[\x00-\x1f\x7f]/.test(t)) return bad("q");
     if (t !== "") out.set("q", t);
   }
+  const owner = input.get("owner");
+  if (owner !== null) {
+    if (owner.length > 200 || /[\x00-\x1f\x7f]/.test(owner)) return bad("owner");
+    if (owner !== "") out.set("owner", owner);
+  }
+  const overdue = input.get("overdue");
+  if (overdue !== null) {
+    if (overdue !== "true") return bad("overdue");
+    out.set("overdue", overdue);
+  }
   const cursor = input.get("cursor");
   if (cursor !== null) {
     if (!CURSOR.test(cursor)) return bad("cursor");
@@ -150,6 +163,7 @@ export function validateFinding(b: unknown): string | null {
   if (![b.controlId, b.notAssessedReason, b.fixedAt, b.lastScanId, b.evidenceId].every(strOrNull)) return "finding with malformed optional field";
   if (b.status === "excepted" && !(isObj(b.exception) && isStr(b.exception.expiresAt))) return "excepted finding without exception expiry";
   if (b.exception !== null && b.exception !== undefined && !(isObj(b.exception) && isStr(b.exception.expiresAt))) return "malformed exception";
+  if (b.ownership !== null && b.ownership !== undefined) return validateOwnership(b.ownership);
   return null;
 }
 
@@ -180,6 +194,7 @@ function normalise(f: ApiFinding): ApiFinding {
     lastScanId: f.lastScanId ?? null,
     evidenceId: f.evidenceId ?? null,
     exception: f.exception ?? null,
+    ownership: f.ownership ?? null,
     resource: { id: f.resource.id, label: f.resource.label ?? "", type: f.resource.type ?? "", region: f.resource.region ?? "" },
   };
 }
@@ -271,6 +286,9 @@ export interface FindingsQuery {
   control_id?: string;
   check_id?: string;
   q?: string;
+  /** "me", "none" or a user id. */
+  owner?: string;
+  overdue?: boolean;
   cursor?: string;
   limit?: number;
 }
@@ -283,6 +301,8 @@ export function findingsQueryString(q: FindingsQuery): string {
   if (q.control_id) p.set("control_id", q.control_id);
   if (q.check_id) p.set("check_id", q.check_id);
   if (q.q) p.set("q", q.q);
+  if (q.owner) p.set("owner", q.owner);
+  if (q.overdue) p.set("overdue", "true");
   if (q.cursor) p.set("cursor", q.cursor);
   if (q.limit) p.set("limit", String(q.limit));
   return p.toString();
@@ -312,6 +332,14 @@ export async function fetchFindingDetail(id: string): Promise<ApiFinding | null>
     if (e instanceof NotImplementedError) return null; // 404: unknown, malformed or another tenant's id
     throw e;
   }
+  const problem = validateFinding(body);
+  if (problem) throw new ApiError(502, `finding: incomplete answer (${problem})`);
+  return normalise(body as ApiFinding);
+}
+
+/** Replaces a finding's ownership and returns the finding as the API now has it. */
+export async function saveOwnership(id: string, update: OwnershipUpdate): Promise<ApiFinding> {
+  const body = await apiSend<unknown>("PUT", `/api/findings/${encodeURIComponent(id)}/ownership`, "change the owner", update);
   const problem = validateFinding(body);
   if (problem) throw new ApiError(502, `finding: incomplete answer (${problem})`);
   return normalise(body as ApiFinding);
