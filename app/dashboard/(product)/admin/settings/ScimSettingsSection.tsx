@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Button, Card, ConfirmDangerous, DateTime, Section, Skeleton, VStack } from "@/lib/ui";
 import { apiGet, apiSend } from "@/lib/api/client";
-import { parseNewScimToken, parseScimGroups, parseScimTokens, scimBaseUrl, scimError, SCIM_ROLES, type ScimGroup, type ScimToken } from "@/lib/api/scim";
+import { parseNewScimToken, parseScimGroups, parseScimTokens, scimBaseUrl, scimError, scimRoleOptions, type ScimGroup, type ScimToken } from "@/lib/api/scim";
 
 const INPUT =
   "w-full rounded border border-[var(--border,var(--sage-soft))] bg-transparent px-3 py-2 text-[var(--text-sm)] text-[var(--fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)]";
@@ -209,7 +209,7 @@ export function ScimSettingsSection({ apiBaseUrl }: { apiBaseUrl: string | null 
                         aria-describedby={changed && role === "ADMIN" ? `scim-group-${g.id}-warning` : undefined}
                       >
                         <option value="">No role</option>
-                        {SCIM_ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+                        {scimRoleOptions(g.role).map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
                       </select>
                       <Button
                         size="sm"

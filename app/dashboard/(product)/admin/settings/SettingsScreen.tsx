@@ -47,7 +47,7 @@ function Fact({ label, value, note }: { label: string; value: string; note?: str
 }
 
 export function SettingsScreen({ apiBaseUrl }: { apiBaseUrl: string | null }) {
-  const { role, isLoading: sessionLoading } = useSession();
+  const { role, mfaEnabled, isLoading: sessionLoading } = useSession();
   const org = useOrganisation();
   const controls = useControls();
   const [mfaBusy, setMfaBusy] = useState(false);
@@ -181,8 +181,18 @@ export function SettingsScreen({ apiBaseUrl }: { apiBaseUrl: string | null }) {
         </QueryBoundary>
       </Section>
 
-      {role === "ADMIN" && <SsoSettingsSection />}
-      {role === "ADMIN" && <ScimSettingsSection apiBaseUrl={apiBaseUrl} />}
+      {/* The API refuses both without two-step verification, so they are not asked for. */}
+      {role === "ADMIN" && mfaEnabled === false && (
+        <Section eyebrow="Sign-in" title="Single sign-on and user provisioning" spacing="sm">
+          <Card>
+            <p className="text-[var(--text-sm)] text-[var(--fg)]">
+              Managing these needs two-step verification on your own account. Set it up under Account security, then sign in again.
+            </p>
+          </Card>
+        </Section>
+      )}
+      {role === "ADMIN" && mfaEnabled !== false && <SsoSettingsSection />}
+      {role === "ADMIN" && mfaEnabled !== false && <ScimSettingsSection apiBaseUrl={apiBaseUrl} />}
 
       <Section
         eyebrow="Support & plan"

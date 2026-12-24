@@ -14,7 +14,7 @@ export async function POST(req: Request): Promise<Response> {
     body,
     contentType: "application/json",
     precheck: checkBody(body),
-    validate: (b) => (typeof (b as { token?: unknown } | null)?.token === "string" ? null : "no token"),
+    validate: (b) => (typeof (b as { token?: unknown } | null)?.token === "string" && (b as { token: string }).token ? null : "no token"),
   });
   res.headers.set("Cache-Control", "no-store");
   return res;

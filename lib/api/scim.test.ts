@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ApiError } from "./client";
 import { NotImplementedError } from "@/lib/data/types";
-import { parseNewScimToken, parseScimGroups, parseScimTokens, scimBaseUrl, scimError } from "./scim";
+import { SCIM_ROLES, parseNewScimToken, parseScimGroups, parseScimTokens, scimBaseUrl, scimError, scimRoleOptions } from "./scim";
 
 const token = { id: "t1", name: "Directory", created_by: "admin@example.com", created_at: "2026-01-02T00:00:00Z", last_used_at: null, revoked_at: null };
 const group = { id: "g1", display_name: "Operators", external_id: null, role: null, member_count: 2, created_at: "2026-01-02T00:00:00Z", updated_at: "2026-01-02T00:00:00Z" };
@@ -37,4 +37,14 @@ test("each refusal has a plain sentence", () => {
   assert.match(scimError(new NotImplementedError("x")), /not available/i);
   assert.match(scimError(new Error("boom")), /could not/i);
   assert.ok(!scimError(new Error("boom")).includes("boom"));
+});
+
+test("a deployment without provisioning says so, also when something is sent to it", () => {
+  assert.match(scimError(new ApiError(501, "failed", "scim_not_available")), /not available on this deployment/);
+});
+
+test("a role this screen does not offer is still shown, never as no role", () => {
+  assert.deepEqual(scimRoleOptions("SOC_LEAD").at(-1), { value: "SOC_LEAD", label: "SOC_LEAD" });
+  assert.equal(scimRoleOptions("ADMIN").length, SCIM_ROLES.length);
+  assert.equal(scimRoleOptions(null).length, SCIM_ROLES.length);
 });

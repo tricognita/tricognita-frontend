@@ -25,6 +25,10 @@ export const SCIM_ROLES = [
   { value: "ADMIN", label: "Administrator" },
 ];
 
+/** The choices for a group; a role set elsewhere that is not offered here stays visible. */
+export const scimRoleOptions = (current: string | null) =>
+  !current || SCIM_ROLES.some((r) => r.value === current) ? SCIM_ROLES : [...SCIM_ROLES, { value: current, label: current }];
+
 type Wire = Record<string, unknown>;
 const orNull = (v: unknown) => (typeof v === "string" ? v : null);
 
@@ -65,7 +69,10 @@ export function parseNewScimToken(body: unknown): string {
 /** The address entered at the identity provider; null when the public API address is not configured. */
 export const scimBaseUrl = (apiBaseUrl: string | null) => (apiBaseUrl ? `${apiBaseUrl}/scim/v2` : null);
 
+const NOT_AVAILABLE = "User provisioning is not available on this deployment yet.";
+
 const SENTENCES: Record<string, string> = {
+  scim_not_available: NOT_AVAILABLE,
   last_admin: "This change would remove the last administrator of the organisation, so it was not made.",
   invalid_role: "That role was not accepted.",
   invalid_name: "Enter a name of up to 100 characters.",
@@ -76,7 +83,7 @@ const SENTENCES: Record<string, string> = {
 };
 
 export function scimError(e: unknown): string {
-  if (e instanceof NotImplementedError) return "User provisioning is not available on this deployment yet.";
+  if (e instanceof NotImplementedError) return NOT_AVAILABLE;
   const known = e instanceof ApiError && e.code ? SENTENCES[e.code] : undefined;
   return known ?? "The provisioning service could not complete this. Reload the page to check what was saved, then try again.";
 }
