@@ -117,7 +117,11 @@ export async function apiPost<T>(path: string, capability: string, body?: unknow
     throw new NotImplementedError(capability);
   }
   if (res.status === 401 || res.status === 403) {
-    throw new ApiError(res.status, `not authorised to ${capability}`);
+    const code = ((await res.json().catch(() => null)) as { error?: string } | null)?.error;
+    if (code === "mfa_required") {
+      throw new ApiError(403, `To ${capability}, sign in with your authenticator code. Set it up under Account security if you have none, then sign in again.`, code);
+    }
+    throw new ApiError(res.status, `not authorised to ${capability}`, code);
   }
   if (!res.ok) {
     let detail = `${res.status}`;
