@@ -1,6 +1,12 @@
 // /api/auth/me says how this session was proven, apart from whether an authenticator is set up here. Synthetic data only.
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+
+const nodeRequire = createRequire(join(process.cwd(), "package.json"));
+const serverOnly = nodeRequire.resolve("server-only");
+nodeRequire.cache[serverOnly] = { id: serverOnly, filename: serverOnly, loaded: true, exports: {}, children: [], paths: [] } as unknown as NodeModule;
 
 const st = { mfa: true as boolean | undefined };
 mock.module("@/lib/auth", {
