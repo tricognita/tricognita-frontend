@@ -53,6 +53,8 @@ interface Session {
 const fetcher = async (url: string): Promise<MeResponse> => {
   const res = await fetch(url, { credentials: "same-origin" });
   if (!res.ok) {
+    // Read the reply: an unread one keeps its request open, and retries during an outage would use up the browser's connections.
+    await res.text().catch(() => "");
     // 401 = not authenticated — return safe default, don't throw
     if (res.status === 401) return { authenticated: false };
     throw new Error(`/api/auth/me returned ${res.status}`);
