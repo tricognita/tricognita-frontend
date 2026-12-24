@@ -1,6 +1,7 @@
 import test, { afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
-import { ApiError, apiPost, isDeniedError } from "./client";
+import { ApiError, apiDelete, apiPost, apiSend, isDeniedError } from "./client";
+import { approveRemediation, requestRemediationRollback } from "./remediation";
 
 afterEach(() => mock.restoreAll());
 const answer = (status: number, body: string) => mock.method(globalThis, "fetch", async () => new Response(body, { status }));
@@ -18,4 +19,25 @@ test("a refusal for a missing second factor says how to continue; any other refu
   mock.restoreAll();
   answer(403, "<html>");
   assert.equal((await refusal(apiPost("/x", "approve a fix"))).message, "not authorised to approve a fix");
+});
+
+test("every way to change something explains a missing second factor and keeps the real status", async () => {
+  const calls = [
+    () => apiPost("/x", "do this"),
+    () => apiSend("POST", "/x", "do this", {}),
+    () => apiDelete("/x", "do this"),
+    () => approveRemediation("r1"),
+    () => requestRemediationRollback("r1"),
+  ];
+  for (const status of [401, 403]) {
+    for (const call of calls) {
+      answer(status, '{"error":"mfa_required"}');
+      const e = await refusal(call());
+      assert.deepEqual([e.status, e.code], [status, "mfa_required"]);
+      assert.match(e.message, /sign in with your authenticator code/);
+      mock.restoreAll();
+    }
+  }
+  answer(403, '{"error":{"detail":"denied"}}');
+  assert.equal((await refusal(apiPost("/x", "do this"))).code, undefined);
 });

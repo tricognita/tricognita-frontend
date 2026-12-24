@@ -1,4 +1,4 @@
-import { ApiError, apiGet, apiPost } from "@/lib/api/client";
+import { ApiError, apiGet, apiPost, mfaNeeded } from "@/lib/api/client";
 import { canDo } from "@/lib/rbac";
 import type { Role } from "@/lib/auth";
 import type { RemediationEvidenceEventDTO } from "@/lib/api/dto/remediation-governance";
@@ -59,6 +59,7 @@ async function postDecision<T>(path: string, what: string): Promise<T> {
     throw new ApiError(0, `${what} could not be reached: ${String(cause)}`);
   }
   const body = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+  if (body?.error === "mfa_required") throw new ApiError(res.status, mfaNeeded(what), body.error);
   if (!res.ok) throw new ApiError(res.status, body?.message ?? body?.error ?? `${what} failed (${res.status})`);
   if (!body) throw new ApiError(res.status, `${what}: the response could not be read, so the result is unknown`);
   return body as T;
