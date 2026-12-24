@@ -104,6 +104,7 @@ test("refusals are plain sentences without codes", () => {
   }
   assert.match(ownershipErrorText(new ApiError(409, "x")), /[Ss]omeone else/);
   assert.match(ownershipErrorText(new ApiError(400, "x: invalid_owner")), /person/);
+  assert.match(ownershipErrorText(new ApiError(400, "not accepted", "invalid_owner")), /person/);
   assert.match(ownershipErrorText(new ApiError(502, "x")), /Reload/);
 });
 

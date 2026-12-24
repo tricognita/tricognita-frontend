@@ -397,6 +397,7 @@ export function roleMayCallApi(role: string | null | undefined, path: string, me
   if (required === "public") return true;
   if (!role || required === "deny") return false;
   if (role === "DESIGNER") {
+    if (required === FINDING_ASSIGNER_ROLES) return false; // beneath /api/findings, but not a product read
     const m = method.toUpperCase();
     return DESIGNER_API.some(d => matches(path, d.prefix) && d.methods.includes(m));
   }

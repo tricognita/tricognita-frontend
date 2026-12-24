@@ -116,7 +116,7 @@ export function formatDueDate(due: string | null | undefined): string {
 
 export function ownershipErrorText(e: unknown): string {
   const status = e instanceof ApiError ? e.status : 0;
-  const message = e instanceof Error ? e.message : "";
+  const message = e instanceof ApiError ? `${e.code ?? ""} ${e.message}` : "";
   if (status === 409) return "Someone else changed this while you were editing. Reload to see their change, then make yours again.";
   if (message.includes("invalid_owner")) return "That person can no longer be assigned. Choose someone else.";
   if (message.includes("invalid_due_date")) return "Choose a due date from today up to two years ahead.";

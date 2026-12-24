@@ -47,7 +47,7 @@ export async function updateOwnership(req: Request, id: string, deps: UpstreamDe
   const g = await assignerGate("/api/findings/x/ownership", "PUT", deps);
   if (g.refused) return g.refused;
   const raw = await req.text();
-  if (raw.length > MAX_BODY) return Response.json({ error: "payload_too_large", message: "The request is too large." }, { status: 413 });
+  if (Buffer.byteLength(raw) > MAX_BODY) return Response.json({ error: "payload_too_large", message: "The request is too large." }, { status: 413 });
   let input: unknown = null;
   try {
     input = JSON.parse(raw);

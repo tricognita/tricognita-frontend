@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { listAssignees, updateOwnership } from "@/app/api/findings/handlers";
-import { apiRequiredRoles } from "@/lib/api-authz";
+import { apiRequiredRoles, roleMayCallApi } from "@/lib/api-authz";
 import type { UpstreamDeps, UpstreamSession } from "@/lib/bff-upstream";
 
 const ID = "3f2c1a9e-7b4d-4c1e-9a55-0d6a1b2c3d4e";
@@ -84,4 +84,16 @@ test("bad input is refused here; API refusals pass through; an incomplete answer
   assert.equal(((await conflict.json()) as { error: string }).error, "version_conflict");
   assert.equal((await updateOwnership(put(BODY), ID, deps("ADMIN", ok({})))).status, 502);
   assert.equal((await listAssignees(deps("ADMIN", ok({ assignees: [{ id: 1 }] })))).status, 502);
+});
+
+test("a role outside the list is stopped at the edge, DESIGNER included", () => {
+  for (const role of OTHERS) assert.equal(roleMayCallApi(role, "/api/findings/assignees", "GET"), false, role);
+  for (const role of WRITERS) assert.equal(roleMayCallApi(role, "/api/findings/assignees", "GET"), true, role);
+});
+
+test("the size limit counts bytes", async () => {
+  const calls: Call[] = [];
+  const res = await updateOwnership(put({ ...BODY, note: "\u4e2d".repeat(4000) }), ID, deps("ADMIN", ok(SAVED), calls));
+  assert.equal(res.status, 413);
+  assert.equal(calls.length, 0);
 });
