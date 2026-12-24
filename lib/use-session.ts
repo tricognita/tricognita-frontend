@@ -25,6 +25,7 @@ interface MeResponse {
   plan?: Plan;
   modules?: string[];
   mfaEnabled?: boolean;
+  mfaVerified?: boolean;
   /** A reset left a new authenticator to enrol before any other access. */
   mfaEnrolRequired?: boolean;
 }
@@ -37,6 +38,8 @@ interface Session {
   modules: string[] | null;
   /** null until known. */
   mfaEnabled: boolean | null;
+  /** This session was signed in with two-step verification, here or at the identity provider. */
+  mfaVerified: boolean;
   /** True when the account must enrol a new authenticator before anything else. */
   mfaEnrolRequired: boolean;
   isLoading: boolean;
@@ -104,6 +107,7 @@ export function useSession(): Session {
     plan: data?.plan ?? null,
     modules: data?.modules ?? null,
     mfaEnabled: data?.authenticated ? (data.mfaEnabled ?? false) : null,
+    mfaVerified: data?.authenticated === true && data.mfaVerified === true,
     mfaEnrolRequired: data?.authenticated === true && data.mfaEnrolRequired === true,
     isLoading,
     isAuthenticated: data?.authenticated === true,

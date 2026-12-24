@@ -131,7 +131,7 @@ async function main() {
     );
     const { status, body } = await meWithCookie(cookie);
     check("unknown identity: /api/auth/me returns 401", status === 401, `got ${status}`);
-    check("unknown identity: not authenticated", body?.authenticated !== true);
+    check("unknown identity: authenticated=false", body?.authenticated === false, `got ${JSON.stringify(body)}`);
   }
 
   // Expired session: valid signature, but exp is in the past. This (and the

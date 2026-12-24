@@ -67,6 +67,7 @@ export async function GET(req: Request): Promise<Response> {
       exp: session.exp,
       plan: profile.plan,
       mfaEnabled: profile.mfaEnabled,
+      mfaVerified: session.mfa === true,
       mfaEnrolRequired: profile.mfaEnrolRequired === true,
       modules: profile.modules,
     });
@@ -84,6 +85,7 @@ export async function GET(req: Request): Promise<Response> {
     exp: session.exp,
     plan: user.plan,
     mfaEnabled: user.mfaEnabled,
+    mfaVerified: session.mfa === true,
     modules: user.modules,
   });
 }
