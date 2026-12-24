@@ -34,12 +34,12 @@ export async function GET(req: Request, context: Context): Promise<Response> {
 
 export async function POST(req: Request, context: Context): Promise<Response> {
   const path = (await context.params).slug.join("/");
+  if (!POST_PATHS.has(path)) return notFound(); // before the body is read
   return callUpstream({
     path: `/api/cloud/${path}`,
     method: "POST",
     contentType: "application/json",
     body: await req.text(),
-    precheck: () => (POST_PATHS.has(path) ? null : notFound()),
     timeoutMs: 15_000,
   });
 }
