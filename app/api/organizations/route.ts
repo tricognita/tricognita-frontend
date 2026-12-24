@@ -1,5 +1,6 @@
 import { GO_API } from "@/lib/jit-secret";
 import { authedRoute, logRoute } from "@/lib/bff-log";
+import { mfaMandateRefusal } from "@/lib/mfa-mandate";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -84,6 +85,8 @@ export const PATCH = authedRoute(async ({ ctx, session, token, req }) => {
   if (typeof body.require_mfa !== "boolean") {
     return ctx.errorJson({ error: "require_mfa boolean required" }, 400);
   }
+  const refusal = mfaMandateRefusal(body.require_mfa);
+  if (refusal) return ctx.errorJson(refusal, 409);
   try {
     const upstream = await fetch(`${GO_API}/api/tenants/${encodeURIComponent(session.tenantId)}/settings`, {
       method: "POST",
