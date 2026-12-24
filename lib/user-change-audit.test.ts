@@ -1,50 +1,29 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyUserChange, userChangeAudits } from "./user-change-audit";
+import { userChangeAudits } from "./user-change-audit";
 import { requireAuditEvent } from "./audit-gate";
 import { readFileSync } from "node:fs";
 
-const viewer = { role: "VIEWER", status: "active" };
-const admin = { role: "ADMIN", status: "active" };
 const suspended = { role: "VIEWER", status: "deactivated" };
+const gated = (change: Parameters<typeof userChangeAudits>[1], current = { role: "ADMIN", status: "active" }) =>
+  userChangeAudits("u1", change, current).map((a) => a.privileged);
 
-test("promotion is privileged", () => {
-  assert.equal(classifyUserChange({ role: "ADMIN" }, viewer), "privileged");
-  assert.equal(classifyUserChange({ role: "SECOPS" }, viewer), "privileged");
+test("the current role and status never decide whether a record is required (a concurrent change can make them stale)", () => {
+  for (const role of ["ADMIN", "SECOPS", "SOC_LEAD", "AUDITOR", "VIEWER", "CLIENT", "MYSTERY"]) {
+    for (const status of ["active", "invite", "deactivated"]) {
+      const current = { role, status };
+      assert.deepEqual(gated({ role: "VIEWER" }, current), [true], `role from ${role}/${status}`);
+      assert.deepEqual(gated({ status: "active" }, current), [true], `activate from ${role}/${status}`);
+      assert.deepEqual(gated({ status: "invite" }, current), [true], `invite from ${role}/${status}`);
+      assert.deepEqual(gated({ status: "deactivated" }, current), [false], `deactivate from ${role}/${status}`);
+    }
+  }
 });
 
-test("demotion is authority-reducing", () => {
-  assert.equal(classifyUserChange({ role: "VIEWER" }, admin), "reducing");
-  assert.equal(classifyUserChange({ role: "AUDITOR" }, { role: "SECOPS", status: "active" }), "reducing");
-});
-
-test("a lower-ranked role that gains a capability is privileged", () => {
-  // SOC_LEAD cannot view credentials; both of these can.
-  assert.equal(classifyUserChange({ role: "CLOUD_ENGINEER" }, { role: "SOC_LEAD", status: "active" }), "privileged");
-  assert.equal(classifyUserChange({ role: "DEVSECOPS" }, { role: "SOC_LEAD", status: "active" }), "privileged");
-});
-
-test("lateral or unknown role moves are privileged", () => {
-  assert.equal(classifyUserChange({ role: "FINOPS_ANALYST" }, { role: "AUDITOR", status: "active" }), "privileged");
-  assert.equal(classifyUserChange({ role: "MYSTERY" }, admin), "privileged");
-});
-
-test("reactivation is privileged, deactivation is reducing", () => {
-  assert.equal(classifyUserChange({ status: "invite" }, { role: "ADMIN", status: "deactivated" }), "privileged");
-  assert.equal(classifyUserChange({ status: "active" }, suspended), "privileged");
-  assert.equal(classifyUserChange({ status: "deactivated" }, viewer), "reducing");
-  assert.equal(classifyUserChange({ status: "invite" }, viewer), "reducing");
-});
-
-test("plan and modules changes are privileged", () => {
-  assert.equal(classifyUserChange({ plan: "enterprise" }, viewer), "privileged");
-  assert.equal(classifyUserChange({ modules: ["x"] }, viewer), "privileged");
-});
-
-test("a mixed PATCH is privileged if any part is, and an empty one is none", () => {
-  assert.equal(classifyUserChange({ role: "VIEWER", status: "deactivated" }, admin), "reducing");
-  assert.equal(classifyUserChange({ role: "VIEWER", plan: "free" }, admin), "privileged");
-  assert.equal(classifyUserChange({}, admin), "none");
+test("plan and modules changes need their record; an empty change needs none", () => {
+  assert.deepEqual(gated({ plan: "enterprise" }), [true]);
+  assert.deepEqual(gated({ modules: ["x"] }), [true]);
+  assert.deepEqual(gated({}), []);
 });
 
 test("audit events carry the new event types", () => {

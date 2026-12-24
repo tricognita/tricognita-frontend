@@ -36,8 +36,8 @@ async function scopedTarget(gate: { tenantId: string }, id: string): Promise<Res
   return null;
 }
 
-// Audit step for a change to one user: privileged parts are gated (503, nothing changed), demotion and
-// deactivation are recorded best-effort. The direction is decided from the target's current role and status.
+// Audit step for a change to one user: every change is gated (503, nothing changed) except deactivation, which is
+// recorded best-effort. See lib/user-change-audit.ts.
 async function auditChange(
   gate: { selfEmail: string; tenantId: string },
   id: string,
@@ -106,7 +106,7 @@ export async function PUT(
     if (self && self.id === id && self.role === "ADMIN" && role !== "ADMIN") {
       return lastAdminResponse();
     }
-    // Promotion is privileged (record saved BEFORE the change, else 503); demotion is recorded best-effort.
+    // The record is saved BEFORE the change, else 503.
     const refused = await auditChange(gate, id, { role });
     if (refused) return refused;
     try {
@@ -127,7 +127,7 @@ export async function PUT(
     if (self && self.id === id && status === "deactivated") {
       return Response.json({ error: "cannot_deactivate_self" }, { status: 400 });
     }
-    // Reactivation is privileged (gated); deactivation is recorded best-effort.
+    // Activation is gated; deactivation is recorded best-effort.
     const refused = await auditChange(gate, id, { status });
     if (refused) return refused;
     try {
@@ -211,8 +211,7 @@ export async function PATCH(
     }
   }
 
-  // Privileged parts (promotion, plan, modules, reactivation) are audited BEFORE any change, else 503 and nothing
-  // changes; demotion and deactivation are recorded best-effort.
+  // Everything but deactivation is audited BEFORE any change, else 503 and nothing changes.
   const auditRefused = await auditUserChange(
     { email: gate.selfEmail, tenantId: gate.tenantId, role: "ADMIN" },
     userChangeAudits(id, body, { role: target.role, status: target.status }),
