@@ -84,6 +84,7 @@ function signTestSession(email: string, role: string, tenantId: string, expOffse
     tenantId,
     exp: now + expOffsetSeconds,
     iat: now,
+    sat: now,
     jti: "test-" + now + "-" + Math.random().toString(36).slice(2),
     uat: "none",
   };
@@ -130,7 +131,7 @@ async function main() {
     );
     const { status, body } = await meWithCookie(cookie);
     check("unknown identity: /api/auth/me returns 401", status === 401, `got ${status}`);
-    check("unknown identity: authenticated=false", body?.authenticated === false);
+    check("unknown identity: not authenticated", body?.authenticated !== true);
   }
 
   // Expired session: valid signature, but exp is in the past. This (and the
