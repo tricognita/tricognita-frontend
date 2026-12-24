@@ -4,6 +4,7 @@ import { Button, EmptyState, ErrorState, PageHeader, Skeleton, UnavailableState,
 import { ControlFilters, ControlsTable } from "@/lib/product";
 import { filterControls, sortControlsByAttention } from "@/lib/domain";
 import { useControls } from "@/lib/data";
+import { FrameworkScores } from "./FrameworkScores";
 import { useControlFilters } from "./useControlFilters";
 
 /**
@@ -85,6 +86,8 @@ export function ControlsScreen() {
           <ControlsTable controls={visible} />
         </VStack>
       )}
+
+      <FrameworkScores />
     </VStack>
   );
 }
