@@ -3,6 +3,7 @@
  * organisation from the token and also requires two-step verification.
  */
 import { callUpstream, defaultUpstreamDeps, type UpstreamCall } from "@/lib/bff-upstream";
+import { ssoEnabled } from "@/lib/sso";
 import { PLATFORM_TENANT } from "@/lib/tenant-assign";
 
 /** Both bodies are one short field. */
@@ -13,6 +14,8 @@ export async function scimUpstream(call: UpstreamCall): Promise<Response> {
   const session = await defaultUpstreamDeps.getSession();
   if (session && session.role !== "ADMIN") return Response.json({ error: "organisation_admin_only" }, { status: 403 });
   if (session && session.tenantId === PLATFORM_TENANT) return Response.json({ error: "scim_not_available_for_platform" }, { status: 403 });
+  // Accounts are provisioned in the Go-owned identity store: without it nobody could sign in with them.
+  if (session && !ssoEnabled()) return Response.json({ error: "scim_not_available" }, { status: 501 });
   return callUpstream(call, { ...defaultUpstreamDeps, getSession: async () => session });
 }
 

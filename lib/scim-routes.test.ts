@@ -12,6 +12,7 @@ nodeRequire.cache[serverOnly] = { id: serverOnly, filename: serverOnly, loaded: 
 process.env.SENTINEL_JIT_SECRET ??= "x".repeat(48);
 process.env.SESSION_SECRET ??= "s".repeat(48);
 process.env.SENTINEL_API_URL = "http://go.test";
+process.env.IDENTITY_SOURCE = "postgres";
 
 const st = {
   session: null as null | Record<string, unknown>,
@@ -112,5 +113,18 @@ test("Go's refusal codes reach the browser", async () => {
     reset({ status, body: { error } });
     const r = await calls[4][2]();
     assert.deepEqual([r.status, (await r.json()).error], [status, error]);
+  }
+});
+
+test("without the identity store that sign-in would read, provisioning is not available", async () => {
+  process.env.IDENTITY_SOURCE = "legacy";
+  try {
+    for (const [, path, call] of calls) {
+      reset();
+      assert.equal((await call()).status, 501, path);
+      assert.equal(st.go.length, 0, path);
+    }
+  } finally {
+    process.env.IDENTITY_SOURCE = "postgres";
   }
 });
