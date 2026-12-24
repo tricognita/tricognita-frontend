@@ -126,6 +126,8 @@ export function createRetryGate(options: GateOptions = {}): RetryGate {
       if (!retryable) return res;
       const delay = hinted !== undefined ? Math.max(hinted, MIN_HINT_MS + Math.floor(random() * MIN_HINT_MS)) : Math.floor(random() * Math.min(MAX_WAIT_MS, BACKOFF_BASE_MS * 2 ** retries));
       if (Date.now() - started + delay > TOTAL_BUDGET_MS) return res;
+      // This reply is dropped. Read it: an unread one keeps its request open and uses up the browser's connections.
+      void res.text?.().catch(() => {});
       retries++;
       notBefore = Math.max(notBefore, Date.now() + delay);
     }
