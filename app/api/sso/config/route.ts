@@ -1,0 +1,28 @@
+/**
+ * GET/PUT/DELETE /api/sso/config: the organisation's single sign-on settings, for its own administrator. The Go API
+ * takes the organisation from the token and also requires two-step verification.
+ */
+import { callUpstream, defaultUpstreamDeps, type UpstreamCall } from "@/lib/bff-upstream";
+import { PLATFORM_TENANT } from "@/lib/tenant-assign";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const MAX_BODY_BYTES = 64 * 1024;
+
+async function proxy(call: Pick<UpstreamCall, "method" | "body" | "contentType">): Promise<Response> {
+  const session = await defaultUpstreamDeps.getSession();
+  if (session && session.role !== "ADMIN") return Response.json({ error: "organisation_admin_only" }, { status: 403 });
+  if (session && session.tenantId === PLATFORM_TENANT) return Response.json({ error: "sso_not_available_for_platform" }, { status: 403 });
+  return callUpstream({ ...call, path: "/api/sso/config" }, { ...defaultUpstreamDeps, getSession: async () => session });
+}
+
+export const GET = () => proxy({ method: "GET" });
+
+export async function PUT(req: Request): Promise<Response> {
+  const body = await req.text();
+  if (body.length > MAX_BODY_BYTES) return Response.json({ error: "payload_too_large" }, { status: 413 });
+  return proxy({ method: "PUT", body, contentType: "application/json" });
+}
+
+export const DELETE = () => proxy({ method: "DELETE" });

@@ -17,6 +17,7 @@ import { useControls, useOrganisation } from "@/lib/data";
 import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
 import { QueryBoundary } from "../QueryBoundary";
+import { SsoSettingsSection } from "./SsoSettingsSection";
 
 /**
  * Settings — organisation facts and the tenant-scoped MFA mandate.
@@ -178,6 +179,8 @@ export function SettingsScreen() {
           )}
         </QueryBoundary>
       </Section>
+
+      {role === "ADMIN" && <SsoSettingsSection />}
 
       <Section
         eyebrow="Support & plan"

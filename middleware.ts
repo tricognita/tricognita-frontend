@@ -100,7 +100,12 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
     const required = apiRequiredRoles(pathname, req.method);
 
     // Public API — pass through
-    if (required === "public") return sec(NextResponse.next());
+    if (required === "public") {
+      const res = sec(NextResponse.next());
+      // The sign-on callback's address carries the provider's code: send no referrer from it.
+      if (pathname === "/api/auth/sso/callback") res.headers.set("Referrer-Policy", "no-referrer");
+      return res;
+    }
 
     // Require valid session
     const token = req.cookies.get(sessionCookieName())?.value;

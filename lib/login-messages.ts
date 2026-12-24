@@ -24,3 +24,32 @@ export function loginErrorMessage(code: unknown, retryAfter: string | null): str
       return "Sign-in is unavailable right now. Try again in a moment.";
   }
 }
+
+/** The words for a single sign-on result. The argument may come from the address bar, so it is never shown. */
+export function ssoErrorMessage(code: unknown): string | null {
+  switch (code) {
+    case null:
+    case undefined:
+    case "mfa":
+      return null;
+    case "sso_not_found":
+      return "Single sign-on is not set up for that organisation or email domain.";
+    case "invalid_organisation":
+      return "Enter your organisation name or your work email.";
+    case "cancelled":
+      return "Single sign-on was cancelled or refused at your identity provider.";
+    case "expired":
+    case "sso_expired":
+      return "That sign-in attempt expired. Start single sign-on again.";
+    case "sso_invalid_mfa_code":
+      return "That code was not accepted. Start single sign-on again and enter a new code from your authenticator app.";
+    case "rate_limited":
+    case "too_many_attempts":
+      return "Too many sign-in attempts. Try again in a few minutes.";
+    case "failed":
+    case "sso_failed":
+      return "Single sign-on did not complete. Only people who already have an account can sign in this way. Try again, or ask an administrator of your organisation.";
+    default:
+      return "Single sign-on is unavailable right now. Try again in a moment.";
+  }
+}

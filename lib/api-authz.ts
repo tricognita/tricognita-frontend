@@ -30,6 +30,11 @@ export const PUBLIC_API = [
   // the Redis store (rotation / replay detection), account re-read from Go. The cookie is path-scoped and
   // SameSite=Strict, and the Origin allow-list still runs first (CSRF).
   "/api/auth/refresh",
+  // Single sign-on: these create the session, so there is none yet. The handlers rate-limit by address; callback and
+  // mfa require the browser binding cookie set by start. The Origin allow-list still runs first for the POSTs.
+  "/api/auth/sso/start",
+  "/api/auth/sso/callback",
+  "/api/auth/sso/mfa",
   "/api/marketing/contact",
   "/api/contact",
   "/api/healthz",
@@ -50,6 +55,7 @@ export const PUBLIC_API = [
 export const ADMIN_API = [
   "/api/scan",
   "/api/auth/users",
+  "/api/sso/config",                // the organisation's identity provider settings
   "/api/aria/config/settings",
   "/api/aria/config/healing-mode",
   "/api/admin/feedback",  // cross-tenant feedback inbox (per-handler also checks)

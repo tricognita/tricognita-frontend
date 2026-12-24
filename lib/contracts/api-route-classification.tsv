@@ -68,6 +68,9 @@
 /api/auth/register	GET=public	POST=public
 /api/auth/reset-password	GET=any	POST=any
 /api/auth/setup-password	GET=public	POST=public
+/api/auth/sso/callback	GET=public	POST=public
+/api/auth/sso/mfa	GET=public	POST=public
+/api/auth/sso/start	GET=public	POST=public
 /api/auth/users	GET=ADMIN	POST=ADMIN
 /api/auth/users/x	GET=ADMIN	POST=ADMIN
 /api/cloud-accounts	GET=roles(10)	POST=roles(10)
@@ -131,6 +134,7 @@
 /api/scans/x/coverage	GET=roles(10)	POST=ADMIN|SECOPS
 /api/scans/x/export	GET=roles(10)	POST=ADMIN|SECOPS
 /api/scans/x/results	GET=roles(10)	POST=ADMIN|SECOPS
+/api/sso/config	GET=ADMIN	POST=ADMIN
 /api/system-health	GET=any	POST=any	PLATFORM
 /api/system-health/e2e	GET=any	POST=any	PLATFORM
 /api/telemetry	GET=any	POST=any

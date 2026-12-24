@@ -117,20 +117,39 @@ export async function verifyViaGo(email: string, password: string, mfaCode?: str
 
   const d = (await res.json()) as Record<string, unknown>;
   if (d.mfa_required === true) return { kind: "mfa_required" };
+  return { kind: "ok", identity: identityFrom(d) };
+}
+
+/** The identity object of password sign-in and single sign-on. */
+export function identityFrom(d: Record<string, unknown>): GoIdentity {
   return {
-    kind: "ok",
-    identity: {
-      email: String(d.email ?? ""),
-      role: String(d.role ?? "") as Role,
-      tenantId: String(d.tenant_id ?? ""),
-      name: String(d.name ?? ""),
-      mustReset: Boolean(d.must_reset),
-      mfaEnabled: Boolean(d.mfa_enabled),
-      mfaVerified: d.mfa_verified === true,
-      mfaEnrolRequired: d.mfa_enrol_required === true,
-      sessionsValidAfter: Number(d.sessions_valid_after) > 0 ? Number(d.sessions_valid_after) : 0,
-    },
+    email: String(d.email ?? ""),
+    role: String(d.role ?? "") as Role,
+    tenantId: String(d.tenant_id ?? ""),
+    name: String(d.name ?? ""),
+    mustReset: Boolean(d.must_reset),
+    mfaEnabled: Boolean(d.mfa_enabled),
+    mfaVerified: d.mfa_verified === true,
+    mfaEnrolRequired: d.mfa_enrol_required === true,
+    sessionsValidAfter: Number(d.sessions_valid_after) > 0 ? Number(d.sessions_valid_after) : 0,
   };
+}
+
+/**
+ * One call to the Go single sign-on routes. The caller decides what each status means; a transport failure or
+ * timeout THROWS IdentityServiceUnavailableError. The body sent holds codes and tokens: never log it.
+ */
+export async function ssoPost(step: "start" | "complete" | "mfa", body: Record<string, string>): Promise<{ status: number; data: Record<string, unknown> }> {
+  const key = process.env.INTERNAL_SERVICE_KEY;
+  if (!key) throw new Error("INTERNAL_SERVICE_KEY not configured");
+  const res = await identityFetch(`${GO_API}/api/internal/sso/${step}`, {
+    method: "POST",
+    headers: { Authorization: `Internal ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  return { status: res.status, data: data && typeof data === "object" ? data : {} };
 }
 
 // The profile shape /api/auth/me needs — no password, no mfaSecret (the
