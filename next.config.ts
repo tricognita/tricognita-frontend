@@ -76,6 +76,8 @@ const apiHeaders = [
 const nextConfig: NextConfig = {
   // standalone = Docker/EC2; skip on Vercel (VERCEL=1 is set automatically there).
   ...(process.env.VERCEL ? {} : { output: "standalone" }),
+  // `next dev` logs each request's address. The sign-on callback's carries the provider's code, so it is left out.
+  logging: { incomingRequests: { ignore: [/^\/api\/auth\/sso\/callback/] } },
   // Block TS regressions — the codebase is tsc-clean and we want builds to
   // fail on type errors instead of silently shipping a broken type contract.
   typescript: { ignoreBuildErrors: false },

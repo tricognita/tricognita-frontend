@@ -22,6 +22,7 @@ import {
   fetchUsers,
   inviteUser,
   removeUser,
+  resetSsoLink,
   resetUserMfa,
   setTemporaryPassword,
   setUserStatus,
@@ -74,6 +75,7 @@ function UserCard({ user, selfEmail, role, onChanged }: { user: UserRow; selfEma
   const [shown, setShown] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [confirmingMfa, setConfirmingMfa] = useState(false);
+  const [confirmingSso, setConfirmingSso] = useState(false);
   const self = user.email.toLowerCase() === selfEmail.toLowerCase();
 
   async function run(label: string, fn: () => Promise<string | void>) {
@@ -178,6 +180,9 @@ function UserCard({ user, selfEmail, role, onChanged }: { user: UserRow; selfEma
               Reset MFA
             </Button>
           )}
+          <Button size="sm" variant="secondary" disabled={busy} onClick={() => setConfirmingSso(true)}>
+            Reset SSO link
+          </Button>
           {!self && (
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirming(true)}>
               Deactivate
@@ -211,6 +216,18 @@ function UserCard({ user, selfEmail, role, onChanged }: { user: UserRow; selfEma
               const r = await resetUserMfa(user.id, user.email);
               return r.auditRecorded ? "Authenticator removed." : "Authenticator removed. The tenant audit mirror failed; the identity audit record is still written.";
             });
+          }}
+        />
+        <ConfirmDangerous
+          open={confirmingSso}
+          onClose={() => setConfirmingSso(false)}
+          title={`Reset SSO link for ${user.name}`}
+          description={`This forgets which identity provider account belongs to ${user.email}. Their next single sign-on links the account again. Only do this after confirming the reason with them.`}
+          confirmPhrase="RESET"
+          confirmLabel="Reset link"
+          onConfirm={async () => {
+            setConfirmingSso(false);
+            await run("SSO link reset", async () => { await resetSsoLink(user.id); return "Single sign-on link reset."; });
           }}
         />
         <ConfirmDangerous

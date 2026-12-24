@@ -194,13 +194,15 @@ export async function apiSend<T>(
   }
   if (!res.ok) {
     let detail = `${res.status}`;
+    let code: string | undefined;
     try {
       const b = (await res.json()) as { error?: string; message?: string };
       detail = b.message ?? b.error ?? detail;
+      code = b.error;
     } catch {
       // A non-JSON error body is still an error.
     }
-    throw new ApiError(res.status, `${capability} failed: ${detail}`);
+    throw new ApiError(res.status, `${capability} failed: ${detail}`, code);
   }
   try {
     return (await res.json()) as T;

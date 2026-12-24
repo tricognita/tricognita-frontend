@@ -138,3 +138,19 @@ export const setTemporaryPassword = (userId: string, tempPassword: string) =>
 /** Removes ANOTHER user's authenticator. `confirm` must be that user's email; the server re-checks it. */
 export const resetUserMfa = (userId: string, confirm: string) =>
   apiSend<{ ok: boolean; auditRecorded: boolean }>("POST", "/api/auth/admin-reset-mfa", "remove this user's authenticator", { userId, confirm });
+
+/** Forgets a user's link to the identity provider; they link again at their next single sign-on. */
+export async function resetSsoLink(userId: string): Promise<void> {
+  try {
+    await apiSend<{ ok: boolean }>("DELETE", `/api/sso/links/${encodeURIComponent(userId)}`, "reset this user's single sign-on link");
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.status === 401 || e.status === 403) throw e;
+    throw new ApiError(
+      e.status,
+      e.status === 404
+        ? "Not reset: the user was not found, or single sign-on is not available here."
+        : "The reset could not be confirmed. Try again in a moment.",
+      e.code,
+    );
+  }
+}
