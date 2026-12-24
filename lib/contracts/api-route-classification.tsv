@@ -73,6 +73,7 @@
 /api/cloud-accounts	GET=roles(10)	POST=roles(10)
 /api/cloud/resources	GET=roles(10)	POST=roles(10)
 /api/cloud/scan	GET=roles(7)	POST=roles(7)
+/api/cloud/x/y	GET=deny	POST=deny
 /api/compliance/controls	GET=roles(10)	POST=roles(10)
 /api/compliance/score	GET=roles(10)	POST=roles(10)
 /api/contact	GET=public	POST=public
