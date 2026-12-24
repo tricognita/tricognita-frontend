@@ -7,12 +7,12 @@ import { resetSsoLink } from "./admin";
 
 const wire = {
   configured: true, enabled: true, issuer: "https://idp.test", client_id: "cid", client_secret_set: true, allowed_domains: ["example.com"],
-  group_claim: "groups", role_mapping: { "CN=Admins,DC=x": "ADMIN" }, trust_idp_mfa: false, allow_unverified_email: true, redirect_uri: "https://app.test/cb",
+  group_claim: "groups", role_mapping: { "CN=Admins,DC=x": "ADMIN" }, trust_idp_mfa: false, allow_unverified_email: true, redirect_uri: "https://app.test/cb", organisation: "acme",
 };
 
 test("a stored configuration becomes form values, never carrying a secret", () => {
   assert.deepEqual(parseSsoConfig(wire), {
-    configured: true, redirectUri: "https://app.test/cb",
+    configured: true, redirectUri: "https://app.test/cb", organisationName: "acme",
     form: {
       issuer: "https://idp.test", clientId: "cid", clientSecret: "", domains: "example.com", groupClaim: "groups",
       roleMapping: "CN=Admins,DC=x = ADMIN", trustIdpMfa: false, allowUnverifiedEmail: true, enabled: true,

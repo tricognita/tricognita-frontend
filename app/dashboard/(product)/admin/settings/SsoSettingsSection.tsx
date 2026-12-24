@@ -33,7 +33,7 @@ function Check({ id, label, warning, checked, onChange }: { id: string; label: s
 }
 
 /** The organisation's own identity provider (OIDC). Administrators only; the API enforces it. */
-export function SsoSettingsSection({ organisationName }: { organisationName: string | null }) {
+export function SsoSettingsSection() {
   const [settings, setSettings] = useState<SsoSettings | null>(null);
   const [form, setForm] = useState<SsoForm | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -107,10 +107,10 @@ export function SsoSettingsSection({ organisationName }: { organisationName: str
             {error && <p role="alert" className="text-[var(--text-xs)] text-[var(--fg)]">{error}</p>}
             {notice && <p className={HINT}>{notice}</p>}
           </div>
-          {organisationName && (
+          {settings?.organisationName && (
             <p className={HINT}>
               At sign-in, members choose Sign in with SSO and type this organisation name:{" "}
-              <strong className="select-all font-mono text-[var(--fg)]">{organisationName}</strong>
+              <strong className="select-all font-mono text-[var(--fg)]">{settings.organisationName}</strong>
             </p>
           )}
           {!form || !settings ? (

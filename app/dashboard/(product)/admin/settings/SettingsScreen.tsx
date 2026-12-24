@@ -46,7 +46,7 @@ function Fact({ label, value, note }: { label: string; value: string; note?: str
 }
 
 export function SettingsScreen() {
-  const { role, tenantId, isLoading: sessionLoading } = useSession();
+  const { role, isLoading: sessionLoading } = useSession();
   const org = useOrganisation();
   const controls = useControls();
   const [mfaBusy, setMfaBusy] = useState(false);
@@ -180,7 +180,7 @@ export function SettingsScreen() {
         </QueryBoundary>
       </Section>
 
-      {role === "ADMIN" && <SsoSettingsSection organisationName={tenantId} />}
+      {role === "ADMIN" && <SsoSettingsSection />}
 
       <Section
         eyebrow="Support & plan"

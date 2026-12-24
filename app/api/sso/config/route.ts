@@ -14,7 +14,9 @@ async function proxy(call: Pick<UpstreamCall, "method" | "body" | "contentType">
   const session = await defaultUpstreamDeps.getSession();
   if (session && session.role !== "ADMIN") return Response.json({ error: "organisation_admin_only" }, { status: 403 });
   if (session && session.tenantId === PLATFORM_TENANT) return Response.json({ error: "sso_not_available_for_platform" }, { status: 403 });
-  return callUpstream({ ...call, path: "/api/sso/config" }, { ...defaultUpstreamDeps, getSession: async () => session });
+  // Members type the organisation's own name at sign-in: it is the session's, so it is added here.
+  const transform: UpstreamCall["transform"] = (body, s) => ({ ...(body as Record<string, unknown>), organisation: s.tenantId });
+  return callUpstream({ ...call, path: "/api/sso/config", transform }, { ...defaultUpstreamDeps, getSession: async () => session });
 }
 
 export const GET = () => proxy({ method: "GET" });

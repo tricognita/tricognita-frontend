@@ -292,7 +292,10 @@ test("config: an organisation admin is proxied to Go with their own token", asyn
   for (const [method, body] of [["GET"], ["PUT", '{"issuer":"https://idp.test"}'], ["DELETE"]] as const) {
     await reset({ status: 200, body: { configured: false, redirect_uri: "https://app.test/cb" } });
     st.session = admin;
-    assert.equal((await config(method, body)).status, 200);
+    const res = await config(method, body);
+    assert.equal(res.status, 200);
+    // The name members type at sign-in: the caller's own organisation, never one the API or the browser names.
+    assert.equal((await res.json()).organisation, "t-a");
     assert.equal(st.go[0].url, "http://go.test/api/sso/config");
     assert.equal(st.go[0].method, method);
     assert.equal(st.go[0].headers.Authorization, "Bearer JIT");

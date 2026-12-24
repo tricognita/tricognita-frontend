@@ -18,6 +18,8 @@ export interface SsoForm {
 export interface SsoSettings {
   configured: boolean;
   redirectUri: string;
+  /** What members type at sign-in. */
+  organisationName: string;
   secretStored: boolean;
   form: SsoForm;
 }
@@ -34,6 +36,7 @@ export function parseSsoConfig(body: unknown): SsoSettings {
   return {
     configured: b.configured,
     redirectUri: str(b.redirect_uri),
+    organisationName: str(b.organisation),
     secretStored: b.client_secret_set === true,
     form: {
       issuer: str(b.issuer),
