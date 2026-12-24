@@ -136,6 +136,10 @@
 /api/scans/x/coverage	GET=roles(10)	POST=ADMIN|SECOPS
 /api/scans/x/export	GET=roles(10)	POST=ADMIN|SECOPS
 /api/scans/x/results	GET=roles(10)	POST=ADMIN|SECOPS
+/api/scim/groups	GET=ADMIN	POST=ADMIN
+/api/scim/groups/x/role	GET=ADMIN	POST=ADMIN
+/api/scim/tokens	GET=ADMIN	POST=ADMIN
+/api/scim/tokens/x	GET=ADMIN	POST=ADMIN
 /api/sso/config	GET=ADMIN	POST=ADMIN
 /api/sso/links/x	GET=ADMIN	POST=ADMIN
 /api/system-health	GET=any	POST=any	PLATFORM

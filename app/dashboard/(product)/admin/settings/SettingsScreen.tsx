@@ -18,6 +18,7 @@ import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
 import { QueryBoundary } from "../QueryBoundary";
 import { SsoSettingsSection } from "./SsoSettingsSection";
+import { ScimSettingsSection } from "./ScimSettingsSection";
 
 /**
  * Settings — organisation facts and the tenant-scoped MFA mandate.
@@ -45,7 +46,7 @@ function Fact({ label, value, note }: { label: string; value: string; note?: str
   );
 }
 
-export function SettingsScreen() {
+export function SettingsScreen({ apiBaseUrl }: { apiBaseUrl: string | null }) {
   const { role, isLoading: sessionLoading } = useSession();
   const org = useOrganisation();
   const controls = useControls();
@@ -181,6 +182,7 @@ export function SettingsScreen() {
       </Section>
 
       {role === "ADMIN" && <SsoSettingsSection />}
+      {role === "ADMIN" && <ScimSettingsSection apiBaseUrl={apiBaseUrl} />}
 
       <Section
         eyebrow="Support & plan"

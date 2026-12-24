@@ -57,6 +57,7 @@ export const ADMIN_API = [
   "/api/auth/users",
   "/api/sso/config",                // the organisation's identity provider settings
   "/api/sso/links",                 // forgetting a user's identity provider link
+  "/api/scim",                      // provisioning tokens and group to role mapping
   "/api/aria/config/settings",
   "/api/aria/config/healing-mode",
   "/api/admin/feedback",  // cross-tenant feedback inbox (per-handler also checks)
