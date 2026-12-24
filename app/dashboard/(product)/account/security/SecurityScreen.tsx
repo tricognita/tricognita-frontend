@@ -140,7 +140,7 @@ export function SecurityScreen() {
 
             {mfaEnrolRequired && (
               <p role="status" className="text-[var(--text-sm)] text-[var(--fg)]">
-                Your two-step sign-in was reset. Set it up again now: nothing else is available until you do.
+                Your account needs two-step sign-in. Set it up now: nothing else is available until you do.
               </p>
             )}
 
