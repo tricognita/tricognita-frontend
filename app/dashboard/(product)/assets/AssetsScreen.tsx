@@ -41,10 +41,16 @@ function AssetsList() {
   const q = (params.get("q") ?? "").trim();
   const filtered = !!(state || account || q);
 
+  // Two changes can happen before the URL updates: build each on the last.
+  const latest = React.useRef(params.toString());
+  React.useEffect(() => {
+    latest.current = params.toString();
+  }, [params]);
   const set = (key: string, value: string | null) => {
-    const next = new URLSearchParams(params.toString());
+    const next = new URLSearchParams(latest.current);
     if (value) next.set(key, value);
     else next.delete(key);
+    latest.current = next.toString();
     router.replace(next.size ? `${pathname}?${next}` : pathname, { scroll: false });
   };
 
@@ -138,6 +144,9 @@ function AssetsList() {
                 {a.alias} · {a.accountIdMasked}
               </option>
             ))}
+            {account && !names.data?.some((a) => a.id === account) && (
+              <option value={account}>{accounts.find((a) => a.id === account)?.ref || "Selected account"}</option>
+            )}
           </select>
           <input key={q} name="q" aria-label="Search" placeholder="Search name or id" defaultValue={q} maxLength={100} className={`${INPUT} min-w-[14rem]`} />
           <Button type="submit" size="sm" variant="ghost">Search</Button>
@@ -156,17 +165,15 @@ function AssetsList() {
         <VStack gap="sm" aria-busy="true" aria-label="Loading assets">
           {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
         </VStack>
+      ) : isDeniedError(list.error) ? (
+        <ErrorState title="You do not have access to assets" description="Your account is not allowed to see this. Ask an administrator if you need it." />
       ) : list.error && rows.length === 0 ? (
-        isDeniedError(list.error) ? (
-          <ErrorState title="You do not have access to assets" description="Your account is not allowed to see this. Ask an administrator if you need it." />
-        ) : (
-          <ErrorState
-            title="We could not load your assets"
-            description="The request did not complete, so this is not an empty list. Nothing in your cloud changed."
-            detail={list.error.message}
-            action={<Button variant="secondary" size="sm" onClick={() => void list.mutate()}>Try again</Button>}
-          />
-        )
+        <ErrorState
+          title="We could not load your assets"
+          description="The request did not complete, so this is not an empty list. Nothing in your cloud changed."
+          detail={list.error.message}
+          action={<Button variant="secondary" size="sm" onClick={() => void list.mutate()}>Try again</Button>}
+        />
       ) : rows.length === 0 ? (
         <EmptyState variant="bordered" title={empty.title} description={empty.description} />
       ) : (
