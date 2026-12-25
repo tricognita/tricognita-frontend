@@ -93,6 +93,8 @@ export function SsoSettingsSection() {
     setError(null);
     try {
       await apiSend("PATCH", "/api/sso/config", WHAT, { sso_only: true });
+      // The session is already void; without clearing its cookie the sign-in page would send the browser back here.
+      await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
       window.location.assign("/login");
     } catch (e) {
       setError(ssoSaveError(e));
