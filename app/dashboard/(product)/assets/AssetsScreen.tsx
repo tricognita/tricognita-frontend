@@ -3,7 +3,7 @@
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import useSWRInfinite from "swr/infinite";
-import { Badge, Button, DataTable, DateTime, EmptyState, ErrorState, FilterBar, FilterChip, HStack, PageHeader, Skeleton, VStack } from "@/lib/ui";
+import { AuthorizingState, Badge, Button, DataTable, DateTime, EmptyState, ErrorState, FilterBar, FilterChip, HStack, NotAuthorizedState, PageHeader, Skeleton, VStack } from "@/lib/ui";
 import type { Column } from "@/lib/ui/DataTable";
 import { isDeniedError } from "@/lib/api/client";
 import {
@@ -11,18 +11,34 @@ import {
   type Asset, type AssetState, type AssetsPage,
 } from "@/lib/api/assets";
 import { useCloudAccounts } from "@/lib/data";
+import { canDo } from "@/lib/rbac";
+import { useSession } from "@/lib/use-session";
 
 const INPUT = "rounded-[var(--radius-tight)] border border-[var(--border)] bg-transparent px-2 py-1 text-[var(--text-xs)]";
 
 /** Every asset the scans recorded, with whether it is still there. Filters live in the URL so a view can be shared. */
 export function AssetsScreen() {
+  const { role, isLoading } = useSession();
+  if (isLoading) return <AuthorizingState />;
+  if (!canDo(role, "viewCloudResources")) {
+    return (
+      <VStack gap="lg">
+        <PageHeader title="Assets" description="Resources recorded by scans of your connected cloud accounts." />
+        <NotAuthorizedState subject="assets" askWho="an administrator" />
+      </VStack>
+    );
+  }
+  return <AssetsList />;
+}
+
+function AssetsList() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const rawState = params.get("state");
   const state = ASSET_STATES.includes(rawState as AssetState) ? (rawState as AssetState) : null;
   const account = params.get("account") ?? "";
-  const q = params.get("q") ?? "";
+  const q = (params.get("q") ?? "").trim();
   const filtered = !!(state || account || q);
 
   const set = (key: string, value: string | null) => {

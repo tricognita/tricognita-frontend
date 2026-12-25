@@ -24,7 +24,8 @@ test("a page is read from the wire", () => {
 
 test("an unreadable answer or an unknown state is an error, never an empty list or a present asset", () => {
   for (const bad of [null, {}, page({ resources: null }), page({ total: "1" }), page({ accounts: null }),
-    page({ resources: [{ ...row, state: "gone" }] }), page({ resources: [{ ...row, id: undefined }] })]) {
+    page({ resources: [{ ...row, state: "gone" }] }), page({ resources: [{ ...row, id: undefined }] }),
+    page({ accounts: [{ ...account, last_complete_scan_at: "2026-01-02T00:00:00Z" }] })]) {
     assert.throws(() => parseAssetsPage(bad));
   }
 });

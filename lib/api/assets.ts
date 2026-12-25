@@ -87,13 +87,12 @@ export function parseAssetsPage(body: unknown): AssetsPage {
     }),
     total: b.total,
     next: textOrNull(b, "next_cursor"),
-    accounts: (b.accounts as Wire[]).map((a) => ({
-      id: text(a, "id"),
-      provider: text(a, "provider"),
-      ref: text(a, "ref"),
-      completeAt: textOrNull(a, "last_complete_scan_at"),
-      hadGaps: a.last_complete_scan_had_gaps === true,
-    })),
+    accounts: (b.accounts as Wire[]).map((a) => {
+      const completeAt = textOrNull(a, "last_complete_scan_at");
+      const gaps = a.last_complete_scan_had_gaps;
+      if (completeAt && typeof gaps !== "boolean") throw new Error("The asset list does not say whether the last scan was complete.");
+      return { id: text(a, "id"), provider: text(a, "provider"), ref: text(a, "ref"), completeAt, hadGaps: gaps === true };
+    }),
   };
 }
 
