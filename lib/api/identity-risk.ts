@@ -62,7 +62,7 @@ type Wire = Record<string, unknown>;
 const unreadable = (what: string) => new Error(`The identity risks have no readable ${what}.`);
 const text = (o: Wire, key: string): string => {
   const v = o[key];
-  if (typeof v !== "string" || !v) throw unreadable(key);
+  if (typeof v !== "string" || !v.trim()) throw unreadable(key);
   return v;
 };
 const count = (o: Wire | undefined, key: string): number => {
@@ -93,7 +93,10 @@ export function parseIdentityRisks(body: unknown): IdentityRisks {
     };
   });
   // An answer that contradicts itself must not end as an empty page.
-  if (count(b, "count") < risks.length || (risks.length > 0 && count(b, "accounts_total") === 0)) throw unreadable("count");
+  const total = count(b, "count");
+  const perCategory = RISK_CATEGORIES.map((c) => ({ found: count(found, c), listed: risks.filter((r) => r.category === c).length }));
+  if (total < risks.length || perCategory.reduce((n, c) => n + c.found, 0) !== total || perCategory.some((c) => c.listed > c.found)) throw unreadable("count");
+  if (count(b, "accounts_total") === 0 && total + count(b, "excepted") > 0) throw unreadable("count");
   const asOf = b.as_of === null ? null : text(b, "as_of");
   return {
     risks,
@@ -102,7 +105,7 @@ export function parseIdentityRisks(body: unknown): IdentityRisks {
       found: count(found, category),
       checks: category === "other" ? null : { total: count(checks?.[category], "total"), withResult: count(checks?.[category], "with_result") },
     })),
-    total: count(b, "count"),
+    total,
     excepted: count(b, "excepted"),
     accountsTotal: count(b, "accounts_total"),
     accountsAssessed: count(b, "accounts_assessed"),

@@ -7,7 +7,7 @@ import {
 
 // Pins the module contract shared with api/modules.go. The same digest is asserted in the Go repository
 // (TestModules_ContractDigest): changing the list or the route map in one repository without the other fails CI there.
-const CONTRACT_SHA256 = "edea091d45fdd7108fd05d1b8473ede155fb5e4b6ca569de24c7a5614f03f069";
+const CONTRACT_SHA256 = "272cbf3fd8182e28774623c5ff2ca205b07c45e2f01760819186b54937560a42";
 
 test("module contract digest matches the Go API's", () => {
   const body = JSON.stringify({ modules: CANONICAL_MODULES, routes: MODULE_ROUTES });
@@ -45,7 +45,7 @@ test("routeModule: longest prefix on a segment boundary; unrelated and look-alik
   const cases: Record<string, string | null> = {
     "/api/aria/incidents": "ARIA Console", "/api/audit-trail": "Audit Trail", "/api/audit-trail/export": "Audit Trail",
     "/api/audit/events": "Audit Trail", "/api/audit/client-event": null, "/api/audit/client-eventX": "Audit Trail", "/api/findings": "Findings", "/api/findings/abc": "Findings", "/api/cloud-accounts": null,
-    "/api/cloud/status": null, "/api/api-keys": null, "/api/alert-deliveries": null, "/api/reports/123": "Overview", "/api/auth/me": null, "/api/sessions": null,
+    "/api/cloud/status": null, "/api/cloud/cwpp": "Findings", "/api/cloud/cnapp/summary": "Findings", "/api/cloud/attack-paths": "Attack Graph", "/api/api-keys": null, "/api/alert-deliveries": null, "/api/reports/123": "Overview", "/api/auth/me": null, "/api/sessions": null,
     "/api/internal/identity": null, "/api/arias": null, "/api/findingsX": null, "/api/platform/tenants": null, "/healthz": null,
   };
   for (const [path, want] of Object.entries(cases)) assert.equal(routeModule(path), want, path);

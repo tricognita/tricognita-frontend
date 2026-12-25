@@ -25,9 +25,17 @@ test("risks are read from the wire and a resource is shown by its name only", ()
   assert.equal(r.categories.find((c) => c.category === "mfa_gap")?.found, 1);
 });
 
+test("a list cut short is read: the counts are of all risks", () => {
+  assert.equal(parseIdentityRisks(body({ count: 400, categories: { ...none, mfa_gap: 400 }, truncated: true })).total, 400);
+});
+
 test("an unreadable answer is an error, never an empty list", () => {
   for (const bad of [null, {}, body({ findings: null }), body({ count: "1" }), body({ count: -1 }), body({ count: 0 }), body({ accounts_total: 0 }), body({ findings: [{ ...risk, finding_id: "" }] }), body({ excepted: undefined }), body({ categories: undefined }),
     body({ category_checks: undefined }), body({ as_of: undefined }), body({ findings: [{ ...risk, category: "new" }] }),
+    body({ findings: [{ ...risk, title: "  " }] }),
+    // Answers that contradict themselves: counts without an account, and categories that do not add up to the count.
+    body({ findings: [], categories: none, count: 0, excepted: 1, accounts_total: 0 }), body({ findings: [], accounts_total: 0 }),
+    body({ count: 2 }), body({ categories: none }), body({ categories: { ...none, other: 1 } }),
     body({ findings: [{ ...risk, severity: "" }] }), body({ findings: [{ ...risk, connection_id: undefined }] })]) {
     assert.throws(() => parseIdentityRisks(bad));
   }

@@ -60,6 +60,8 @@ export async function startFakeRedis(revoked: Set<string> = new Set()): Promise<
     });
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  // The product's 1.5 s limit is not under test here. On a busy machine this process may answer itself later than that.
+  process.env.REDIS_TIMEOUT_MS ??= "10000";
   const port = (server.address() as import("node:net").AddressInfo).port;
   return { url: `http://127.0.0.1:${port}`, commands, close: () => new Promise<void>((r) => server.close(() => r())) };
 }
