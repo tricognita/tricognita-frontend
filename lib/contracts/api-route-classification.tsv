@@ -1,3 +1,8 @@
+/api/access-reviews	GET=ADMIN	POST=ADMIN
+/api/access-reviews/x	GET=ADMIN	POST=ADMIN
+/api/access-reviews/x/complete	GET=ADMIN	POST=ADMIN
+/api/access-reviews/x/entries/x	GET=ADMIN	POST=ADMIN
+/api/access-reviews/x/export	GET=ADMIN	POST=ADMIN
 /api/admin/commercial	GET=ADMIN	POST=ADMIN	PLATFORM
 /api/admin/demo-reset	GET=ADMIN	POST=ADMIN	PLATFORM
 /api/admin/deployment-verify	GET=ADMIN	POST=ADMIN	PLATFORM
