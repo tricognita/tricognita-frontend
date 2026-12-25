@@ -13,6 +13,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   BadgeCheck,
   Bell,
+  Boxes,
   Building2,
   ClipboardList,
   Cloud,
@@ -126,6 +127,7 @@ export const PRODUCT_NAV: NavSection[] = [
         matchPrefix: `${PRODUCT_BASE}/remediation`,
         capability: "requestRemediation",
       },
+      { label: "Assets", href: `${PRODUCT_BASE}/assets`, icon: Boxes, capability: "viewCloudResources" },
       { label: "Cloud accounts", href: `${PRODUCT_BASE}/cloud-accounts`, icon: Cloud, capability: "viewCloudResources" },
       { label: "Alert delivery", href: `${PRODUCT_BASE}/alert-deliveries`, icon: Bell, capability: "viewControls" },
     ],
