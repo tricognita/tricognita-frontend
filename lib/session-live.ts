@@ -2,6 +2,7 @@ import { sessionVoidedByReset } from "@/lib/mfa-enrol";
 import { resolveGoApi } from "@/lib/go-api-url";
 import { withOriginAuth } from "@/lib/origin-auth";
 import { retryWithinBudget } from "@/lib/retry-budget";
+import { parseHeldRole, type HeldRole } from "@/lib/custom-roles";
 
 /**
  * lib/session-live.ts: is a verified session cookie still the account's CURRENT session?
@@ -21,6 +22,8 @@ export interface LiveProfile {
   sessionsValidAfter: number;
   /** The account's CURRENT module grant: null = no list stored (an ADMIN is never restricted; others get nothing). */
   modules?: string[] | null;
+  /** The custom role that narrows the built-in one; absent = none. */
+  customRole?: HeldRole;
 }
 
 export type Liveness = "live" | "revoked" | "unavailable";
@@ -97,7 +100,8 @@ async function fetchProfileOnce(email: string, timeoutMs: number): Promise<LiveP
 export function parseLiveProfile(d: Record<string, unknown>): LiveProfile | null {
   if (typeof d.status === "string" && d.status !== "" && d.status !== "active") return null;
   const modules = Array.isArray(d.modules) && d.modules.every((m) => typeof m === "string") ? (d.modules as string[]) : null;
-  return { role: String(d.role ?? ""), sessionsValidAfter: Number(d.sessions_valid_after ?? 0) || 0, modules };
+  const customRole = parseHeldRole(d.custom_role);
+  return { role: String(d.role ?? ""), sessionsValidAfter: Number(d.sessions_valid_after ?? 0) || 0, modules, ...(customRole && { customRole }) };
 }
 
 /**
@@ -140,7 +144,8 @@ export async function liveCheck(
 ): Promise<{ liveness: Liveness; profile: LiveProfile | null }> {
   const k = session.email.toLowerCase();
   const hit = cache.get(k);
-  if (!opts.fresh && hit && now - hit.at < TTL_MS) return { liveness: decideLive(session, hit.profile), profile: hit.profile };
+  // A custom role is never answered from the cache: an edit applies to the holder's next request.
+  if (!opts.fresh && hit && !hit.profile?.customRole && now - hit.at < TTL_MS) return { liveness: decideLive(session, hit.profile), profile: hit.profile };
   let p = opts.fresh ? undefined : inflight.get(k);
   if (!p) {
     const own: Promise<LiveProfile | null> = lookup(session.email).finally(() => {

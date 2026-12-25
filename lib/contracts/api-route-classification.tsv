@@ -93,6 +93,10 @@
 /api/credentials/aws/external-id	GET=roles(7)	POST=ADMIN
 /api/credentials/test	GET=roles(7)	POST=roles(7)
 /api/credentials/test/x	GET=roles(7)	POST=roles(7)
+/api/custom-roles	GET=ADMIN	POST=ADMIN
+/api/custom-roles/people/x	GET=ADMIN	POST=ADMIN
+/api/custom-roles/x	GET=ADMIN	POST=ADMIN
+/api/custom-roles/x/retire	GET=ADMIN	POST=ADMIN
 /api/datasets	GET=ADMIN	POST=ADMIN	PLATFORM
 /api/datasets/export	GET=ADMIN	POST=ADMIN	PLATFORM
 /api/drift	GET=roles(10)	POST=roles(10)

@@ -20,8 +20,8 @@ export async function accessReviewUpstream(call: UpstreamCall): Promise<Response
 }
 
 const REVIEW = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const USER = /^(?!\.{1,2}$)[A-Za-z0-9_.-]{1,64}$/;
+export const USER_ID = /^(?!\.{1,2}$)[A-Za-z0-9_.-]{1,64}$/;
 
 /** Stops anything but a review id (and a user id) from being placed in the upstream path. */
 export const checkIds = (reviewId: string, userId?: string) => () =>
-  REVIEW.test(reviewId) && (userId === undefined || USER.test(userId)) ? null : invalidPathParam();
+  REVIEW.test(reviewId) && (userId === undefined || USER_ID.test(userId)) ? null : invalidPathParam();

@@ -25,6 +25,7 @@ import { buildAllowedOrigins, isOriginAllowed } from "@/lib/csrf-origins";
 import { ENROL_PAGE, enrolOnlyMayCallApi, enrolOnlyMayViewPage } from "@/lib/mfa-enrol";
 import { liveCheck, livenessDecidedByHandler } from "@/lib/session-live";
 import { routeModule, moduleAllowed } from "@/lib/modules";
+import { customRoleAllows, customRoleUsable } from "@/lib/custom-roles";
 import { requestIdFromHeaders, REQUEST_ID_HEADER } from "@/lib/request-id";
 import { clearedAuthCookieHeaders } from "@/lib/session-clear";
 
@@ -163,6 +164,17 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
       if (needed && !moduleAllowed(profile?.role ?? session.role, profile?.modules ?? null, needed)) {
         return sec(NextResponse.json(
           { error: "module_not_permitted", message: `Your account does not have the ${needed} module.`, module: needed },
+          { status: 403, headers: { "Cache-Control": "no-store" } },
+        ));
+      }
+      // A custom role narrows the user's built-in role. Same live grant, same rule in the Go API.
+      const held = profile?.customRole ?? null;
+      if (held && !customRoleAllows(profile?.role ?? session.role, held, req.method, pathname)) {
+        const usable = customRoleUsable(profile?.role ?? session.role, held);
+        return sec(NextResponse.json(
+          usable
+            ? { error: "custom_role_refused", message: "Your role does not include this. Ask an administrator of your organisation." }
+            : { error: "custom_role_unavailable", message: "Your role is no longer valid. Ask an administrator of your organisation to give you a new one." },
           { status: 403, headers: { "Cache-Control": "no-store" } },
         ));
       }
