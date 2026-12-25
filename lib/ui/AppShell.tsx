@@ -8,7 +8,7 @@ import { cn } from "./cn";
 import { Sidebar } from "./Sidebar";
 import { canDo, type Capability } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
-import { PRODUCT_NAV, PRODUCT_BASE } from "@/lib/product/navigation";
+import { navFor, PRODUCT_BASE } from "@/lib/product/navigation";
 import { shellIdentity } from "@/lib/session-state";
 import { productRoleOf, PRODUCT_ROLE_LABEL } from "@/lib/domain";
 
@@ -25,7 +25,7 @@ import { productRoleOf, PRODUCT_ROLE_LABEL } from "@/lib/domain";
  */
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { role, email, isLoading, mfaEnabled, unavailable, isAuthenticated, retry } = useSession();
+  const { role, email, isLoading, mfaEnabled, unavailable, isAuthenticated, retry, customRole } = useSession();
   const identity = shellIdentity({ role, isLoading, unavailable, isAuthenticated });
   const pathname = usePathname() ?? "";
   const [drawerOpen, setDrawerOpen] = React.useState(false);
@@ -58,6 +58,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [pathname]);
 
   const can = React.useCallback((c: Capability) => canDo(role, c), [role]);
+  const sections = navFor(role, customRole);
   const productRole = productRoleOf(role);
 
   return (
@@ -90,10 +91,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {identity === "ready" ? (
             <>
               <div className="hidden xl:block">
-                <Sidebar sections={PRODUCT_NAV} can={can} />
+                <Sidebar sections={sections} can={can} />
               </div>
               <div className="xl:hidden">
-                <Sidebar sections={PRODUCT_NAV} can={can} collapsed />
+                <Sidebar sections={sections} can={can} collapsed />
               </div>
             </>
           ) : (
@@ -196,7 +197,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
             {identity === "ready" ? (
-              <Sidebar sections={PRODUCT_NAV} can={can} onNavigate={() => setDrawerOpen(false)} />
+              <Sidebar sections={sections} can={can} onNavigate={() => setDrawerOpen(false)} />
             ) : (
               <NavPending identity={identity} retry={retry} />
             )}

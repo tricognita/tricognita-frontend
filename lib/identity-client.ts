@@ -170,6 +170,8 @@ export interface GoProfile {
   plan: string;
   status: string;
   modules: string[] | null;
+  /** As the API sent it; undefined when the person holds no custom role. */
+  customRole?: unknown;
   /** See GoIdentity. */
   mfaEnrolRequired: boolean;
   /** Unix seconds; sessions and refresh tokens issued before it are void. 0 = no reset on record. */
@@ -216,6 +218,7 @@ export async function getProfileViaGo(email: string): Promise<GoProfile | null> 
     plan: String(d.plan ?? ""),
     status: String(d.status ?? ""),
     modules: Array.isArray(d.modules) ? (d.modules as string[]) : null,
+    ...(d.custom_role != null && { customRole: d.custom_role }),
     mfaEnrolRequired: d.mfa_enrol_required === true,
     sessionsValidAfter: Number(d.sessions_valid_after) > 0 ? Number(d.sessions_valid_after) : 0,
   };

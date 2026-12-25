@@ -11,10 +11,11 @@
 
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import useSWR, { mutate } from "swr";
 import type { Role } from "./auth";
 import type { Plan } from "./rbac";
+import { parseHeldRole, type HeldRole } from "./custom-roles";
 import { nextSessionRetry } from "./session-state";
 
 interface MeResponse {
@@ -24,6 +25,7 @@ interface MeResponse {
   tenantId?: string;
   plan?: Plan;
   modules?: string[];
+  customRole?: unknown;
   mfaEnabled?: boolean;
   mfaVerified?: boolean;
   /** A reset left a new authenticator to enrol before any other access. */
@@ -36,6 +38,8 @@ interface Session {
   tenantId: string | null;
   plan: Plan | null;
   modules: string[] | null;
+  /** The custom role this person holds, or null. */
+  customRole: HeldRole | null;
   /** null until known. */
   mfaEnabled: boolean | null;
   /** This session was signed in with two-step verification, here or at the identity provider. */
@@ -102,12 +106,16 @@ export function useSession(): Session {
     };
   }, [failed, revalidate]);
 
+  // One object per answer, so the menu does not re-render for nothing.
+  const customRole = useMemo(() => parseHeldRole(data?.customRole), [data?.customRole]);
+
   return {
     role: data?.authenticated && data?.role ? data.role : null,
     email: data?.email ?? null,
     tenantId: data?.tenantId ?? null,
     plan: data?.plan ?? null,
     modules: data?.modules ?? null,
+    customRole,
     mfaEnabled: data?.authenticated ? (data.mfaEnabled ?? false) : null,
     mfaVerified: data?.authenticated === true && data.mfaVerified === true,
     mfaEnrolRequired: data?.authenticated === true && data.mfaEnrolRequired === true,

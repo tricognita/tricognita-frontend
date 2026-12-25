@@ -30,6 +30,7 @@ import {
   Wrench,
 } from "lucide-react";
 import type { Capability } from "@/lib/rbac";
+import { customRoleAllows, type HeldRole } from "@/lib/custom-roles";
 import { CONTROL_DOMAINS, CONTROL_DOMAIN_LABEL } from "@/lib/domain";
 
 export interface NavItem {
@@ -42,6 +43,8 @@ export interface NavItem {
    */
   icon?: LucideIcon;
   capability?: Capability;
+  /** What the page asks the API for first: someone whose custom role is refused that does not see the item. */
+  reads?: string;
   /** Marks the item active for any URL under this prefix. */
   matchPrefix?: string;
   children?: NavItem[];
@@ -60,9 +63,10 @@ export const PRODUCT_NAV: NavSection[] = [
   {
     id: "main",
     items: [
-      { label: "Overview", href: `${PRODUCT_BASE}/overview`, icon: LayoutDashboard, capability: "viewControls" },
+      { label: "Overview", reads: "/api/controls", href: `${PRODUCT_BASE}/overview`, icon: LayoutDashboard, capability: "viewControls" },
       {
         label: "Controls",
+        reads: "/api/controls",
         href: `${PRODUCT_BASE}/controls`,
         icon: ListChecks,
         matchPrefix: `${PRODUCT_BASE}/controls`,
@@ -75,6 +79,7 @@ export const PRODUCT_NAV: NavSection[] = [
       },
       {
         label: "Findings",
+        reads: "/api/findings",
         href: `${PRODUCT_BASE}/findings`,
         icon: ShieldAlert,
         matchPrefix: `${PRODUCT_BASE}/findings`,
@@ -84,6 +89,7 @@ export const PRODUCT_NAV: NavSection[] = [
         // Extended scans (engine-neutral, contract 0b). Reading is scan:read, the same roles as Findings; starting a scan is gated on
         // the page (ADMIN, SECOPS) and by the edge.
         label: "Extended scans",
+        reads: "/api/scans",
         href: `${PRODUCT_BASE}/scans`,
         icon: ScanSearch,
         matchPrefix: `${PRODUCT_BASE}/scans`,
@@ -91,6 +97,7 @@ export const PRODUCT_NAV: NavSection[] = [
       },
       {
         label: "Assurance",
+        reads: "/api/verification-runs",
         href: `${PRODUCT_BASE}/assurance`,
         icon: BadgeCheck,
         matchPrefix: `${PRODUCT_BASE}/assurance`,
@@ -104,6 +111,7 @@ export const PRODUCT_NAV: NavSection[] = [
       },
       {
         label: "Reports",
+        reads: "/api/reports",
         href: `${PRODUCT_BASE}/reports`,
         icon: FileText,
         matchPrefix: `${PRODUCT_BASE}/reports`,
@@ -120,29 +128,30 @@ export const PRODUCT_NAV: NavSection[] = [
     id: "operations",
     title: "Operations",
     items: [
-      { label: "Operations", href: `${PRODUCT_BASE}/operations`, icon: ClipboardList, capability: "viewOperations" },
+      { label: "Operations", reads: "/api/remediation", href: `${PRODUCT_BASE}/operations`, icon: ClipboardList, capability: "viewOperations" },
       {
         label: "Remediation",
+        reads: "/api/remediation",
         href: `${PRODUCT_BASE}/remediation`,
         icon: Wrench,
         matchPrefix: `${PRODUCT_BASE}/remediation`,
         capability: "requestRemediation",
       },
-      { label: "Assets", href: `${PRODUCT_BASE}/assets`, icon: Boxes, capability: "viewCloudResources" },
-      { label: "Identity risk", href: `${PRODUCT_BASE}/identity-risk`, icon: Fingerprint, capability: "viewCloudResources" },
-      { label: "Cloud accounts", href: `${PRODUCT_BASE}/cloud-accounts`, icon: Cloud, capability: "viewCloudResources" },
-      { label: "Alert delivery", href: `${PRODUCT_BASE}/alert-deliveries`, icon: Bell, capability: "viewControls" },
+      { label: "Assets", reads: "/api/cloud/resources", href: `${PRODUCT_BASE}/assets`, icon: Boxes, capability: "viewCloudResources" },
+      { label: "Identity risk", reads: "/api/cloud/ciem", href: `${PRODUCT_BASE}/identity-risk`, icon: Fingerprint, capability: "viewCloudResources" },
+      { label: "Cloud accounts", reads: "/api/cloud-accounts", href: `${PRODUCT_BASE}/cloud-accounts`, icon: Cloud, capability: "viewCloudResources" },
+      { label: "Alert delivery", reads: "/api/alert-deliveries", href: `${PRODUCT_BASE}/alert-deliveries`, icon: Bell, capability: "viewControls" },
     ],
   },
   {
     id: "admin",
     title: "Administration",
     items: [
-      { label: "Audit trail", href: `${PRODUCT_BASE}/audit-trail`, icon: ScrollText, capability: "viewAuditTrail" },
-      { label: "Users", href: `${PRODUCT_BASE}/admin/users`, icon: Users, capability: "manageUsers" },
-      { label: "Alert routes", href: `${PRODUCT_BASE}/admin/alert-routes`, icon: Bell, capability: "manageAlertRoutes" },
-      { label: "API keys", href: `${PRODUCT_BASE}/admin/api-keys`, icon: KeyRound, capability: "manageApiKeys" },
-      { label: "Settings", href: `${PRODUCT_BASE}/admin/settings`, icon: Building2, capability: "manageSettings" },
+      { label: "Audit trail", reads: "/api/audit-trail", href: `${PRODUCT_BASE}/audit-trail`, icon: ScrollText, capability: "viewAuditTrail" },
+      { label: "Users", reads: "/api/auth/users", href: `${PRODUCT_BASE}/admin/users`, icon: Users, capability: "manageUsers" },
+      { label: "Alert routes", reads: "/api/alert-routes", href: `${PRODUCT_BASE}/admin/alert-routes`, icon: Bell, capability: "manageAlertRoutes" },
+      { label: "API keys", reads: "/api/auth/api-keys", href: `${PRODUCT_BASE}/admin/api-keys`, icon: KeyRound, capability: "manageApiKeys" },
+      { label: "Settings", reads: "/api/settings", href: `${PRODUCT_BASE}/admin/settings`, icon: Building2, capability: "manageSettings" },
     ],
   },
   {
@@ -154,6 +163,13 @@ export const PRODUCT_NAV: NavSection[] = [
     ],
   },
 ];
+
+/** The menu for someone who may hold a custom role. Presentation only, like the capabilities above. */
+export function navFor(role: string | null, held: HeldRole | null): NavSection[] {
+  if (!held) return PRODUCT_NAV;
+  return PRODUCT_NAV.map((s) => ({ ...s, items: s.items.filter((i) => !i.reads || customRoleAllows(role ?? "", held, "GET", i.reads)) }))
+    .filter((s) => s.items.length > 0);
+}
 
 /** True when `pathname` should mark `item` as the current page. */
 export function isNavItemActive(item: NavItem, pathname: string): boolean {

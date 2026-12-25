@@ -70,6 +70,7 @@ export async function GET(req: Request): Promise<Response> {
       mfaVerified: session.mfa === true,
       mfaEnrolRequired: profile.mfaEnrolRequired === true,
       modules: profile.modules,
+      customRole: profile.customRole,
     });
   }
 
