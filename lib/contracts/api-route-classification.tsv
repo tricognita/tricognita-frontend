@@ -113,6 +113,7 @@
 /api/findings	GET=roles(10)	POST=roles(10)
 /api/findings/assignees	GET=ADMIN|SECOPS|SOC_LEAD	POST=ADMIN|SECOPS|SOC_LEAD
 /api/findings/controls	GET=roles(10)	POST=roles(10)
+/api/findings/sla-policy	GET=roles(10)	POST=ADMIN
 /api/findings/x	GET=roles(10)	POST=roles(10)
 /api/findings/x/ownership	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD
 /api/guard/x/y	GET=deny	POST=deny

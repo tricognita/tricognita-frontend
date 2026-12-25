@@ -19,6 +19,7 @@ import { useSession } from "@/lib/use-session";
 import { QueryBoundary } from "../QueryBoundary";
 import { SsoSettingsSection } from "./SsoSettingsSection";
 import { ScimSettingsSection } from "./ScimSettingsSection";
+import { SlaPolicySection } from "./SlaPolicySection";
 
 /**
  * Settings — organisation facts and the tenant-scoped MFA mandate.
@@ -180,6 +181,8 @@ export function SettingsScreen({ apiBaseUrl }: { apiBaseUrl: string | null }) {
           )}
         </QueryBoundary>
       </Section>
+
+      <SlaPolicySection mfaVerified={mfaVerified} />
 
       {/* The API refuses both without two-step verification, so they are not asked for. */}
       {role === "ADMIN" && !mfaVerified && (

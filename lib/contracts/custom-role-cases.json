@@ -8,6 +8,8 @@
   {"name": "other method", "role": "VIEWER", "held": {"base_role": "VIEWER", "capabilities": ["findings.view"], "retired": false}, "method": "POST", "path": "/api/findings", "allowed": false},
   {"name": "OPTIONS", "role": "VIEWER", "held": {"base_role": "VIEWER", "capabilities": ["findings.view"], "retired": false}, "method": "OPTIONS", "path": "/api/findings", "allowed": false},
   {"name": "a narrower rule wins over the general one", "role": "SECOPS", "held": {"base_role": "SECOPS", "capabilities": ["findings.view"], "retired": false}, "method": "GET", "path": "/api/findings/assignees", "allowed": false},
+  {"name": "reading the deadline policy is reading findings", "role": "VIEWER", "held": {"base_role": "VIEWER", "capabilities": ["findings.view"], "retired": false}, "method": "GET", "path": "/api/findings/sla-policy", "allowed": true},
+  {"name": "never covered: setting the deadline policy", "role": "SECOPS", "held": {"base_role": "SECOPS", "capabilities": ["findings.view", "findings.assign"], "retired": false}, "method": "PUT", "path": "/api/findings/sla-policy", "allowed": false},
   {"name": "assignees with the right capability", "role": "SECOPS", "held": {"base_role": "SECOPS", "capabilities": ["findings.assign"], "retired": false}, "method": "GET", "path": "/api/findings/assignees", "allowed": true},
   {"name": "one of several capabilities is enough", "role": "VIEWER", "held": {"base_role": "VIEWER", "capabilities": ["controls.view"], "retired": false}, "method": "GET", "path": "/api/cloud-accounts", "allowed": true},
   {"name": "route no capability covers", "role": "SECOPS", "held": {"base_role": "SECOPS", "capabilities": ["checks.run"], "retired": false}, "method": "GET", "path": "/api/credentials", "allowed": false},

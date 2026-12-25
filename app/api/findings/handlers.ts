@@ -1,13 +1,15 @@
 import { callUpstream, defaultUpstreamDeps, type UpstreamDeps } from "@/lib/bff-upstream";
 import { roleMayCallApi } from "@/lib/api-authz";
 import { planOwnershipUpdate, validateAssignees } from "@/lib/api/finding-ownership";
+import { planSlaPolicyUpdate, validateSlaPolicy } from "@/lib/api/finding-sla";
 import { canDo } from "@/lib/rbac";
 import type { Role } from "@/lib/auth";
 import { planFindingRequest, planFindingsRequest, validateFinding, validateFindingsPage, type Plan } from "@/lib/api/current-findings";
 
 /**
  * BFF for findings. Only the contract's query parameters and fields reach the Go API; responses are shape-checked.
- * The one write is ownership: it and the list of assignable people are for the manageExceptions roles, as in Go.
+ * Writing ownership and listing the assignable people are for the manageExceptions roles, the deadline policy is for
+ * ADMIN, as in Go.
  */
 const refuse = (status: number, message: string) => Response.json({ error: status === 404 ? "not_found" : "invalid_request", message }, { status });
 
@@ -57,4 +59,32 @@ export async function updateOwnership(req: Request, id: string, deps: UpstreamDe
   const plan = planOwnershipUpdate(id, input);
   if (!plan.ok) return refuse(plan.status, plan.message);
   return callUpstream({ path: plan.path, method: "PUT", contentType: "application/json", body: plan.body, validate: validateFinding }, g.deps);
+}
+
+const SLA_PATH = "/api/findings/sla-policy";
+
+export async function getSlaPolicy(deps: UpstreamDeps = defaultUpstreamDeps): Promise<Response> {
+  return callUpstream({ path: SLA_PATH, validate: validateSlaPolicy }, deps);
+}
+
+export async function updateSlaPolicy(req: Request, deps: UpstreamDeps = defaultUpstreamDeps): Promise<Response> {
+  const session = await deps.getSession();
+  if (!session) return Response.json({ error: "authentication_required" }, { status: 401 });
+  if (!roleMayCallApi(session.role, SLA_PATH, "PUT")) {
+    return Response.json({ error: "forbidden", message: "only an administrator can change the deadlines" }, { status: 403 });
+  }
+  const raw = await req.text();
+  if (Buffer.byteLength(raw) > MAX_BODY) return Response.json({ error: "payload_too_large", message: "The request is too large." }, { status: 413 });
+  let input: unknown = null;
+  try {
+    input = JSON.parse(raw);
+  } catch {
+    // Not JSON: the plan refuses it.
+  }
+  const plan = planSlaPolicyUpdate(input);
+  if (!plan.ok) return refuse(plan.status, plan.message);
+  return callUpstream(
+    { path: SLA_PATH, method: "PUT", contentType: "application/json", body: plan.body, validate: validateSlaPolicy },
+    { ...deps, getSession: async () => session },
+  );
 }

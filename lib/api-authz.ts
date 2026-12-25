@@ -298,6 +298,8 @@ export const REMEDIATION_EVIDENCE_ROLES: Role[] = ["ADMIN", "SECOPS", "SOC_LEAD"
 const FINDING_ASSIGNEES_API = /^\/api\/findings\/assignees(\/|\?|$)/;
 const FINDING_OWNERSHIP_API = /^\/api\/findings\/[^/?]+\/ownership(\/|\?|$)/;
 const FINDING_ASSIGNER_ROLES: Role[] = ["ADMIN", "SECOPS", "SOC_LEAD"];
+// The deadline policy is read with findings and set by ADMIN.
+const FINDING_SLA_POLICY_API = "/api/findings/sla-policy";
 
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
 const isSafeMethod = (method: string) => SAFE_METHODS.has(method.toUpperCase());
@@ -352,6 +354,7 @@ export function apiRequiredRoles(path: string, method = "GET"): Role[] | "any" |
   if (isDisabledApi(path)) return "deny"; // not released: no role, however privileged, may call it
   if (PUBLIC_API.some(p => covers(path, p)))   return "public";
   if (FINDING_ASSIGNEES_API.test(path) || (!isSafeMethod(method) && FINDING_OWNERSHIP_API.test(path))) return FINDING_ASSIGNER_ROLES;
+  if (!isSafeMethod(method) && covers(path, FINDING_SLA_POLICY_API)) return ["ADMIN"];
   if (!isSafeMethod(method)) {
     const guarded = MUTATION_POLICY.find(m => covers(path, m.prefix));
     if (guarded) return guarded.roles;
