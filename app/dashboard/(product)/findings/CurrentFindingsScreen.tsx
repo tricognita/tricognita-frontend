@@ -5,8 +5,8 @@ import Link from "next/link";
 import { Button, DateTime, EmptyState, ErrorState, FilterBar, FilterChip, PageHeader, Skeleton, VStack } from "@/lib/ui";
 import { API_FINDING_STATUSES, API_SEVERITIES } from "@/lib/api/current-findings";
 import { useCloudAccounts } from "@/lib/data";
-import { formatDueDate, ownerLabel } from "@/lib/api/finding-ownership";
-import { OverdueMark } from "@/lib/product/FindingOwnership";
+import { ownerLabel } from "@/lib/api/finding-ownership";
+import { FindingDue } from "@/lib/product/FindingDue";
 import { FindingState, SeverityText } from "./FindingState";
 import { RunScan } from "./RunScan";
 import { useCurrentFindingFilters } from "./useCurrentFindingFilters";
@@ -152,7 +152,7 @@ export function CurrentFindingsScreen() {
                   <th className="pr-3">Severity</th>
                   <th className="pr-3">Status</th>
                   <th className="pr-3">Owner</th>
-                  <th className="pr-3">Due</th>
+                  <th className="hidden pr-3 sm:table-cell">Due</th>
                   <th className="pr-3">Account</th>
                   <th className="pr-3">Resource</th>
                   <th className="pr-3">First seen</th>
@@ -170,13 +170,19 @@ export function CurrentFindingsScreen() {
                         {f.checkId}
                         {f.controlId ? ` · ${f.controlId}` : ""}
                       </div>
+                      {/* On a phone the later columns are off screen. */}
+                      {(f.sla || f.ownership?.due_date) && (
+                        <div className="mt-1 text-[var(--text-xs)] sm:hidden">
+                          <span className="text-[var(--fg-muted)]">Due</span>
+                          <FindingDue ownership={f.ownership ?? null} sla={f.sla ?? null} />
+                        </div>
+                      )}
                     </td>
                     <td className="pr-3"><SeverityText severity={f.severity} /></td>
                     <td className="pr-3"><FindingState finding={f} /></td>
                     <td className="pr-3 text-[var(--text-xs)]">{ownerLabel(f.ownership ?? null)}</td>
-                    <td className="pr-3 text-[var(--text-xs)]">
-                      <div>{f.ownership?.due_date ? formatDueDate(f.ownership.due_date) : "—"}</div>
-                      <OverdueMark ownership={f.ownership ?? null} />
+                    <td className="hidden pr-3 text-[var(--text-xs)] sm:table-cell">
+                      {f.sla || f.ownership?.due_date ? <FindingDue ownership={f.ownership ?? null} sla={f.sla ?? null} /> : "—"}
                     </td>
                     <td className="pr-3 font-mono text-[var(--text-xs)]">{f.account.ref}</td>
                     <td className="pr-3">

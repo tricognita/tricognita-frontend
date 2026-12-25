@@ -52,7 +52,7 @@ export function OwnershipPanel({ finding, onSaved, onReload }: { finding: ApiFin
           />
         ) : (
           <>
-            <OwnershipSummary ownership={finding.ownership ?? null} />
+            <OwnershipSummary ownership={finding.ownership ?? null} sla={finding.sla ?? null} />
             {canDo(role, "manageExceptions") && (
               <div>
                 <Button

@@ -5,20 +5,22 @@ import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { OwnershipForm, OwnershipSummary } from "@/lib/product/FindingOwnership";
 import type { FindingOwnership } from "@/lib/api/finding-ownership";
+import type { FindingSla } from "@/lib/api/finding-sla";
 
 const own: FindingOwnership = { owner: { id: "u-1", name: "Person One" }, due_date: "2027-01-05", overdue: true, note: "rotate first", version: 2, updated_at: "2026-12-20T10:00:00Z" };
 const inactive: FindingOwnership = { ...own, owner: null, owner_inactive: true };
-const summary = (o: FindingOwnership | null) => renderToStaticMarkup(React.createElement(OwnershipSummary, { ownership: o }));
+const late: FindingSla = { status: "overdue", dueDate: "2027-01-05", source: "manual", daysOverdue: 2 };
+const summary = (o: FindingOwnership | null, sla: FindingSla | null = null) => renderToStaticMarkup(React.createElement(OwnershipSummary, { ownership: o, sla }));
 const form = (o: FindingOwnership | null) =>
   renderToStaticMarkup(React.createElement(OwnershipForm, {
     ownership: o, people: [{ id: "u-2", name: "Person Two" }], onSave: async () => {}, onCancel: () => {}, onReload: () => {},
   }));
 
 test("the summary shows owner, due date, overdue mark and note, and offers no controls", () => {
-  const html = summary(own);
+  const html = summary(own, late);
   for (const s of ["Person One", "05 Jan 2027", "Overdue", "rotate first"]) assert.ok(html.includes(s), s);
   assert.doesNotMatch(html, /<(button|select|input|textarea)/);
-  assert.doesNotMatch(summary({ ...own, overdue: false }), /Overdue/);
+  assert.doesNotMatch(summary(own), /Overdue/);
   assert.match(summary(null), /Unassigned/);
   assert.match(summary(inactive), /Owner no longer active/);
 });

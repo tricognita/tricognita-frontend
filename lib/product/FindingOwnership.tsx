@@ -4,7 +4,6 @@ import * as React from "react";
 import {
   KEEP_OWNER,
   NOTE_MAX,
-  formatDueDate,
   initialDraft,
   ownerLabel,
   ownershipErrorText,
@@ -15,7 +14,9 @@ import {
   type OwnershipUpdate,
 } from "@/lib/api/finding-ownership";
 import { ApiError } from "@/lib/api/client";
-import { Badge, Button, VStack } from "@/lib/ui";
+import type { FindingSla } from "@/lib/api/finding-sla";
+import { FindingDue } from "@/lib/product/FindingDue";
+import { Button, VStack } from "@/lib/ui";
 
 /** The read view of a finding's ownership, and the form for the roles that may assign. */
 
@@ -23,15 +24,7 @@ const field =
   "rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 text-[var(--text-sm)] text-[var(--fg)]";
 const label = "text-[10px] uppercase tracking-wide text-[var(--fg-subtle)]";
 
-export function OverdueMark({ ownership }: { ownership: FindingOwnership | null }) {
-  return ownership?.overdue ? (
-    <Badge intent="danger" size="xs">
-      Overdue
-    </Badge>
-  ) : null;
-}
-
-export function OwnershipSummary({ ownership }: { ownership: FindingOwnership | null }) {
+export function OwnershipSummary({ ownership, sla }: { ownership: FindingOwnership | null; sla: FindingSla | null }) {
   return (
     <dl className="grid gap-3 sm:grid-cols-2">
       <div>
@@ -43,9 +36,8 @@ export function OwnershipSummary({ ownership }: { ownership: FindingOwnership | 
       </div>
       <div>
         <dt className={label}>Due date</dt>
-        <dd className="flex items-center gap-2 text-[var(--text-sm)] text-[var(--fg)]">
-          {formatDueDate(ownership?.due_date)}
-          <OverdueMark ownership={ownership} />
+        <dd className="text-[var(--text-sm)] text-[var(--fg)]">
+          <FindingDue ownership={ownership} sla={sla} />
         </dd>
       </div>
       <div className="sm:col-span-2">
@@ -124,6 +116,7 @@ export function OwnershipForm({
         <label className="flex flex-col gap-1">
           <span className={label}>Due date</span>
           <input type="date" className={field} value={draft.due} disabled={saving} onChange={(e) => setDraft({ ...draft, due: e.target.value })} />
+          <span className="text-[10px] text-[var(--fg-subtle)]">Empty: your organisation&apos;s deadline applies, if there is one.</span>
         </label>
 
         <label className="flex flex-col gap-1">
