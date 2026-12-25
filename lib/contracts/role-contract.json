@@ -1,0 +1,69 @@
+{
+  "about": "What the API and the frontend must agree on about roles. The same file is in both repositories; each one's tests check it against its own code. Change both copies together.",
+  "role_tier": {
+    "ADMIN": "OPERATOR",
+    "AUDITOR": "AUTO",
+    "CLIENT": "AUTO",
+    "CLOUD_ENGINEER": "OPERATOR",
+    "DESIGNER": "AUTO",
+    "DEVSECOPS": "OPERATOR",
+    "FINOPS_ANALYST": "AUTO",
+    "RED_TEAMER": "AUTO",
+    "SECOPS": "OPERATOR",
+    "SOC_LEAD": "OPERATOR",
+    "VIEWER": "AUTO"
+  },
+  "tier_scopes": {
+    "AUTO": [
+      "alerts:read",
+      "audit:read",
+      "scan:read"
+    ],
+    "OPERATOR": [
+      "alerts:read",
+      "audit:read",
+      "remediate:execute",
+      "scan:execute",
+      "scan:read"
+    ],
+    "DUAL_CONTROL": [
+      "alerts:read",
+      "audit:read",
+      "remediate:execute",
+      "scan:execute",
+      "scan:read"
+    ],
+    "CISO": [
+      "admin:all"
+    ]
+  },
+  "actions": {
+    "approve_remediation": [
+      "ADMIN",
+      "SECOPS",
+      "SOC_LEAD"
+    ],
+    "manage_exceptions": [
+      "ADMIN",
+      "SECOPS",
+      "SOC_LEAD"
+    ],
+    "read_remediation_evidence": [
+      "ADMIN",
+      "AUDITOR",
+      "SECOPS",
+      "SOC_LEAD"
+    ],
+    "read_audit_events": [
+      "ADMIN",
+      "AUDITOR",
+      "DEVSECOPS",
+      "SECOPS",
+      "SOC_LEAD"
+    ],
+    "start_scan": [
+      "ADMIN",
+      "SECOPS"
+    ]
+  }
+}
