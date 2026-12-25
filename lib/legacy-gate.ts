@@ -94,6 +94,7 @@ export const PRODUCT_PREFIXES: readonly string[] = [
   "/dashboard/operations",
   "/dashboard/account",
   "/dashboard/admin/users",
+  "/dashboard/admin/access-reviews",
   "/dashboard/admin/settings",
   "/dashboard/admin/alert-routes",
   "/dashboard/alert-deliveries",

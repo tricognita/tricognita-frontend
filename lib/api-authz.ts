@@ -55,6 +55,7 @@ export const PUBLIC_API = [
 export const ADMIN_API = [
   "/api/scan",
   "/api/auth/users",
+  "/api/access-reviews",            // who still has access: decisions remove users
   "/api/sso/config",                // the organisation's identity provider settings
   "/api/sso/links",                 // forgetting a user's identity provider link
   "/api/scim",                      // provisioning tokens and group to role mapping
