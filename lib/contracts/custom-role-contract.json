@@ -55,7 +55,7 @@
     {"method": "GET", "path": "/api/assessments/**", "any": ["controls.view", "checks.run"]},
     {"method": "POST", "path": "/api/controls/*/verify", "any": ["checks.run"]},
     {"method": "POST", "path": "/api/assessments", "any": ["checks.run"]},
-    {"method": "POST", "path": "/api/cloud/scan", "any": ["checks.run"]},
+    {"method": "POST", "path": "/api/cloud/scan", "any": ["scans.run"]},
     {"method": "GET", "path": "/api/evidence/**", "any": ["evidence.view"]},
     {"method": "GET", "path": "/api/assurance/**", "any": ["evidence.view"]},
     {"method": "GET", "path": "/api/reports/**", "any": ["evidence.view"]},

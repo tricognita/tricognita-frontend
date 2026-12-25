@@ -19,7 +19,7 @@ nodeRequire.cache[serverOnly] = { id: serverOnly, filename: serverOnly, loaded: 
 test("the files shared with the Go API are the ones it was released with", () => {
   // The same digests are in the API repository (TestCustomRoles_SharedFilesArePinned).
   for (const [file, want] of [
-    ["custom-role-contract.json", "933544f0e6e8b03448adebed10c9dd97e51703972aeb22829a5925365fee594a"],
+    ["custom-role-contract.json", "2e1f1d17ec92f6e2fb759b025165a449f5b47e5ec545f7d135673a3b1e133286"],
     ["custom-role-cases.json", "897e04ebdb7de4fdd0939307415b8c7fd4f4023c507d7e2f550a77be16e889e5"],
   ]) {
     assert.equal(createHash("sha256").update(readFileSync(join("lib/contracts", file))).digest("hex"), want, file);
