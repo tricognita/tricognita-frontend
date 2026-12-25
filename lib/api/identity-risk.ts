@@ -62,7 +62,7 @@ type Wire = Record<string, unknown>;
 const unreadable = (what: string) => new Error(`The identity risks have no readable ${what}.`);
 const text = (o: Wire, key: string): string => {
   const v = o[key];
-  if (typeof v !== "string") throw unreadable(key);
+  if (typeof v !== "string" || !v) throw unreadable(key);
   return v;
 };
 const count = (o: Wire | undefined, key: string): number => {
@@ -92,6 +92,8 @@ export function parseIdentityRisks(body: unknown): IdentityRisks {
       category,
     };
   });
+  // An answer that contradicts itself must not end as an empty page.
+  if (count(b, "count") < risks.length || (risks.length > 0 && count(b, "accounts_total") === 0)) throw unreadable("count");
   const asOf = b.as_of === null ? null : text(b, "as_of");
   return {
     risks,
@@ -132,7 +134,7 @@ export function categoryCount(c: CategorySummary): string {
 export function emptyRisksText(r: IdentityRisks): { title: string; description: string } {
   if (r.accountsTotal === 0) return { title: "No connected AWS accounts", description: "Connect an AWS account and scan it to see its identity risks here." };
   if (r.accountsAssessed === 0) return { title: "Identities have not been assessed yet", description: "No completed scan has checked the identities in your AWS accounts." };
-  if (r.accountsAssessed < r.accountsTotal || r.categories.some((c) => c.checks && c.checks.withResult < c.checks.total)) {
+  if (r.accountsAssessed < r.accountsTotal || r.categories.some((c) => c.checks && (c.checks.total === 0 || c.checks.withResult < c.checks.total))) {
     return { title: "No identity risks found so far", description: "This does not mean there are none: some checks did not give a full result." };
   }
   if (r.excepted > 0) return { title: "No open identity risks", description: "The failing checks all have an approved exception." };

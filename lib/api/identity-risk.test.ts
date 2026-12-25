@@ -26,7 +26,7 @@ test("risks are read from the wire and a resource is shown by its name only", ()
 });
 
 test("an unreadable answer is an error, never an empty list", () => {
-  for (const bad of [null, {}, body({ findings: null }), body({ count: "1" }), body({ count: -1 }), body({ excepted: undefined }), body({ categories: undefined }),
+  for (const bad of [null, {}, body({ findings: null }), body({ count: "1" }), body({ count: -1 }), body({ count: 0 }), body({ accounts_total: 0 }), body({ findings: [{ ...risk, finding_id: "" }] }), body({ excepted: undefined }), body({ categories: undefined }),
     body({ category_checks: undefined }), body({ as_of: undefined }), body({ findings: [{ ...risk, category: "new" }] }),
     body({ findings: [{ ...risk, severity: "" }] }), body({ findings: [{ ...risk, connection_id: undefined }] })]) {
     assert.throws(() => parseIdentityRisks(bad));
