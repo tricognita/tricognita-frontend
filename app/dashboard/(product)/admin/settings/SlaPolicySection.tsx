@@ -102,7 +102,7 @@ export function SlaPolicySection({ mfaVerified }: { mfaVerified: boolean }) {
               <p className={HINT}>
                 {policy.version === 0 ? "No deadlines are set yet. " : null}
                 Leave a field empty for no deadline. A change applies to all open findings at once, and those already past their
-                new date are alerted.
+                new date are alerted. Alerts go to the routes that exist at that moment, so add your alert routes first.
               </p>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                 {SLA_SEVERITIES.map((s) => (
