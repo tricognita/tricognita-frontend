@@ -54,6 +54,11 @@ function AssetsList() {
     router.replace(next.size ? `${pathname}?${next}` : pathname, { scroll: false });
   };
 
+  const clear = () => {
+    latest.current = "";
+    router.replace(pathname, { scroll: false });
+  };
+
   const names = useCloudAccounts();
   const list = useSWRInfinite<AssetsPage, Error>(
     (_i, prev: AssetsPage | null) => (prev && !prev.next ? null : assetsPath({ state, account, q }, prev?.next ?? null)),
@@ -115,7 +120,7 @@ function AssetsList() {
         description="Resources recorded by scans of your connected cloud accounts, and whether the latest scans still found them."
         actions={
           <HStack gap="sm">
-            {filtered && <Button variant="ghost" size="sm" onClick={() => router.replace(pathname, { scroll: false })}>Clear filters</Button>}
+            {filtered && <Button variant="ghost" size="sm" onClick={clear}>Clear filters</Button>}
             {list.data && <Button variant="ghost" size="sm" onClick={() => void list.mutate()}>Refresh</Button>}
           </HStack>
         }
@@ -174,7 +179,7 @@ function AssetsList() {
           detail={list.error.message}
           action={<Button variant="secondary" size="sm" onClick={() => void list.mutate()}>Try again</Button>}
         />
-      ) : rows.length === 0 ? (
+      ) : rows.length === 0 && !hasMore ? (
         <EmptyState variant="bordered" title={empty.title} description={empty.description} />
       ) : (
         <VStack gap="sm">
