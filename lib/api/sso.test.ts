@@ -17,7 +17,7 @@ test("a stored configuration becomes form values, never carrying a secret", () =
       issuer: "https://idp.test", clientId: "cid", clientSecret: "", domains: "example.com", groupClaim: "groups",
       roleMapping: "CN=Admins,DC=x = ADMIN", trustIdpMfa: false, allowUnverifiedEmail: true, enabled: true,
     },
-    secretStored: true,
+    secretStored: true, ssoOnly: false, ssoOnlyReady: false, adminPasswordsUntil: null,
   });
 });
 
@@ -77,4 +77,12 @@ test("resetting a link: refusals are said plainly, never as success", async () =
   } finally {
     globalThis.fetch = real;
   }
+});
+
+test("requiring single sign-on: state is read strictly and every refusal has its own words", () => {
+  const on = parseSsoConfig({ ...wire, sso_only: true, sso_only_ready: true, admin_passwords_until: "2030-01-01T00:00:00Z" });
+  assert.deepEqual([on.ssoOnly, on.ssoOnlyReady, on.adminPasswordsUntil], [true, true, "2030-01-01T00:00:00Z"]);
+  assert.equal(parseSsoConfig({ ...wire, sso_only: "yes" }).ssoOnly, false);
+  const texts = ["sso_only_enabled", "sso_not_enabled", "sso_not_verified"].map((c) => ssoSaveError(new ApiError(409, "raw", c)));
+  assert.equal(new Set([...texts, ssoSaveError(new ApiError(503, "x"))]).size, 4);
 });

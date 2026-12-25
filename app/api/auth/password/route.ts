@@ -41,6 +41,9 @@ export async function POST(req: Request): Promise<Response> {
   if (result === "wrong_password") {
     return Response.json({ error: "wrong_password", message: "Current password is incorrect." }, { status: 401 });
   }
+  if (result === "sso_required") {
+    return Response.json({ error: "sso_required", message: "Your organisation signs in with single sign-on only, so there is no password to change." }, { status: 409 });
+  }
   if (result === "not_found") {
     return Response.json({ error: "user_not_found" }, { status: 404 });
   }

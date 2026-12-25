@@ -82,6 +82,14 @@ test("recovery locked: 429 with Retry-After 900 and a plain-language message; no
   assert.equal(r.headers.getSetCookie().length, 0);
 });
 
+test("an organisation that requires single sign-on: 403 sso_required, no session, not counted as a guess", async () => {
+  reset({ kind: "sso_required" });
+  const r = await login(base);
+  assert.equal(r.status, 403); assert.deepEqual(await r.json(), { error: "sso_required" });
+  assert.equal(r.headers.getSetCookie().length, 0);
+  assert.deepEqual(st.failures, []); assert.deepEqual(st.audits, []);
+});
+
 test("password only for an MFA user: 200 mfa_required, no session", async () => {
   reset({ kind: "mfa_required" });
   const r = await login(base);

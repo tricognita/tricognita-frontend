@@ -40,6 +40,7 @@ export function SsoSettingsSection() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [requiring, setRequiring] = useState(false);
   const [reload, setReload] = useState(0);
 
   function show(body: unknown) {
@@ -70,6 +71,7 @@ export function SsoSettingsSection() {
     } finally {
       setBusy(false);
       setRemoving(false);
+      setRequiring(false);
     }
   }
 
@@ -83,6 +85,20 @@ export function SsoSettingsSection() {
       return;
     }
     void change(() => apiSend("PUT", "/api/sso/config", WHAT, ssoPayload(form, mapping)), "Single sign-on settings saved.");
+  }
+
+  // Requiring single sign-on ends every session, this one too.
+  async function requireSso() {
+    setBusy(true);
+    setError(null);
+    try {
+      await apiSend("PATCH", "/api/sso/config", WHAT, { sso_only: true });
+      window.location.assign("/login");
+    } catch (e) {
+      setError(ssoSaveError(e));
+      setBusy(false);
+      setRequiring(false);
+    }
   }
 
   async function copyRedirect() {
@@ -183,6 +199,51 @@ export function SsoSettingsSection() {
           )}
         </VStack>
       </Card>
+      {settings?.configured && (
+        <Card>
+          <VStack gap="sm">
+            <h3 className="text-[var(--text-sm)] font-medium text-[var(--fg)]">Require single sign-on</h3>
+            {settings.ssoOnly ? (
+              <>
+                <p className={HINT}>On. Passwords, password resets and password links are refused for every member.</p>
+                {settings.adminPasswordsUntil && (
+                  <p role="status" className="text-[var(--text-xs)] text-amber-300">
+                    Emergency access is open: administrators can use passwords until {new Date(settings.adminPasswordsUntil).toLocaleString()}.
+                  </p>
+                )}
+                <div>
+                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => void change(() => apiSend("PATCH", "/api/sso/config", WHAT, { sso_only: false }), "Passwords are allowed again.")}>
+                    Allow passwords again
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p id="sso-only-hint" className={HINT}>
+                  {settings.ssoOnlyReady
+                    ? "Off. Members can use a password or single sign-on. If your identity provider stops working while this is on, only Tricognita support can open emergency access."
+                    : "Off. To turn this on, an administrator must first sign in through single sign-on with the current settings."}
+                </p>
+                <div>
+                  <Button size="sm" variant="secondary" disabled={busy || !settings.ssoOnlyReady} aria-describedby="sso-only-hint" onClick={() => setRequiring(true)}>
+                    Require single sign-on
+                  </Button>
+                </div>
+              </>
+            )}
+          </VStack>
+        </Card>
+      )}
+      <ConfirmDangerous
+        open={requiring}
+        onClose={() => setRequiring(false)}
+        onConfirm={() => void requireSso()}
+        title="Require single sign-on?"
+        description="Passwords stop working for every member and everyone is signed out now, including you. You then sign in through your identity provider."
+        confirmPhrase="REQUIRE"
+        confirmLabel="Require single sign-on"
+        loading={busy}
+      />
       <ConfirmDangerous
         open={removing}
         onClose={() => setRemoving(false)}

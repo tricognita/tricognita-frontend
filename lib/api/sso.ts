@@ -21,6 +21,12 @@ export interface SsoSettings {
   /** What members type at sign-in. */
   organisationName: string;
   secretStored: boolean;
+  /** Passwords are refused for every member. */
+  ssoOnly: boolean;
+  /** An administrator has signed in under the current settings, so requiring single sign-on is allowed. */
+  ssoOnlyReady: boolean;
+  /** Emergency access: administrators may use passwords until this time. */
+  adminPasswordsUntil: string | null;
   form: SsoForm;
 }
 
@@ -38,6 +44,9 @@ export function parseSsoConfig(body: unknown): SsoSettings {
     redirectUri: str(b.redirect_uri),
     organisationName: str(b.organisation),
     secretStored: b.client_secret_set === true,
+    ssoOnly: b.sso_only === true,
+    ssoOnlyReady: b.sso_only_ready === true,
+    adminPasswordsUntil: str(b.admin_passwords_until) || null,
     form: {
       issuer: str(b.issuer),
       clientId: str(b.client_id),
@@ -88,6 +97,9 @@ const SENTENCES: Record<string, string> = {
   invalid_group_claim: "The group claim name is too long.",
   invalid_role_mapping: "The role mapping was not accepted. Write one line per group: group name = ADMIN, SECOPS, AUDITOR or VIEWER.",
   client_secret_required: "Enter the client secret. A stored secret is only used with the issuer it was entered for.",
+  sso_only_enabled: "Single sign-on is the only way in, so it cannot be turned off, removed or pointed at another provider. Allow passwords first.",
+  sso_not_enabled: "Turn single sign-on on and save the settings first.",
+  sso_not_verified: "An administrator must first sign in through single sign-on with the current settings.",
   organisation_admin_only: "Only an administrator of the organisation can manage single sign-on.",
   mfa_required: "Managing single sign-on needs two-step verification on your current sign-in. Set it up under Account security, then sign in again.",
   sso_not_available_for_platform: "Single sign-on is not available for this organisation.",

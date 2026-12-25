@@ -282,14 +282,14 @@ test("start, callback and mfa are each rate limited per address", async () => {
 
 // ─── configuration proxy ─────────────────────────────────────────────────────
 
-const config = async (method: "GET" | "PUT" | "DELETE", body?: string) => {
+const config = async (method: "GET" | "PUT" | "PATCH" | "DELETE", body?: string) => {
   const route = await import("../app/api/sso/config/route");
   return route[method](new Request("http://localhost/api/sso/config", { method, body }));
 };
 const admin = { email: "a@a.test", role: "ADMIN", tenantId: "t-a", mfa: true };
 
 test("config: an organisation admin is proxied to Go with their own token", async () => {
-  for (const [method, body] of [["GET"], ["PUT", '{"issuer":"https://idp.test"}'], ["DELETE"]] as const) {
+  for (const [method, body] of [["GET"], ["PUT", '{"issuer":"https://idp.test"}'], ["PATCH", '{"sso_only":true}'], ["DELETE"]] as const) {
     await reset({ status: 200, body: { configured: false, redirect_uri: "https://app.test/cb" } });
     st.session = admin;
     const res = await config(method, body);
@@ -308,10 +308,10 @@ test("config: anyone else, and the platform organisation, is refused without a c
     [{ ...admin, role: "SECOPS" }, 403, "organisation_admin_only"],
     [{ ...admin, tenantId: PLATFORM_TENANT }, 403, "sso_not_available_for_platform"],
   ] as const) {
-    for (const method of ["GET", "PUT", "DELETE"] as const) {
+    for (const method of ["GET", "PUT", "PATCH", "DELETE"] as const) {
       await reset();
       st.session = session;
-      const r = await config(method, method === "PUT" ? "{}" : undefined);
+      const r = await config(method, method === "PUT" || method === "PATCH" ? "{}" : undefined);
       assert.deepEqual([r.status, (await r.json()).error], [status, code]);
       assert.equal(st.go.length, 0);
     }

@@ -55,6 +55,9 @@ export async function POST(req: Request): Promise<Response> {
   } catch (err) {
     const code = err instanceof Error ? err.message : "";
     if (code === "account_deactivated") return deactivated();
+    if (code === "sso_required") {
+      return Response.json({ error: "sso_required", message: "This organisation signs in with single sign-on only, so passwords cannot be reset." }, { status: 409 });
+    }
     throw err;
   }
   if (!updated) return Response.json({ error: "not_found" }, { status: 404 });

@@ -137,6 +137,12 @@ export async function POST(req: Request): Promise<Response> {
           { status: 429, headers: { "Content-Type": "application/json", "Retry-After": "900", "X-Request-ID": rid } }
         );
       }
+      if (r.kind === "sso_required") {
+        return new Response(
+          JSON.stringify({ error: "sso_required" }),
+          { status: 403, headers: { "Content-Type": "application/json", "X-Request-ID": rid } }
+        );
+      }
       if (r.kind === "invalid_mfa_code") {
         await recordFailure(ipKey, Date.now(), ipMax);
         await recordFailure(emailKey);
