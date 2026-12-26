@@ -18,6 +18,9 @@ const GET_TWO_SEGMENT_PREFIXES = new Map<string, Set<string>>([
   ["findings", new Set(["controls"])],
 ]);
 
+/** Under /api/v1/code: what can be read, with the one view an item has. */
+const CODE_VIEWS = new Map([["scans", "drift"], ["sboms", "export"], ["components", ""]]);
+
 const SCAN_GET_SUBPATHS = new Set(["results", "export", "coverage"]);
 
 const FORWARDED_REQ_HEADERS = [
@@ -39,6 +42,11 @@ type RouteMatch = "allow" | "method_not_allowed" | "not_found";
 
 export function matchV1Route(method: string, segments: string[]): RouteMatch {
   const m = method.toUpperCase();
+  if (segments[0] === "code") {
+    const view = CODE_VIEWS.get(segments[1]);
+    if (view === undefined || segments.length > 4 || (segments.length === 4 && segments[3] !== view) || (segments.length === 3 && view === "")) return "not_found";
+    return m === "GET" || m === "HEAD" || (m === "POST" && segments.length === 2 && view !== "") ? "allow" : "method_not_allowed";
+  }
   if (segments.length === 1) {
     const [a] = segments;
     if (!GET_ONE_SEGMENTS.has(a)) return "not_found";

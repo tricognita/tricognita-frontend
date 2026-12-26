@@ -20,6 +20,7 @@ import {
   Building2,
   ClipboardList,
   Cloud,
+  Code,
   FileText,
   Fingerprint,
   KeyRound,
@@ -100,6 +101,18 @@ export const PRODUCT_NAV: NavSection[] = [
         icon: ScanSearch,
         matchPrefix: `${PRODUCT_BASE}/scans`,
         capability: "viewFindings",
+      },
+      {
+        label: "Code security",
+        reads: "/api/code/scans",
+        href: `${PRODUCT_BASE}/code-security`,
+        icon: Code,
+        matchPrefix: `${PRODUCT_BASE}/code-security`,
+        capability: "viewFindings",
+        children: [
+          { label: "Software components", href: `${PRODUCT_BASE}/code-security/components`, capability: "viewFindings" },
+          { label: "GitHub pull requests", href: `${PRODUCT_BASE}/code-security/github`, capability: "viewFindings" },
+        ],
       },
       {
         label: "Assurance",

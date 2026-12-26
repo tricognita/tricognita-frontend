@@ -42,6 +42,9 @@ export const PUBLIC_API = [
   // Company OS lead pull (contract lead-pull v1). No session of any kind: the handler verifies the HMAC in
   // X-CompanyOS-Auth (pull secret, 300 s window, constant-time) and answers 401 otherwise. Read-only GET.
   "/api/integrations/company-os/leads",
+  // Deliveries from GitHub. No session of any kind: the credential is the signature of the body, which the Go API
+  // verifies over the exact bytes before it reads them.
+  "/api/integrations/github/webhook",
   // Read/scan API key automation surface (/api/v1/*). No browser session cookie at edge; the proxy and Go API
   // validate X-API-Key / Authorization: Bearer tck_... and enforce tenant/scope/rate limits fail-closed.
   "/api/v1",
@@ -222,6 +225,8 @@ export const AUDITOR_API = [
   // MUTATION_POLICY entry (ADMIN, SECOPS).
   "/api/scans",
   "/api/engines",
+  // Code security: read with findings; submitting code is a MUTATION_POLICY entry.
+  "/api/code",
 ];
 
 // API paths accessible to ANY authenticated role. These are self-service
@@ -290,6 +295,10 @@ export const MUTATION_POLICY: Array<{ prefix: string; roles: Role[] }> = [
   { prefix: "/api/remediation/kill-switch", roles: ["ADMIN", "SECOPS"] },
   // Starting or cancelling an extended scan (scan:write) is ADMIN or SECOPS. Reading stays with the read policy.
   { prefix: "/api/scans", roles: ["ADMIN", "SECOPS"] },
+  // Connecting GitHub, the merge policy and letting a pull request through. Before "/api/code": the first match counts.
+  { prefix: "/api/code/github", roles: ["ADMIN"] },
+  // Submitting code to be checked is the viewIaC roster (rbac.ts).
+  { prefix: "/api/code", roles: ["ADMIN", "SECOPS", "SOC_LEAD", "DEVSECOPS"] },
   // Recording, approving and revoking an accepted risk is the manageExceptions roster (rbac.ts); the Go API
   // enforces the same three roles and also refuses self-approval.
   { prefix: "/api/exceptions", roles: ["ADMIN", "SECOPS", "SOC_LEAD"] },
