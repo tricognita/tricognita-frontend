@@ -6,6 +6,7 @@ import { mutate } from "swr";
 import { AuthorizingState, Badge, Button, Card, ConfirmDangerous, ErrorState, Section, Skeleton, VStack } from "@/lib/ui";
 import { useSession } from "@/lib/use-session";
 import { RecoveryCodes } from "./RecoveryCodes";
+import { Sessions } from "./Sessions";
 import { normalizeOtpInput, isSubmittableCode } from "@/lib/otp-input";
 import {
   beginMfa,
@@ -267,6 +268,7 @@ export function SecurityScreen() {
         </Card>
       </Section>
 
+      {!mfaEnrolRequired && <Sessions />}
       <PasswordSection />
       <DeactivateAccountSection />
     </VStack>

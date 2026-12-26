@@ -5,7 +5,7 @@ import {
   verifySession,
   verifyRefreshToken,
 } from "@/lib/auth";
-import { revokeJti, deleteRefreshToken, recordSecurityEvent } from "@/lib/token-store";
+import { revokeJti, revokeSessionLineage, deleteRefreshToken, recordSecurityEvent } from "@/lib/token-store";
 import { clientIpFromHeaders } from "@/lib/rate-limit";
 import { recordServerAuditEvent } from "@/lib/server-audit";
 import { clearedAuthCookieValues } from "@/lib/session-clear";
@@ -38,6 +38,11 @@ export async function POST(req: Request): Promise<Response> {
       await revokeJti(session.jti, Math.max(remainingTtl, 60)).catch(() => {
         revokedEverywhere = false;
       });
+      if (session.sat !== undefined) {
+        await revokeSessionLineage(session.tenantId, session.email, session.sat).catch(() => {
+          revokedEverywhere = false;
+        });
+      }
       recordSecurityEvent({
         type: "token_revoked",
         email: session.email,

@@ -233,6 +233,7 @@ export const AUTHENTICATED_API = [
   "/api/auth/mfa",
   "/api/auth/password",
   "/api/auth/reset-password",
+  "/api/sessions", // where one is signed in: the Go API answers with, and ends, only the caller's own sessions
   // telemetry / platform sinks
   "/api/audit/client-event",
   "/api/telemetry",
