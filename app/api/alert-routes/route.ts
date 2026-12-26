@@ -14,7 +14,7 @@ const ALLOWED = ["name", "route_type", "min_severity", "config"] as const;
 /** A delivery URL is a credential in practice: the browser receives the host only. */
 function maskDestination(config: unknown): string {
   if (!isObj(config)) return "";
-  const raw = config.url ?? config.webhook_url ?? config.base_url;
+  const raw = config.url ?? config.webhook_url ?? config.base_url ?? config.dce_endpoint;
   if (typeof raw !== "string" || raw === "") return "";
   try {
     return `${new URL(raw).host}/…`;

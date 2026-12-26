@@ -1,3 +1,4 @@
+import type { AlertRouteType } from "@/lib/domain/alert-route-types";
 import { apiGet, apiSend, ApiError } from "./client";
 
 /** Alert routes and users, through the BFF. Nothing here invents a result. */
@@ -26,7 +27,7 @@ export async function fetchAlertRoutes(): Promise<AlertRouteRow[]> {
   }));
 }
 
-export const createAlertRoute = (input: { name: string; route_type: "slack" | "webhook"; min_severity: string; config: Record<string, string> }) =>
+export const createAlertRoute = (input: { name: string; route_type: AlertRouteType; min_severity: string; config: Record<string, string> }) =>
   apiSend<{ id: string }>("POST", "/api/alert-routes", "add this alert route", input);
 export const setAlertRouteEnabled = (id: string, enabled: boolean) =>
   apiSend<{ status: string }>("PATCH", `/api/alert-routes/${encodeURIComponent(id)}`, "update this alert route", { enabled });
