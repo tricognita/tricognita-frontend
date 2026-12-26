@@ -9,6 +9,9 @@
  * Redis key schema:
  *   jti:rev:{jti}          → "1"               TTL = remaining access token life
  *   rtk:{sha256(token)}    → JSON(RefreshRecord) TTL = 7 days
+ *   sess:{lineage id}      → HASH, one browser session for the "where you are signed in" list   TTL = 7 days
+ *   user:sessions:{email}  → SET of session ids                                                 TTL = 7 days
+ *                            (both are read and ended by the Go API, api/sessions.go)
  *   sec:events             → Redis LIST, capped at MAX_SEC_EVENTS
  */
 
@@ -118,16 +121,17 @@ export function revocationFailClosed(env: Record<string, string | undefined> = p
  */
 export type RevocationState = "revoked" | "clear" | "unavailable";
 
-export async function checkJtiRevocation(jti: string): Promise<RevocationState> {
-  if (revokedLocally(jti)) return "revoked";
+export async function checkJtiRevocation(jti: string, lineageId?: string): Promise<RevocationState> {
+  const ids = lineageId ? [jti, lineageId] : [jti];
+  if (ids.some((id) => revokedLocally(id))) return "revoked";
   const unanswerable: RevocationState = revocationFailClosed() ? "unavailable" : "clear";
   if (!redisConfigured()) return unanswerable;
   try {
-    const v = await getRedis().get(`${JTI_PREFIX}${jti}`);
+    const found = await Promise.all(ids.map((id) => getRedis().get(`${JTI_PREFIX}${id}`)));
     // The key's EXISTENCE is the revocation. Do not compare the value: @upstash/redis auto-deserializes the stored
     // "1" into the number 1, and an earlier `v === "1"` therefore never matched (a Redis-recorded revocation was
     // invisible to every instance but the one that held it in memory).
-    return v === null || v === undefined ? "clear" : "revoked";
+    return found.every((v) => v === null || v === undefined) ? "clear" : "revoked";
   } catch {
     return unanswerable;
   }
@@ -136,6 +140,45 @@ export async function checkJtiRevocation(jti: string): Promise<RevocationState> 
 /** True when the jti must be refused: revoked, or unverifiable under fail closed. */
 export async function isJtiRevoked(jti: string): Promise<boolean> {
   return (await checkJtiRevocation(jti)) !== "clear";
+}
+
+// ─── Session list ─────────────────────────────────────────────────────────────
+
+const LINEAGE_REVOCATION_SECONDS = 31 * 24 * 60 * 60; // outlives a session's absolute lifetime (30 days)
+
+/**
+ * The id of a browser session: it stays the same while the access token (jti) changes at every refresh, so ending the
+ * session by this id stops every token of that sign-in. The Go API computes the same id (api/sessions.go).
+ */
+export async function sessionLineageId(tenantId: string, email: string, sat: number): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${tenantId}\n${email}\n${sat}`));
+  return `s_${Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32)}`;
+}
+
+export interface SessionEntry { tenantId: string; email: string; sat: number; ip: string; ua: string; signedInAt: number }
+
+/** Files a sign-in or a refresh in the person's own session list. Rejects when it cannot: an unlisted session could not be ended. */
+export async function registerSession(s: SessionEntry): Promise<void> {
+  const id = await sessionLineageId(s.tenantId, s.email, s.sat);
+  const index = `user:sessions:${s.email}`;
+  await getRedis().pipeline()
+    .hset(`sess:${id}`, {
+      sub: s.email, tenant: s.tenantId, ip: s.ip, ua: s.ua.slice(0, 200), sat: String(s.sat),
+      issued_at: isoSeconds(s.signedInAt), last_seen: isoSeconds(Math.floor(Date.now() / 1000)),
+    })
+    .expire(`sess:${id}`, RTK_TTL)
+    .sadd(index, id)
+    .expire(index, RTK_TTL)
+    .exec();
+}
+
+const isoSeconds = (sec: number) => new Date(sec * 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
+
+/** Ends the whole sign-in, not only its current access token. */
+export async function revokeSessionLineage(tenantId: string, email: string, sat: number): Promise<void> {
+  const id = await sessionLineageId(tenantId, email, sat);
+  await revokeJti(id, LINEAGE_REVOCATION_SECONDS);
+  if (redisConfigured()) await getRedis().del(`sess:${id}`);
 }
 
 // ─── Refresh Tokens ───────────────────────────────────────────────────────────

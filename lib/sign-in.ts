@@ -8,7 +8,7 @@ import { type Role, signSession, signRefreshToken, verifySession, sessionCookieN
 import { touchLogin } from "@/lib/users";
 import { recordEvent } from "@/lib/datasets";
 import { legacyRefreshCookieClear } from "@/lib/session-clear";
-import { storeRefreshToken, recordSecurityEvent, revocationFailClosed } from "@/lib/token-store";
+import { registerSession, storeRefreshToken, recordSecurityEvent, revocationFailClosed } from "@/lib/token-store";
 
 export interface SignInUser {
   email: string;
@@ -60,6 +60,7 @@ export async function establishSession(
       ip,
       ua:        userAgent.slice(0, 200),
     });
+    await registerSession({ tenantId: user.tenantId, email: user.email, sat, ip, ua: userAgent, signedInAt: Math.floor(Date.now() / 1000) });
   } catch {
     if (revocationFailClosed()) {
       return new Response(

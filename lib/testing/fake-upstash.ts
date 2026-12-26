@@ -1,7 +1,7 @@
 /**
  * Minimal in-process Upstash-REST-compatible server for tests. Speaks just
  * enough of the protocol (a JSON command array in the request body, `{result}`
- * out) for GET / SET / DEL / INCR, with controllable latency and failures.
+ * out) for GET / SET / DEL / INCR / HSET / SADD, with controllable latency and failures.
  * Real HTTP, real @upstash/redis client: nothing in lib/users.ts is mocked.
  */
 import http from "node:http";
@@ -44,6 +44,7 @@ export async function startFakeUpstash(): Promise<FakeUpstash> {
         if (name === "SET") { data.set(cmd[1], cmd[2]); return "OK"; }
         if (name === "DEL") return data.delete(cmd[1]) ? 1 : 0;
         if (name === "INCR") { const n = Number(data.get(cmd[1]) ?? 0) + 1; data.set(cmd[1], String(n)); return n; }
+        if (name === "HSET" || name === "SADD") { data.set(cmd[1], JSON.stringify(cmd.slice(2))); return 1; }
         return null;
       };
       const parsed = JSON.parse(body) as string[] | string[][];

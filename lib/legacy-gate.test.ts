@@ -67,6 +67,15 @@ test("product pages and the front door pass", () => {
   }
 });
 
+test("pages that replaced a legacy one are served, and the old address leads there", () => {
+  for (const r of ["/dashboard/data-security", "/dashboard/kubernetes", "/dashboard/threats", "/dashboard/coverage", "/dashboard/account/plan"]) assert.equal(legacyDecision(r).kind, "allow", r);
+  assert.deepEqual(legacyDecision("/dashboard/dspm"), { kind: "redirect", to: "/dashboard/data-security" });
+  assert.deepEqual(legacyDecision("/dashboard/k8s"), { kind: "redirect", to: "/dashboard/kubernetes" });
+  assert.deepEqual(legacyDecision("/dashboard/plan"), { kind: "redirect", to: "/dashboard/account/plan" });
+  // Different things: a lookup of outside addresses and an operator's queue are not the threats page.
+  for (const r of ["/dashboard/threat-intel", "/dashboard/soc"]) assert.equal(legacyDecision(r).kind, "unavailable", r);
+});
+
 test("the demo opt-in never works in a production build", () => {
   assert.equal(legacyDemoEnabled({ NODE_ENV: "production", NEXT_PUBLIC_ENABLE_LEGACY_DASHBOARD: "true" }), false);
   assert.equal(legacyDemoEnabled({ NODE_ENV: "development", NEXT_PUBLIC_ENABLE_LEGACY_DASHBOARD: "true" }), true);
