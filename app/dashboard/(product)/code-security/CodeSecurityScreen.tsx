@@ -11,6 +11,7 @@ import { roleMayCallApi } from "@/lib/api-authz";
 import { isDeniedError } from "@/lib/api/client";
 import { fetchCodeScans, resultText, SOURCE_LABEL, submitCode, type CodeScan } from "@/lib/api/code-scans";
 import { useSession } from "@/lib/use-session";
+import { CodeTabs } from "./CodeTabs";
 
 const DESCRIPTION = "Check infrastructure code, GitHub Actions workflows and secrets in your files before you deploy them.";
 
@@ -63,6 +64,7 @@ function CodeScans({ mayScan }: { mayScan: boolean }) {
         description={DESCRIPTION}
         actions={list.data ? <Button variant="ghost" size="sm" onClick={() => void list.mutate()}>Refresh</Button> : undefined}
       />
+      <CodeTabs active="scans" />
       {mayScan ? (
         <SubmitPanel />
       ) : (
@@ -125,7 +127,8 @@ function SubmitPanel() {
           <VStack gap="sm">
             <label htmlFor="code-file" className="text-[var(--text-sm)] font-medium text-[var(--fg)]">Scan a file or a zip file</label>
             <p id="code-file-help" className="text-[var(--text-xs)] text-[var(--fg-muted)]">
-              A Terraform plan or state in JSON, a CloudFormation or CDK template, a GitHub Actions workflow, any text file, or a zip file of a
+              A Terraform plan or state in JSON, a CloudFormation or CDK template, a GitHub Actions workflow, any text file, git history saved with
+              <code>git log -p &gt; history.patch</code>, or a zip file of a
               repository, up to 1 MB. For Terraform, run <code>terraform show -json plan.out</code>: .tf files are only checked for secrets. Your
               files are read once and not kept, and secret values are never stored.
             </p>

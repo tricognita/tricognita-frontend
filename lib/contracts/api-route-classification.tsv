@@ -83,6 +83,10 @@
 /api/cloud/resources	GET=roles(10)	POST=roles(10)
 /api/cloud/scan	GET=roles(7)	POST=roles(7)
 /api/cloud/x/y	GET=deny	POST=deny
+/api/code/components	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
+/api/code/sboms	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
+/api/code/sboms/x	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
+/api/code/sboms/x/export	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
 /api/code/scans	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
 /api/code/scans/x	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
 /api/code/scans/x/drift	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS

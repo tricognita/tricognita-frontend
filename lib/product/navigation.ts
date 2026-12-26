@@ -104,6 +104,7 @@ export const PRODUCT_NAV: NavSection[] = [
         icon: Code,
         matchPrefix: `${PRODUCT_BASE}/code-security`,
         capability: "viewFindings",
+        children: [{ label: "Software components", href: `${PRODUCT_BASE}/code-security/components`, capability: "viewFindings" }],
       },
       {
         label: "Assurance",

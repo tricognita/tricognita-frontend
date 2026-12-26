@@ -70,6 +70,19 @@ test("signed out, too large, a bad id and an incomplete answer never look like a
   assert.equal((await (await item()).GET(new Request("http://b.invalid"), ctx(ID))).status, 404);
 });
 
+test("bills of materials: only known filters are forwarded, a file is relayed as a file, a wrong type is not", async () => {
+  const components = await import("../app/api/code/components/route");
+  const exporter = await import("../app/api/code/sboms/[id]/export/route");
+  set(user, () => Response.json({ components: [], total: 0, vulnerability_data: {} }));
+  assert.equal((await components.GET(new Request("http://b.invalid/api/code/components?q=a&tenant_id=x"))).status, 200);
+  assert.equal(st.go[0].url, "http://go.test/api/code/components?q=a");
+  set(user, () => new Response("{}", { headers: { "Content-Type": "application/spdx+json", "Content-Disposition": "attachment" } }));
+  const file = await exporter.GET(new Request("http://b.invalid/x?format=spdx"), ctx(ID));
+  assert.deepEqual([file.status, file.headers.get("content-disposition"), st.go[0].url.endsWith("format=spdx")], [200, "attachment", true]);
+  set(user, () => new Response("<html>", { headers: { "Content-Type": "text/html" } }));
+  assert.equal((await exporter.GET(new Request("http://b.invalid/x"), ctx(ID))).status, 502);
+});
+
 test("the screen is in the menu, the old address leads to it, and API keys reach the same routes", async () => {
   const { matchV1Route } = await import("./v1-proxy"); // after the server-only stub above
   const nav = PRODUCT_NAV.flatMap((s) => s.items).find((i) => i.href === "/dashboard/code-security");
@@ -80,5 +93,11 @@ test("the screen is in the menu, the old address leads to it, and API keys reach
   assert.equal(matchV1Route("GET", ["code", "scans", ID, "drift"]), "allow");
   assert.equal(matchV1Route("POST", ["code", "scans", ID]), "method_not_allowed");
   assert.equal(matchV1Route("GET", ["code", "other"]), "not_found");
+  assert.equal(matchV1Route("GET", ["code"]), "not_found");
+  assert.equal(matchV1Route("POST", ["code", "sboms"]), "allow");
+  assert.equal(matchV1Route("GET", ["code", "sboms", ID, "export"]), "allow");
+  assert.equal(matchV1Route("GET", ["code", "components"]), "allow");
+  assert.equal(matchV1Route("POST", ["code", "components"]), "method_not_allowed");
+  assert.equal(matchV1Route("GET", ["code", "components", ID]), "not_found");
   assert.equal(matchV1Route("GET", ["code", "scans", ID, "files"]), "not_found");
 });
