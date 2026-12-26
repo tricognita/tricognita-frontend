@@ -51,3 +51,12 @@ test("administration is refused when its record is refused, and when no session 
   assert.equal((await requireServerAuditEvent({ email: session.email, tenantId: "t-a", role: "ADMIN" }, "user.invited"))?.status, 503);
   assert.equal(calls.length, 0, "no token is minted for an unvouched caller");
 });
+
+test("a suspended organisation is told so (403), for its own sign-in and for administration", async () => {
+  const { auditOwnCredentialEvent, requireServerAuditEvent } = await load();
+  for (const step of [auditOwnCredentialEvent, requireServerAuditEvent]) {
+    start(403, "postgres"); error = "tenant_suspended";
+    const r = await step({ ...session, mfa: true }, "auth.login");
+    assert.equal(r?.status, 403); assert.equal((await r?.json()).error, "tenant_suspended");
+  }
+});

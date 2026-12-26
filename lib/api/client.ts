@@ -96,8 +96,10 @@ export const mfaNeeded = (capability: string): string =>
 
 /** The error for a refused change (401 or 403). */
 async function refusal(res: Response, capability: string): Promise<ApiError> {
-  const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+  const body = (await res.json().catch(() => null)) as { error?: unknown; message?: unknown } | null;
   const code = typeof body?.error === "string" ? body.error : undefined;
+  // These say what to do instead, so the server's words are shown.
+  if ((code === "tenant_suspended" || code === "plan_limit_reached") && typeof body?.message === "string") return new ApiError(res.status, body.message, code);
   return new ApiError(res.status, code === "mfa_required" ? mfaNeeded(capability) : `not authorised to ${capability}`, code);
 }
 

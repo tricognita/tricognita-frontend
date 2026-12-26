@@ -81,7 +81,9 @@ export type GoVerifyResult =
   | { kind: "invalid_mfa_code" }
   | { kind: "recovery_locked" }
   /** The password is right, but the organisation only allows single sign-on. */
-  | { kind: "sso_required" };
+  | { kind: "sso_required" }
+  /** The password is right, but the organisation is suspended. */
+  | { kind: "tenant_suspended" };
 
 /**
  * verifyViaGo — POST to the Go internal verify endpoint. Returns the identity on
@@ -115,7 +117,7 @@ export async function verifyViaGo(email: string, password: string, mfaCode?: str
   }
   if (res.status === 403) {
     const d = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-    if (d.error === "sso_required") return { kind: "sso_required" };
+    if (d.error === "sso_required" || d.error === "tenant_suspended") return { kind: d.error };
   }
   // 5xx (including 503 mfa_unavailable) and 429: never a login, never a guess; retryable.
   if (isUnavailableStatus(res.status)) throw new IdentityServiceUnavailableError(res.status);

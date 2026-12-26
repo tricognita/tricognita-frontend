@@ -124,3 +124,18 @@ test("no record, no session: a refused audit step is 503 with no cookies and no 
   assert.equal(r.headers.getSetCookie().length, 0);
   assert.equal(st.stored, 0);
 });
+
+test("a suspended organisation is 403 tenant_suspended with the plain message: no session, no failure counted", async () => {
+  reset({ kind: "tenant_suspended" });
+  const r = await login(base);
+  assert.equal(r.status, 403);
+  assert.deepEqual(await r.json(), { error: "tenant_suspended", message: "This organisation's access is suspended. Contact your administrator or Tricognita support." });
+  assert.equal(r.headers.getSetCookie().length, 0);
+  assert.deepEqual([st.failures, st.audits, st.stored], [[], [], 0]);
+});
+
+test("a wrong password for that organisation stays 401 invalid_credentials", async () => {
+  reset({ kind: "invalid_credentials" });
+  const r = await login(base);
+  assert.equal(r.status, 401); assert.deepEqual(await r.json(), { error: "invalid_credentials" });
+});

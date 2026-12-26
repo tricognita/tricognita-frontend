@@ -1,3 +1,5 @@
+import { REFUSAL_MESSAGES } from "./identity-refusal";
+
 /**
  * The words for each sign-in failure the server can return. The same message is used whether
  * or not the email exists, so this cannot be used to find out who has an account.
@@ -11,6 +13,8 @@ export function loginErrorMessage(code: unknown, retryAfter: string | null): str
       return "That code was not accepted. Codes change every 30 seconds and each can be used once: enter the current code from your authenticator app. If it keeps failing, check that your phone's time is set automatically.";
     case "sso_required":
       return "Your organisation signs in with single sign-on only. Choose Sign in with SSO below.";
+    case "tenant_suspended":
+      return REFUSAL_MESSAGES.tenant_suspended;
     case "recovery_locked":
       return "Too many recovery codes were not accepted, so recovery is paused for 15 minutes. You can still use a code from your authenticator app, or ask an administrator of your organisation to reset your two-step sign-in.";
     case "rate_limited": {

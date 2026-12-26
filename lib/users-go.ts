@@ -150,6 +150,7 @@ function expectUser(status: number, data: Record<string, unknown> | null, ok: nu
 
 export async function listUsers(): Promise<User[]> {
   const { status, data } = await call("GET", "users");
+  if (status === 403) throw new Error(errCode(data));
   if (status !== 200) throw new IdentityUnavailableError(`list ${status}`);
   return ((data?.users ?? []) as GoUserRecord[]).map(toUser);
 }

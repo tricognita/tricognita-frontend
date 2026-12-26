@@ -8,7 +8,7 @@ const st = {
   session: null as Sess,
   target: { id: "u2", email: "t@a.test", role: "VIEWER", tenantId: "t-a", modules: ["Findings"] } as Record<string, unknown> | null,
   updated: [] as Array<[string, string[]]>,
-  order: [] as string[], auditRefuses: false, statusError: null as string | null,
+  order: [] as string[], auditRefuses: false, statusError: null as string | null, findError: null as string | null,
   deleteResult: true as boolean, deleteError: null as string | null, deleted: [] as string[],
 };
 mock.module("next/headers", { namedExports: { cookies: async () => ({ get: () => ({ value: "sess" }) }) } });
@@ -24,13 +24,13 @@ mock.module("@/lib/users", { namedExports: {
   updateRole: async () => { st.order.push("role"); return st.target; }, setStatus: async () => { if (st.statusError) throw new Error(st.statusError); st.order.push("status"); return st.target; }, updatePlan: async () => null, deleteUser: async (id: string) => { if (st.deleteError) throw new Error(st.deleteError); st.deleted.push(id); return st.deleteResult; },
   sanitize: (u: Record<string, unknown>) => ({ id: u.id, modules: u.modules }),
   findByEmail: async () => ({ id: "u-admin", email: "admin@a.test", role: "ADMIN", tenantId: "t-a" }),
-  findById: async () => st.target,
+  findById: async () => { if (st.findError) throw new Error(st.findError); return st.target; },
   updateModules: async (id: string, m: string[]) => { st.updated.push([id, m]); st.order.push("modules"); return { ...st.target, modules: m }; },
 } });
 
 const put = async (body: unknown, id = "u2") => (await import("../app/api/auth/users/[id]/route")).PUT(
   new Request(`http://localhost/api/auth/users/${id}`, { method: "PUT", body: JSON.stringify(body) }), { params: Promise.resolve({ id }) });
-const reset = () => { st.session = { email: "admin@a.test", role: "ADMIN", tenantId: "t-a" }; st.target = { id: "u2", email: "t@a.test", role: "VIEWER", tenantId: "t-a", modules: ["Findings"] }; st.updated = []; st.order = []; st.auditRefuses = false; st.statusError = null; st.deleteResult = true; st.deleteError = null; st.deleted = []; };
+const reset = () => { st.session = { email: "admin@a.test", role: "ADMIN", tenantId: "t-a" }; st.target = { id: "u2", email: "t@a.test", role: "VIEWER", tenantId: "t-a", modules: ["Findings"] }; st.updated = []; st.order = []; st.auditRefuses = false; st.statusError = null; st.findError = null; st.deleteResult = true; st.deleteError = null; st.deleted = []; };
 
 test("no session 401; non-admin 403; nothing changes", async () => {
   reset(); st.session = null;
@@ -137,4 +137,19 @@ test("PATCH: a refusal from the identity service stays a clear 409", async () =>
   const r = await patch({ status: "active" });
   assert.equal(r.status, 409);
   assert.equal((await r.json()).error, "invite_must_set_password");
+});
+
+test("reactivating over the seat limit, and any change in a suspended organisation, are a clear 403", async () => {
+  reset(); st.statusError = "plan_limit_reached";
+  const full = await put({ status: "active" });
+  assert.equal(full.status, 403);
+  const j = await full.json();
+  assert.equal(j.error, "plan_limit_reached"); assert.match(j.message, /user limit is reached/);
+  reset(); st.findError = "tenant_suspended";
+  const { PATCH, DELETE } = await import("../app/api/auth/users/[id]/route");
+  const ctx = { params: Promise.resolve({ id: "u2" }) };
+  const patch = new Request("http://localhost/api/auth/users/u2", { method: "PATCH", body: JSON.stringify({ role: "VIEWER" }) });
+  for (const r of [await put({ role: "VIEWER" }), await PATCH(patch, ctx), await DELETE(new Request("http://localhost/x"), ctx)]) {
+    assert.equal(r.status, 403); assert.equal((await r.json()).error, "tenant_suspended");
+  }
 });

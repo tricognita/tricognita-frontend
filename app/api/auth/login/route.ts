@@ -6,6 +6,7 @@ import { resolveClientIp, UNATTRIBUTED } from "@/lib/client-ip";
 import { verifyMFAToken } from "@/lib/mfa";
 import { establishSession } from "@/lib/sign-in";
 import { isPlausibleEmail } from "@/lib/email-format";
+import { refusalResponse } from "@/lib/identity-refusal";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -143,6 +144,7 @@ export async function POST(req: Request): Promise<Response> {
           { status: 403, headers: { "Content-Type": "application/json", "X-Request-ID": rid } }
         );
       }
+      if (r.kind === "tenant_suspended") return refusalResponse(r.kind, rid)!;
       if (r.kind === "invalid_mfa_code") {
         await recordFailure(ipKey, Date.now(), ipMax);
         await recordFailure(emailKey);

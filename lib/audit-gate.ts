@@ -37,7 +37,7 @@ export async function requireAuditEvent(
     });
     if (res.status === 202) return { ok: true };
     const code = res.status === 403 ? ((await res.json?.().catch(() => null)) as { error?: unknown } | null)?.error : undefined;
-    return { ok: false, reason: code === "mfa_required" ? code : `upstream_status_${res.status}` };
+    return { ok: false, reason: code === "mfa_required" || code === "tenant_suspended" ? code : `upstream_status_${res.status}` };
   } catch (err) {
     return { ok: false, reason: err instanceof Error ? err.message : "unreachable" };
   }

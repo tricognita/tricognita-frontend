@@ -44,3 +44,15 @@ test("every way to change something explains a missing second factor and keeps t
   answer(403, '{"error":{"detail":"denied"}}');
   assert.equal((await refusal(apiPost("/x", "do this"))).code, undefined);
 });
+
+test("a full plan or a suspended organisation shows the server's own words", async () => {
+  for (const code of ["plan_limit_reached", "tenant_suspended"]) {
+    mock.restoreAll();
+    answer(403, JSON.stringify({ error: code, message: "What to do." }));
+    const e = await refusal(apiSend("POST", "/x", "invite this user", {}));
+    assert.deepEqual([e.status, e.code, e.message], [403, code, "What to do."]);
+  }
+  mock.restoreAll();
+  answer(403, '{"error":"plan_limit_reached"}');
+  assert.equal((await refusal(apiSend("POST", "/x", "invite this user", {}))).message, "not authorised to invite this user");
+});

@@ -3,13 +3,14 @@ import { verifySession, sessionCookieName } from "@/lib/auth";
 import { findById, adminResetPassword, sanitize } from "@/lib/users";
 import { requireServerAuditEvent } from "@/lib/server-audit";
 import { canSeeTenant } from "@/lib/tenant-assign";
+import { withRefusals } from "@/lib/identity-refusal";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const PW_MIN = 12;
 
-export async function POST(req: Request): Promise<Response> {
+async function handlePost(req: Request): Promise<Response> {
   // Only ADMINs may force-reset another user's password
   const jar = await cookies();
   const session = await verifySession(jar.get(sessionCookieName())?.value);
@@ -68,3 +69,5 @@ export async function POST(req: Request): Promise<Response> {
     message: "Password reset. User must change it on next login.",
   });
 }
+
+export const POST = withRefusals(handlePost);

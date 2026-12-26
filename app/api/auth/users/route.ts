@@ -7,6 +7,7 @@ import { listUsers, inviteUser, sanitize, type UserPlan } from "@/lib/users";
 import { recordServerAuditEvent, requireServerAuditEvent } from "@/lib/server-audit";
 import { resolveInviteTenant, canSeeTenant } from "@/lib/tenant-assign";
 import { isPlausibleEmail } from "@/lib/email-format";
+import { REFUSAL_MESSAGES, withRefusals } from "@/lib/identity-refusal";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ async function requireAdmin(): Promise<AdminSession | Response> {
   return session;
 }
 
-export async function GET(): Promise<Response> {
+async function handleGet(): Promise<Response> {
   const gate = await requireAdmin();
   if (gate instanceof Response) return gate;
   // Platform admins see everyone; a customer's admin only sees their own tenant.
@@ -31,7 +32,7 @@ export async function GET(): Promise<Response> {
   return Response.json({ users: users.map(sanitize) });
 }
 
-export async function POST(req: Request): Promise<Response> {
+async function handlePost(req: Request): Promise<Response> {
   const gate = await requireAdmin();
   if (gate instanceof Response) return gate;
   const session = gate;
@@ -92,8 +93,13 @@ export async function POST(req: Request): Promise<Response> {
     // Only a short snake_case code (email_exists, API error codes) is meant for the client; any other message (driver, network,
     // runtime) can carry internals and is replaced by a fixed label.
     const raw = err instanceof Error ? err.message : "";
+    if (Object.hasOwn(REFUSAL_MESSAGES, raw)) throw err; // answered by withRefusals
     const msg = /^[a-z][a-z0-9_]{1,40}$/.test(raw) ? raw : "invite_failed";
     const status = msg === "email_exists" ? 409 : 500;
     return Response.json({ error: msg }, { status });
   }
 }
+
+// Suspended organisation or full plan: a clear 403 (lib/identity-refusal.ts).
+export const GET = withRefusals(handleGet);
+export const POST = withRefusals(handlePost);

@@ -4,6 +4,7 @@ import { verifySession, sessionCookieName, ROLES, type Role } from "@/lib/auth";
 import { canSeeTenant } from "@/lib/tenant-assign";
 import { recordServerAuditEvent, auditUserChange } from "@/lib/server-audit";
 import { userChangeAudits, type UserChange } from "@/lib/user-change-audit";
+import { withRefusals } from "@/lib/identity-refusal";
 import {
   updateRole, setStatus, sanitize, findByEmail, findById,
   updateModules, updatePlan, deleteUser,
@@ -79,7 +80,7 @@ function rejectUnsupportedFields(body: unknown): Response | null {
 
 // ── PUT (existing — role / status / modules) ──────────────────────────────────
 
-export async function PUT(
+async function handlePut(
   req: Request,
   ctx: { params: Promise<{ id: string }> }
 ): Promise<Response> {
@@ -167,7 +168,7 @@ export async function PUT(
 
 // ── PATCH (bulk update: role + plan + modules in one call) ────────────────────
 
-export async function PATCH(
+async function handlePatch(
   req: Request,
   ctx: { params: Promise<{ id: string }> }
 ): Promise<Response> {
@@ -249,7 +250,7 @@ function identityRefusal(err: unknown): Response | null {
 
 // ── DELETE ────────────────────────────────────────────────────────────────────
 
-export async function DELETE(
+async function handleDelete(
   _req: Request,
   ctx: { params: Promise<{ id: string }> }
 ): Promise<Response> {
@@ -277,3 +278,8 @@ export async function DELETE(
     throw err;
   }
 }
+
+// Suspended organisation or full plan: a clear 403 (lib/identity-refusal.ts).
+export const PUT = withRefusals(handlePut);
+export const PATCH = withRefusals(handlePatch);
+export const DELETE = withRefusals(handleDelete);

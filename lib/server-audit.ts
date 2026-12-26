@@ -4,6 +4,7 @@ import { secretOrError } from "@/lib/jit-secret";
 import { getJitToken } from "@/lib/jit-token";
 import { GO_API } from "@/lib/jit-secret";
 import { auditUnavailableResponse, requireAuditEvent } from "@/lib/audit-gate";
+import { refusalResponse } from "@/lib/identity-refusal";
 
 /**
  * The audit call speaks for the session. A caller that passes only email, tenant and role leaves sat, jti and mfa
@@ -51,7 +52,7 @@ export async function recordServerAuditEvent(
 /**
  * Fail-closed counterpart for PRIVILEGED actions (sign-in, password change/reset, user and role administration).
  * Call it BEFORE the change. Returns null when the Go API confirmed the record (202); otherwise returns the 503
- * Response the route must return without performing the change. Use recordServerAuditEvent only for protective
+ * (403 when the organisation is suspended) Response the route must return without performing the change. Use recordServerAuditEvent only for protective
  * and ordinary events (for example sign-out, which reduces authority).
  */
 export async function requireServerAuditEvent(
@@ -61,7 +62,8 @@ export async function requireServerAuditEvent(
   requestId = "",
 ): Promise<Response | null> {
   const rid = requestId || `srv-${Date.now().toString(36)}`;
-  return (await auditRefusal(session, type, metadata, rid)) === null ? null : auditUnavailableResponse(rid);
+  const reason = await auditRefusal(session, type, metadata, rid);
+  return reason === null ? null : refusalResponse(reason, rid) ?? auditUnavailableResponse(rid);
 }
 
 /** null when Go confirmed the record, otherwise why not (logged). */
@@ -101,7 +103,7 @@ export async function auditOwnCredentialEvent(
   const rid = requestId || `srv-${Date.now().toString(36)}`;
   const reason = await auditRefusal(session, type, metadata, rid);
   if (reason === null || (reason === "mfa_required" && session.mfa !== true)) return null;
-  return auditUnavailableResponse(rid);
+  return refusalResponse(reason, rid) ?? auditUnavailableResponse(rid);
 }
 
 /**
