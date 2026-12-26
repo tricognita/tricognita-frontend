@@ -25,15 +25,16 @@ import {
   setAlertRouteEnabled,
   type AlertRouteRow,
 } from "@/lib/api/admin";
+import { ALERT_ROUTE_TYPES, alertRouteType, buildRouteConfig, type AlertRouteType } from "@/lib/domain/alert-route-types";
 import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
 
 /**
  * Alert routes: where findings are announced.
  *
- * A route announces findings at or above its minimum severity to a Slack or webhook
- * address. The address is shown as a host only: a webhook URL is a credential in
- * practice. This page changes configuration; it does not send a test message, so
+ * A route announces findings at or above its minimum severity to a chat, ticket or
+ * SIEM destination. An address is shown as a host only: a webhook URL is a credential
+ * in practice. This page changes configuration; it does not send a test message, so
  * it cannot say that delivery works, and it does not.
  */
 
@@ -67,7 +68,7 @@ function RouteRow({ route, onChanged }: { route: AlertRouteRow; onChanged: () =>
           <VStack gap="xs" className="min-w-0">
             <span className="text-[var(--text-sm)] font-medium text-[var(--fg)] break-words">{route.name}</span>
             <span className="text-[var(--text-xs)] text-[var(--fg-muted)]">
-              {route.routeType} · <span className="font-mono break-all">{route.destination}</span>
+              {alertRouteType(route.routeType)?.label ?? route.routeType} · <span className="font-mono break-all">{route.destination}</span>
             </span>
           </VStack>
           <Badge intent={route.enabled ? "success" : "neutral"} size="xs">
@@ -120,13 +121,17 @@ function RouteRow({ route, onChanged }: { route: AlertRouteRow; onChanged: () =>
 
 function AddRoute({ onAdded }: { onAdded: () => void }) {
   const [name, setName] = useState("");
-  const [type, setType] = useState<"slack" | "webhook">("slack");
-  const [url, setUrl] = useState("");
+  const [type, setType] = useState<AlertRouteType>("slack");
+  const [values, setValues] = useState<Record<string, string>>({});
   const [severity, setSeverity] = useState<(typeof SEVERITIES)[number]>("HIGH");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
+  const spec = alertRouteType(type)!;
+  const config = buildRouteConfig(spec, values);
+
   async function submit() {
+    if (!config) return;
     setBusy(true);
     setMsg(null);
     try {
@@ -134,11 +139,11 @@ function AddRoute({ onAdded }: { onAdded: () => void }) {
         name: name.trim(),
         route_type: type,
         min_severity: severity,
-        config: type === "slack" ? { webhook_url: url.trim() } : { url: url.trim() },
+        config,
       });
       setMsg({ ok: true, text: "Route saved. No test message was sent." });
       setName("");
-      setUrl("");
+      setValues({});
       onAdded();
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
@@ -157,25 +162,36 @@ function AddRoute({ onAdded }: { onAdded: () => void }) {
         </label>
         <label className="flex flex-col gap-1">
           <span className={LABEL}>Type</span>
-          <select className={INPUT} value={type} onChange={(e) => setType(e.target.value as "slack" | "webhook")}>
-            <option value="slack">Slack incoming webhook</option>
-            <option value="webhook">Generic webhook</option>
+          <select
+            className={INPUT}
+            value={type}
+            onChange={(e) => {
+              setType(e.target.value as AlertRouteType);
+              setValues({});
+            }}
+          >
+            {ALERT_ROUTE_TYPES.map((t) => (
+              <option key={t.type} value={t.type}>
+                {t.label}
+              </option>
+            ))}
           </select>
+          {spec.help && <span className="text-[10px] text-[var(--fg-subtle)]">{spec.help}</span>}
         </label>
-        <label className="flex flex-col gap-1">
-          <span className={LABEL}>Delivery address (https)</span>
-          <input
-            className={INPUT + " font-mono"}
-            type="password"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            autoComplete="off"
-            spellCheck={false}
-          />
-          <span className="text-[10px] text-[var(--fg-subtle)]">
-            It must be a public https address. It is shown back as a host only.
-          </span>
-        </label>
+        {spec.fields.map((f) => (
+          <label key={`${type}.${f.key}`} className="flex flex-col gap-1">
+            <span className={LABEL}>{f.label}</span>
+            <input
+              className={INPUT + " font-mono"}
+              type={f.secret ? "password" : "text"}
+              value={values[f.key] ?? ""}
+              onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+              autoComplete="off"
+              spellCheck={false}
+            />
+            {f.help && <span className="text-[10px] text-[var(--fg-subtle)]">{f.help}</span>}
+          </label>
+        ))}
         <label className="flex flex-col gap-1">
           <span className={LABEL}>Announce findings of at least</span>
           <select className={INPUT} value={severity} onChange={(e) => setSeverity(e.target.value as (typeof SEVERITIES)[number])}>
@@ -187,7 +203,7 @@ function AddRoute({ onAdded }: { onAdded: () => void }) {
           </select>
         </label>
         <HStack>
-          <Button size="sm" disabled={busy || name.trim() === "" || !/^https:\/\//i.test(url.trim())} onClick={() => void submit()}>
+          <Button size="sm" disabled={busy || name.trim() === "" || config === null} onClick={() => void submit()}>
             {busy ? "Saving…" : "Save route"}
           </Button>
         </HStack>
