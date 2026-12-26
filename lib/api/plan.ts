@@ -1,4 +1,4 @@
-import { apiGet } from "./client";
+import { ApiError, apiGet } from "./client";
 
 /** The organisation's plan and use as the API has them. Nothing is filled in: a gap is an error, not a default plan. */
 
@@ -24,7 +24,9 @@ const amount = (v: unknown): PlanUse => {
 };
 
 export function parsePlan(body: unknown): PlanView {
-  const l = (body as { live?: Record<string, unknown> | null } | null)?.live;
+  const answer = body as { live?: Record<string, unknown> | null; live_refused?: boolean } | null;
+  if (answer?.live_refused === true) throw new ApiError(403, "not authorised to read your plan");
+  const l = answer?.live;
   if (!l || typeof l.plan !== "string" || !l.plan || typeof l.status !== "string" || typeof l.enforced !== "boolean") throw bad();
   const u = (l.usage ?? {}) as Record<string, unknown>;
   return { plan: l.plan, status: l.status, enforced: l.enforced, members: amount(u.team_members), accounts: amount(u.cloud_accounts), scansThisMonth: whole(u.scans_this_month) };

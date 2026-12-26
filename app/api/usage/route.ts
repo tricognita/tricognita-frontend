@@ -45,6 +45,7 @@ const QUOTA_TO_USAGE: Record<QuotaKey, string | null> = {
 };
 
 export const GET = authedRoute(async ({ ctx, session, token }) => {
+  let refused = false;
   const fetchUpstreamUsage = async (): Promise<{
     plan?: string;
     status?: string;
@@ -57,6 +58,7 @@ export const GET = authedRoute(async ({ ctx, session, token }) => {
         headers: { Authorization: `Bearer ${token}`, "X-Request-ID": ctx.requestId },
         signal: AbortSignal.timeout(5000),
       });
+      refused = res.status === 403;
       if (!res.ok) return null;
       return (await res.json()) as {
         plan?: string;
@@ -138,5 +140,6 @@ export const GET = authedRoute(async ({ ctx, session, token }) => {
     history,
     // Exactly what the Go API knows about the organisation, or null: the fields above fill gaps from the plan catalogue.
     live: upstreamUsage,
+    live_refused: refused,
   });
 });
