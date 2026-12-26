@@ -70,7 +70,7 @@ function useAction() {
     }
   };
   const message = error ? (
-    <p role="alert" className="text-[var(--text-xs)] text-[var(--danger)]">{error}</p>
+    <p role="alert" className="text-[var(--text-xs)] text-[var(--status-danger)]">{error}</p>
   ) : done ? (
     <p role="status" className={MUTED}>{done}</p>
   ) : null;
