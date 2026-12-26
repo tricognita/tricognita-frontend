@@ -180,6 +180,7 @@ export const AUDIT_TRAIL_ROLES: Role[] = ["ADMIN", "SECOPS", "SOC_LEAD", "DEVSEC
 // API paths requiring ADMIN, SECOPS, or AUDITOR (read-only compliance).
 export const AUDITOR_API = [
   "/api/findings",
+  "/api/ownership-rules",
   "/api/reports",        // list and download: the exportReports roster; generating is a MUTATION_POLICY entry
   "/api/drift",          // drift read back from the retained results
   "/api/cloud/resources",
@@ -195,6 +196,8 @@ export const AUDITOR_API = [
   "/api/cloud/cdr",
   "/api/cloud/cnapp/summary",
   "/api/cloud/inventory",
+  "/api/cloud/package-vulnerabilities",
+  "/api/cloud/containers",
   "/api/compliance/score",
   "/api/compliance/controls",
   "/api/assurance/control-posture",
@@ -301,6 +304,8 @@ export const REMEDIATION_EVIDENCE_ROLES: Role[] = ["ADMIN", "SECOPS", "SOC_LEAD"
 const FINDING_ASSIGNEES_API = /^\/api\/findings\/assignees(\/|\?|$)/;
 const FINDING_OWNERSHIP_API = /^\/api\/findings\/[^/?]+\/ownership(\/|\?|$)/;
 const FINDING_ASSIGNER_ROLES: Role[] = ["ADMIN", "SECOPS", "SOC_LEAD"];
+// The rules that say who owns which resources are read with findings and changed by the same roster.
+const OWNERSHIP_RULES_API = "/api/ownership-rules";
 // The deadline policy is read with findings and set by ADMIN.
 const FINDING_SLA_POLICY_API = "/api/findings/sla-policy";
 
@@ -357,6 +362,7 @@ export function apiRequiredRoles(path: string, method = "GET"): Role[] | "any" |
   if (isDisabledApi(path)) return "deny"; // not released: no role, however privileged, may call it
   if (PUBLIC_API.some(p => covers(path, p)))   return "public";
   if (FINDING_ASSIGNEES_API.test(path) || (!isSafeMethod(method) && FINDING_OWNERSHIP_API.test(path))) return FINDING_ASSIGNER_ROLES;
+  if (!isSafeMethod(method) && covers(path, OWNERSHIP_RULES_API)) return FINDING_ASSIGNER_ROLES;
   if (!isSafeMethod(method) && covers(path, FINDING_SLA_POLICY_API)) return ["ADMIN"];
   if (!isSafeMethod(method)) {
     const guarded = MUTATION_POLICY.find(m => covers(path, m.prefix));

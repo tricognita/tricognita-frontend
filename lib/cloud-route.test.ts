@@ -11,7 +11,8 @@ mock.module("@/lib/bff-upstream", {
 const load = () => import("../app/api/cloud/[...slug]/route");
 
 const READS = ["graph", "attack-paths", "ciem", "cwpp", "kspm", "dspm", "vulnerabilities", "threats", "cdr", "cnapp/summary",
-  "inventory/snapshots", "inventory/at", "inventory/changes"];
+  "inventory/snapshots", "inventory/at", "inventory/changes", "package-vulnerabilities", "package-vulnerabilities/export",
+  "containers", `containers/${"a".repeat(32)}`];
 const run = async (m: "GET" | "POST", slug: string[], init?: RequestInit) =>
   (await load())[m](new Request("http://bff.invalid/api/cloud/x?limit=5", init), { params: Promise.resolve({ slug }) });
 
@@ -27,7 +28,7 @@ test("every listed read goes to exactly its own API path with its query, and the
 
 test("malformed, traversing and unlisted paths are 404 and never reach the API", async () => {
   calls.length = 0;
-  for (const slug of [[".."], ["graph", ".."], ["..", "dspm", "assets"], ["cnapp/summary/.."], ["graph/../ciem"], ["graph\\x"], ["graph%2f"], ["Graph"], ["graph", ""], ["cdr", "events"], ["accounts"], []]) {
+  for (const slug of [[".."], ["graph", ".."], ["..", "dspm", "assets"], ["cnapp/summary/.."], ["graph/../ciem"], ["graph\\x"], ["graph%2f"], ["Graph"], ["graph", ""], ["cdr", "events"], ["accounts"], ["containers", "x"], ["containers", "a".repeat(32), "x"], []]) {
     assert.equal((await run("GET", slug)).status, 404, `GET ${JSON.stringify(slug)}`);
   }
   for (const slug of [["graph"], ["cdr"], ["cdr", "events", ".."], ["scan"]]) {

@@ -62,7 +62,7 @@ test("the bare /dashboard/evidence URL lands on the live evidence screen, not th
 });
 
 test("product pages and the front door pass", () => {
-  for (const r of ["/dashboard", "/dashboard/overview", "/dashboard/controls/c-1", "/dashboard/findings/f1", "/dashboard/reports/evidence", "/dashboard/account/security", "/dashboard/admin/users", "/dashboard/alert-deliveries", "/dashboard/beta-unavailable"]) {
+  for (const r of ["/dashboard", "/dashboard/overview", "/dashboard/controls/c-1", "/dashboard/findings/f1", "/dashboard/reports/evidence", "/dashboard/account/security", "/dashboard/admin/users", "/dashboard/alert-deliveries", "/dashboard/assets/changes", "/dashboard/ownership", "/dashboard/vulnerabilities", "/dashboard/containers", "/dashboard/beta-unavailable"]) {
     assert.equal(legacyDecision(r).kind, "allow", r);
   }
 });

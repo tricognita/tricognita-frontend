@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Button, DateTime, EmptyState, ErrorState, FilterBar, FilterChip, PageHeader, Skeleton, VStack } from "@/lib/ui";
 import { API_FINDING_STATUSES, API_SEVERITIES } from "@/lib/api/current-findings";
 import { useCloudAccounts } from "@/lib/data";
-import { ownerLabel } from "@/lib/api/finding-ownership";
+import { assignedLabel } from "@/lib/api/finding-ownership";
 import { FindingDue } from "@/lib/product/FindingDue";
 import { FindingState, SeverityText } from "./FindingState";
 import { RunScan } from "./RunScan";
@@ -180,7 +180,7 @@ export function CurrentFindingsScreen() {
                     </td>
                     <td className="pr-3"><SeverityText severity={f.severity} /></td>
                     <td className="pr-3"><FindingState finding={f} /></td>
-                    <td className="pr-3 text-[var(--text-xs)]">{ownerLabel(f.ownership ?? null)}</td>
+                    <td className="pr-3 text-[var(--text-xs)]">{assignedLabel(f.assigned)}{f.assigned?.source === "rule" && <span className="block text-[var(--fg-muted)]">By rule</span>}</td>
                     <td className="hidden pr-3 text-[var(--text-xs)] sm:table-cell">
                       {f.sla || f.ownership?.due_date ? <FindingDue ownership={f.ownership ?? null} sla={f.sla ?? null} /> : "—"}
                     </td>

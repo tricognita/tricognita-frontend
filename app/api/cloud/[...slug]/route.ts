@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 
 // Read-only cloud views, plus runtime event intake. Only these exact paths exist; anything else is 404 here and denied
 // at the edge (lib/api-authz.ts lists the same paths).
+const EXPORT = "package-vulnerabilities/export"; // a CSV file, relayed untouched
 const GET_PATHS = new Set([
   "graph",
   "attack-paths",
@@ -19,7 +20,11 @@ const GET_PATHS = new Set([
   "inventory/snapshots",
   "inventory/at",
   "inventory/changes",
+  "package-vulnerabilities",
+  "containers",
+  EXPORT,
 ]);
+const CONTAINER_IMAGE = /^containers\/[0-9a-f]{32}$/;
 const POST_PATHS = new Set(["cdr/events"]);
 
 type Context = { params: Promise<{ slug: string[] }> };
@@ -30,8 +35,9 @@ export async function GET(req: Request, context: Context): Promise<Response> {
   const path = (await context.params).slug.join("/");
   return callUpstream({
     path: `/api/cloud/${path}${new URL(req.url).search}`,
-    precheck: () => (GET_PATHS.has(path) ? null : notFound()),
+    precheck: () => (GET_PATHS.has(path) || CONTAINER_IMAGE.test(path) ? null : notFound()),
     timeoutMs: 15_000,
+    raw: path === EXPORT ? { contentTypes: ["text/csv"], passHeaders: ["content-disposition"] } : undefined,
   });
 }
 

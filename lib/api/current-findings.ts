@@ -1,6 +1,6 @@
 import type { Finding, RemediationStep, Severity } from "@/lib/domain";
 import { ApiError, apiGet, apiSend } from "./client";
-import { validateOwnership, type FindingOwnership, type OwnershipUpdate } from "./finding-ownership";
+import { validateAssigned, validateOwnership, type AssignedOwner, type FindingOwnership, type OwnershipUpdate } from "./finding-ownership";
 import { validateSla, type FindingSla } from "./finding-sla";
 import { NotImplementedError } from "@/lib/data/types";
 
@@ -40,6 +40,8 @@ export interface ApiFinding {
   exception: { id: string; expiresAt: string } | null;
   /** Always set by the fetchers; null when nothing is assigned. */
   ownership?: FindingOwnership | null;
+  /** Who is responsible: assigned by hand, else by an ownership rule. Null when nobody is. */
+  assigned?: AssignedOwner | null;
   /** Always set by the fetchers; null when the finding has no deadline. */
   sla?: FindingSla | null;
 }
@@ -168,6 +170,7 @@ export function validateFinding(b: unknown): string | null {
   if (b.exception !== null && b.exception !== undefined && !(isObj(b.exception) && isStr(b.exception.expiresAt))) return "malformed exception";
   const ownership = b.ownership !== null && b.ownership !== undefined ? validateOwnership(b.ownership) : null;
   if (ownership) return ownership;
+  if (b.assigned !== null && b.assigned !== undefined && !validateAssigned(b.assigned)) return "finding with a malformed owner";
   return b.sla !== null && b.sla !== undefined ? validateSla(b.sla) : null;
 }
 
@@ -199,6 +202,7 @@ function normalise(f: ApiFinding): ApiFinding {
     evidenceId: f.evidenceId ?? null,
     exception: f.exception ?? null,
     ownership: f.ownership ?? null,
+    assigned: f.assigned ?? null,
     sla: f.sla ?? null,
     resource: { id: f.resource.id, label: f.resource.label ?? "", type: f.resource.type ?? "", region: f.resource.region ?? "" },
   };

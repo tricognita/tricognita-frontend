@@ -14,6 +14,8 @@ import {
   BadgeCheck,
   Bell,
   Bot,
+  Bug,
+  Container,
   Boxes,
   Building2,
   ClipboardList,
@@ -27,6 +29,7 @@ import {
   ScrollText,
   ShieldAlert,
   ShieldCheck,
+  UserCheck,
   Users,
   Wrench,
 } from "lucide-react";
@@ -86,6 +89,8 @@ export const PRODUCT_NAV: NavSection[] = [
         matchPrefix: `${PRODUCT_BASE}/findings`,
         capability: "viewFindings",
       },
+      { label: "Vulnerabilities", reads: "/api/cloud/package-vulnerabilities", href: `${PRODUCT_BASE}/vulnerabilities`, icon: Bug, capability: "viewCloudResources" },
+      { label: "Containers", reads: "/api/cloud/containers", href: `${PRODUCT_BASE}/containers`, icon: Container, capability: "viewCloudResources" },
       {
         // Extended scans (engine-neutral, contract 0b). Reading is scan:read, the same roles as Findings; starting a scan is gated on
         // the page (ADMIN, SECOPS) and by the edge.
@@ -138,7 +143,9 @@ export const PRODUCT_NAV: NavSection[] = [
         matchPrefix: `${PRODUCT_BASE}/remediation`,
         capability: "requestRemediation",
       },
-      { label: "Assets", reads: "/api/cloud/resources", href: `${PRODUCT_BASE}/assets`, icon: Boxes, capability: "viewCloudResources" },
+      { label: "Assets", reads: "/api/cloud/resources", href: `${PRODUCT_BASE}/assets`, icon: Boxes, capability: "viewCloudResources", matchPrefix: `${PRODUCT_BASE}/assets`,
+        children: [{ label: "Changes between scans", href: `${PRODUCT_BASE}/assets/changes`, capability: "viewCloudResources" }] },
+      { label: "Ownership", reads: "/api/ownership-rules", href: `${PRODUCT_BASE}/ownership`, icon: UserCheck, capability: "viewCloudResources" },
       { label: "AI assets", reads: "/api/aws/ai-assets", href: `${PRODUCT_BASE}/ai-assets`, icon: Bot, capability: "viewCloudResources" },
       { label: "Identity risk", reads: "/api/cloud/ciem", href: `${PRODUCT_BASE}/identity-risk`, icon: Fingerprint, capability: "viewCloudResources" },
       { label: "Cloud accounts", reads: "/api/cloud-accounts", href: `${PRODUCT_BASE}/cloud-accounts`, icon: Cloud, capability: "viewCloudResources" },

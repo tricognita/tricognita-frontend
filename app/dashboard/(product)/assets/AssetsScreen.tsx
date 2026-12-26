@@ -29,10 +29,10 @@ export function AssetsScreen() {
       </VStack>
     );
   }
-  return <AssetsList />;
+  return <AssetsList mayAssign={canDo(role, "manageExceptions")} />;
 }
 
-function AssetsList() {
+function AssetsList({ mayAssign }: { mayAssign: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -110,6 +110,14 @@ function AssetsList() {
         </VStack>
       ),
     },
+    ...(mayAssign
+      ? [{
+          id: "owner",
+          header: "Owner",
+          mobile: "supporting" as const,
+          cell: (a: Asset) => <Link className="text-[var(--text-xs)] underline" href={`/dashboard/ownership?${new URLSearchParams({ asset: a.id, name: a.name })}`}>Set owner</Link>,
+        }]
+      : []),
   ];
 
   const empty = emptyText(accounts, filtered);

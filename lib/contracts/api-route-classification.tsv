@@ -129,6 +129,8 @@
 /api/notifications	GET=any	POST=any
 /api/onboarding/status	GET=any	POST=any
 /api/organizations	GET=ADMIN	POST=ADMIN	PLATFORM
+/api/ownership-rules	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD
+/api/ownership-rules/x	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD
 /api/remediate	GET=roles(7)	POST=roles(7)
 /api/remediation	GET=roles(7)	POST=roles(7)
 /api/remediation/actions	GET=roles(7)	POST=ADMIN

@@ -16,6 +16,14 @@ export interface FindingOwnership {
   updated_at: string;
 }
 
+/** Who is responsible for a finding, and whether that was set on the finding or follows from an ownership rule. */
+export interface AssignedOwner {
+  owner: { id: string; name: string; email?: string } | null;
+  source: "finding" | "rule";
+  rule_id?: string;
+  owner_inactive?: boolean;
+}
+
 export interface OwnershipUpdate {
   owner_id: string | null;
   due_date: string | null;
@@ -43,6 +51,10 @@ export function validateOwnership(o: unknown): string | null {
   if (o.owner !== null && !(isObj(o.owner) && isStr(o.owner.id) && isStr(o.owner.name))) return bad;
   if (!(o.due_date === null || isStr(o.due_date)) || typeof o.overdue !== "boolean" || !isStr(o.note)) return bad;
   return typeof o.version === "number" && isStr(o.updated_at) ? null : bad;
+}
+
+export function validateAssigned(a: unknown): boolean {
+  return isObj(a) && (a.source === "finding" || a.source === "rule") && (a.owner === null || (isObj(a.owner) && isStr(a.owner.id) && isStr(a.owner.name)));
 }
 
 export function validateAssignees(b: unknown): string | null {
@@ -104,6 +116,12 @@ export function ownershipUpdate(o: FindingOwnership | null, d: OwnershipDraft): 
 export function ownerLabel(o: FindingOwnership | null): string {
   if (o?.owner) return o.owner.name || "Unnamed user";
   return o?.owner_inactive ? "Owner no longer active" : "Unassigned";
+}
+
+/** Who is responsible, in words. A rule whose person has left says so and names nobody else. */
+export function assignedLabel(a: AssignedOwner | null | undefined): string {
+  if (a?.owner) return a.owner.name || "Unnamed user";
+  return a ? "Unassigned: owner no longer active" : "Unassigned";
 }
 
 /** A due date is a calendar date, so it is formatted in UTC and never moves with the viewer's time zone. */

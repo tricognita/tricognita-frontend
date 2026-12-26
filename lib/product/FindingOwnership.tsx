@@ -5,9 +5,11 @@ import {
   KEEP_OWNER,
   NOTE_MAX,
   initialDraft,
+  assignedLabel,
   ownerLabel,
   ownershipErrorText,
   ownershipUpdate,
+  type AssignedOwner,
   type Assignee,
   type FindingOwnership,
   type OwnershipDraft,
@@ -24,13 +26,18 @@ const field =
   "rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 text-[var(--text-sm)] text-[var(--fg)]";
 const label = "text-[10px] uppercase tracking-wide text-[var(--fg-subtle)]";
 
-export function OwnershipSummary({ ownership, sla }: { ownership: FindingOwnership | null; sla: FindingSla | null }) {
+export function OwnershipSummary({ ownership, assigned, sla }: { ownership: FindingOwnership | null; assigned?: AssignedOwner | null; sla: FindingSla | null }) {
   return (
     <dl className="grid gap-3 sm:grid-cols-2">
       <div>
         <dt className={label}>Owner</dt>
         <dd className="text-[var(--text-sm)] text-[var(--fg)]">
-          {ownerLabel(ownership)}
+          {assigned?.source === "rule" ? assignedLabel(assigned) : ownerLabel(ownership)}
+          {assigned?.source === "rule" && (
+            <span className="block text-[var(--text-xs)] text-[var(--fg-muted)]">
+              Set by an <a className="underline" href={`/dashboard/ownership#rule-${assigned.rule_id ?? ""}`}>ownership rule</a>. Choosing someone here overrides it for this finding.
+            </span>
+          )}
           {ownership?.owner?.email ? <span className="block text-[var(--text-xs)] text-[var(--fg-muted)]">{ownership.owner.email}</span> : null}
         </dd>
       </div>
