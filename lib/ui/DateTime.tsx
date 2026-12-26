@@ -49,7 +49,7 @@ export function formatRelative(iso: string, now: number): string {
   else if (abs < HOUR) text = `${Math.floor(abs / MINUTE)}m`;
   else if (abs < DAY) text = `${Math.floor(abs / HOUR)}h`;
   else if (abs < 30 * DAY) text = `${Math.floor(abs / DAY)}d`;
-  else text = formatAbsolute(iso, false);
+  else return formatAbsolute(iso, false); // a date is not an amount of time: no "ago"
   if (text === "just now") return text;
   return future ? `in ${text}` : `${text} ago`;
 }
