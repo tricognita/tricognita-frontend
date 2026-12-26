@@ -84,6 +84,14 @@
 /api/cloud/scan	GET=roles(7)	POST=roles(7)
 /api/cloud/x/y	GET=deny	POST=deny
 /api/code/components	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
+/api/code/github	GET=roles(10)	POST=ADMIN
+/api/code/github/connect	GET=roles(10)	POST=ADMIN
+/api/code/github/connect/complete	GET=roles(10)	POST=ADMIN
+/api/code/github/installations/x	GET=roles(10)	POST=ADMIN
+/api/code/github/installations/x/runners	GET=roles(10)	POST=ADMIN
+/api/code/github/policy	GET=roles(10)	POST=ADMIN
+/api/code/github/pull-requests	GET=roles(10)	POST=ADMIN
+/api/code/github/pull-requests/x/override	GET=roles(10)	POST=ADMIN
 /api/code/sboms	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
 /api/code/sboms/x	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
 /api/code/sboms/x/export	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
@@ -129,6 +137,7 @@
 /api/healthz	GET=public	POST=public
 /api/iac/scan	GET=roles(7)	POST=roles(7)
 /api/integrations/company-os/leads	GET=public	POST=public
+/api/integrations/github/webhook	GET=public	POST=public
 /api/k8s/audit	GET=roles(7)	POST=roles(7)
 /api/leads	GET=public	POST=public
 /api/marketing/contact	GET=public	POST=public

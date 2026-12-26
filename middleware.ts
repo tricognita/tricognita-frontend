@@ -70,6 +70,8 @@ function originAllowed(req: NextRequest): boolean {
   ) {
     return true;
   }
+  // GitHub sends no Origin. Its deliveries are authenticated by their signature, never by a cookie.
+  if (!origin && m === "POST" && req.nextUrl.pathname === "/api/integrations/github/webhook") return true;
   return isOriginAllowed(origin, ALLOWED_ORIGINS);
 }
 
