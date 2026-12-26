@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import useSWRInfinite from "swr/infinite";
 import { AuthorizingState, Badge, Button, DataTable, DateTime, EmptyState, ErrorState, FilterBar, FilterChip, HStack, NotAuthorizedState, PageHeader, Skeleton, VStack } from "@/lib/ui";
@@ -119,7 +120,8 @@ function AssetsList() {
         title="Assets"
         description="Resources recorded by scans of your connected cloud accounts, and whether the latest scans still found them."
         actions={
-          <HStack gap="sm">
+          <HStack gap="sm" align="center">
+            <Link href={`${pathname}/changes${account ? `?account=${account}` : ""}`} className="text-[var(--text-xs)] underline underline-offset-2">Changes between scans</Link>
             {filtered && <Button variant="ghost" size="sm" onClick={clear}>Clear filters</Button>}
             {list.data && <Button variant="ghost" size="sm" onClick={() => void list.mutate()}>Refresh</Button>}
           </HStack>

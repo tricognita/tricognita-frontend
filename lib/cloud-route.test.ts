@@ -10,7 +10,8 @@ mock.module("@/lib/bff-upstream", {
 });
 const load = () => import("../app/api/cloud/[...slug]/route");
 
-const READS = ["graph", "attack-paths", "ciem", "cwpp", "kspm", "dspm", "vulnerabilities", "threats", "cdr", "cnapp/summary"];
+const READS = ["graph", "attack-paths", "ciem", "cwpp", "kspm", "dspm", "vulnerabilities", "threats", "cdr", "cnapp/summary",
+  "inventory/snapshots", "inventory/at", "inventory/changes"];
 const run = async (m: "GET" | "POST", slug: string[], init?: RequestInit) =>
   (await load())[m](new Request("http://bff.invalid/api/cloud/x?limit=5", init), { params: Promise.resolve({ slug }) });
 

@@ -194,6 +194,7 @@ export const AUDITOR_API = [
   "/api/cloud/threats",
   "/api/cloud/cdr",
   "/api/cloud/cnapp/summary",
+  "/api/cloud/inventory",
   "/api/compliance/score",
   "/api/compliance/controls",
   "/api/assurance/control-posture",

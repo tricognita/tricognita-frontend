@@ -16,6 +16,9 @@ const GET_PATHS = new Set([
   "threats",
   "cdr",
   "cnapp/summary",
+  "inventory/snapshots",
+  "inventory/at",
+  "inventory/changes",
 ]);
 const POST_PATHS = new Set(["cdr/events"]);
 

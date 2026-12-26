@@ -32,6 +32,7 @@
     {"method": "PUT", "path": "/api/findings/*/ownership", "any": ["findings.assign"]},
     {"method": "GET", "path": "/api/findings/**", "any": ["findings.view"]},
     {"method": "GET", "path": "/api/cloud/resources", "any": ["findings.view"]},
+    {"method": "GET", "path": "/api/cloud/inventory/**", "any": ["findings.view"]},
     {"method": "GET", "path": "/api/cloud/graph", "any": ["findings.view"]},
     {"method": "GET", "path": "/api/cloud/attack-paths", "any": ["findings.view"]},
     {"method": "GET", "path": "/api/cloud/ciem", "any": ["findings.view"]},
