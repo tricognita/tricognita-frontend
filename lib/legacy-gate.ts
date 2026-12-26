@@ -46,6 +46,7 @@ export const LEGACY_REDIRECTS: Readonly<Record<string, string>> = {
   "/dashboard/exports": "/dashboard/reports",
   // No page of its own: a guessed or bookmarked URL for the evidence screen.
   "/dashboard/evidence": "/dashboard/reports/evidence",
+  "/dashboard/iac": "/dashboard/code-security",
   "/dashboard/users": "/dashboard/admin/users",
   "/dashboard/settings": "/dashboard/admin/settings",
   "/dashboard/alert-routes": "/dashboard/admin/alert-routes",
@@ -67,7 +68,6 @@ export const LEGACY_UNAVAILABLE: readonly string[] = [
   "/dashboard/guard",
   "/dashboard/guard/policies",
   "/dashboard/guard/reports",
-  "/dashboard/iac",
   "/dashboard/incidents",
   "/dashboard/k8s",
   "/dashboard/plan",
@@ -84,6 +84,7 @@ export const PRODUCT_PREFIXES: readonly string[] = [
   "/dashboard/controls",
   "/dashboard/findings",
   "/dashboard/scans",
+  "/dashboard/code-security",
   "/dashboard/remediation",
   "/dashboard/assurance",
   "/dashboard/reports",

@@ -64,6 +64,8 @@ export interface UpstreamCall {
   method?: "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
   timeoutMs?: number;
   body?: string;
+  /** A file sent as it is, in place of body. */
+  bytes?: ArrayBuffer;
   contentType?: string;
   /** Request validation that runs only after authentication; return a Response to stop. */
   precheck?: () => Response | null;
@@ -157,7 +159,7 @@ export async function callUpstream(
     upstream = await deps.fetch(`${deps.goApi}${call.path}`, {
       method: call.method ?? "GET",
       headers,
-      body: call.body,
+      body: call.bytes ?? call.body,
       signal: AbortSignal.timeout(call.timeoutMs ?? 10_000),
     });
   } catch (e) {

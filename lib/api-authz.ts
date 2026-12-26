@@ -218,6 +218,8 @@ export const AUDITOR_API = [
   // MUTATION_POLICY entry (ADMIN, SECOPS).
   "/api/scans",
   "/api/engines",
+  // Code scans: read with findings; submitting code is a MUTATION_POLICY entry.
+  "/api/code/scans",
 ];
 
 // API paths accessible to ANY authenticated role. These are self-service
@@ -286,6 +288,8 @@ export const MUTATION_POLICY: Array<{ prefix: string; roles: Role[] }> = [
   { prefix: "/api/remediation/kill-switch", roles: ["ADMIN", "SECOPS"] },
   // Starting or cancelling an extended scan (scan:write) is ADMIN or SECOPS. Reading stays with the read policy.
   { prefix: "/api/scans", roles: ["ADMIN", "SECOPS"] },
+  // Submitting code to be checked is the viewIaC roster (rbac.ts).
+  { prefix: "/api/code/scans", roles: ["ADMIN", "SECOPS", "SOC_LEAD", "DEVSECOPS"] },
   // Recording, approving and revoking an accepted risk is the manageExceptions roster (rbac.ts); the Go API
   // enforces the same three roles and also refuses self-approval.
   { prefix: "/api/exceptions", roles: ["ADMIN", "SECOPS", "SOC_LEAD"] },

@@ -39,6 +39,9 @@ type RouteMatch = "allow" | "method_not_allowed" | "not_found";
 
 export function matchV1Route(method: string, segments: string[]): RouteMatch {
   const m = method.toUpperCase();
+  if (segments[0] === "code" && segments[1] === "scans" && segments.length <= 4 && (segments.length < 4 || segments[3] === "drift")) {
+    return m === "GET" || m === "HEAD" || (m === "POST" && segments.length === 2) ? "allow" : "method_not_allowed";
+  }
   if (segments.length === 1) {
     const [a] = segments;
     if (!GET_ONE_SEGMENTS.has(a)) return "not_found";
