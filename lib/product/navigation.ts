@@ -27,7 +27,9 @@ import {
   ScrollText,
   ShieldAlert,
   ShieldCheck,
+  Route,
   Users,
+  Waypoints,
   Wrench,
 } from "lucide-react";
 import type { Capability } from "@/lib/rbac";
@@ -141,6 +143,8 @@ export const PRODUCT_NAV: NavSection[] = [
       { label: "Assets", reads: "/api/cloud/resources", href: `${PRODUCT_BASE}/assets`, icon: Boxes, capability: "viewCloudResources" },
       { label: "AI assets", reads: "/api/aws/ai-assets", href: `${PRODUCT_BASE}/ai-assets`, icon: Bot, capability: "viewCloudResources" },
       { label: "Identity risk", reads: "/api/cloud/ciem", href: `${PRODUCT_BASE}/identity-risk`, icon: Fingerprint, capability: "viewCloudResources" },
+      { label: "Attack paths", reads: "/api/aws/attack-paths", href: `${PRODUCT_BASE}/attack-paths`, icon: Route, capability: "viewCloudResources" },
+      { label: "Security graph", reads: "/api/aws/security-graph", href: `${PRODUCT_BASE}/security-graph`, icon: Waypoints, capability: "viewCloudResources" },
       { label: "Cloud accounts", reads: "/api/cloud-accounts", href: `${PRODUCT_BASE}/cloud-accounts`, icon: Cloud, capability: "viewCloudResources" },
       { label: "Alert delivery", reads: "/api/alert-deliveries", href: `${PRODUCT_BASE}/alert-deliveries`, icon: Bell, capability: "viewControls" },
     ],

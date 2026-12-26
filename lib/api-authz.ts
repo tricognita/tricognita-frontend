@@ -184,6 +184,9 @@ export const AUDITOR_API = [
   "/api/drift",          // drift read back from the retained results
   "/api/cloud/resources",
   "/api/aws/ai-assets",
+  "/api/aws/security-graph",
+  "/api/aws/attack-paths",
+  "/api/aws/identities",
   "/api/cloud/graph",
   "/api/cloud/attack-paths",
   "/api/cloud/ciem",

@@ -2,29 +2,45 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
-import { AuthorizingState, Button, Card, DataTable, DateTime, EmptyState, ErrorState, FilterBar, FilterChip, HStack, NotAuthorizedState, PageHeader, Skeleton, VStack } from "@/lib/ui";
+import { AuthorizingState, Button, Card, DataTable, DateTime, EmptyState, ErrorState, FilterBar, FilterChip, HStack, NotAuthorizedState, PageHeader, Section, Skeleton, VStack } from "@/lib/ui";
 import type { Column } from "@/lib/ui/DataTable";
 import { isAbortError, isDeniedError } from "@/lib/api/client";
 import {
   IDENTITY_RISKS_PATH, RISK_LABEL, RISK_MEANING, categoryCount, categoryNote, emptyRisksText, fetchIdentityRisks,
   type IdentityRisk, type IdentityRisks, type RiskCategory,
 } from "@/lib/api/identity-risk";
+import { IDENTITIES_PATH, fetchIdentities, fetchIdentityDetail, identityPath } from "@/lib/api/security-graph";
 import { useCloudAccounts } from "@/lib/data";
+import { Loaded } from "@/lib/product/GraphShared";
+import { IdentityDetailView, IdentityRanking } from "@/lib/product/IdentityAccessView";
 import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
 import { SeverityText } from "../findings/FindingState";
 
-const DESCRIPTION = "Open findings about users, roles and policies in your connected AWS accounts.";
+const DESCRIPTION = "Users and roles in your connected AWS accounts, what they can do and which failing checks concern them.";
 
 export function IdentityRiskScreen() {
   const { role, isLoading } = useSession();
+  const identity = useSearchParams().get("identity");
   if (isLoading) return <AuthorizingState />;
   if (!canDo(role, "viewCloudResources")) {
     return (
       <VStack gap="lg">
         <PageHeader title="Identity risk" description={DESCRIPTION} />
         <NotAuthorizedState subject="identity risk" askWho="an administrator" />
+      </VStack>
+    );
+  }
+  if (identity) {
+    return (
+      <VStack gap="lg">
+        <PageHeader title="Identity risk" description={DESCRIPTION} />
+        <Link className="text-[var(--text-xs)] underline" href="/dashboard/identity-risk">Back to all identities</Link>
+        <Loaded path={identityPath(identity)} fetcher={fetchIdentityDetail} what="this identity" missing="This identity is not there">
+          {(data) => <IdentityDetailView data={data} />}
+        </Loaded>
       </VStack>
     );
   }
@@ -44,30 +60,37 @@ function IdentityRiskList({ canOpenFindings }: { canOpenFindings: boolean }) {
         description={DESCRIPTION}
         actions={data && <Button variant="ghost" size="sm" onClick={() => void list.mutate()}>Refresh</Button>}
       />
-      {isDeniedError(list.error) ? (
-        <ErrorState title="You do not have access to identity risk" description="Your account is not allowed to see this. Ask an administrator if you need it." />
-      ) : data ? (
-        <>
-          {list.error && !isAbortError(list.error) && (
-            <p role="alert" className="break-words text-[var(--text-xs)] text-[var(--fg)]">
-              This could not be updated, so it may be out of date. {list.error.message}
-            </p>
-          )}
-          <Risks data={data} category={category} setCategory={setCategory} canOpenFindings={canOpenFindings}
-            nameOf={(r) => names.data?.find((a) => a.id === r.connectionId)?.alias || r.accountRef} />
-        </>
-      ) : list.error && !isAbortError(list.error) ? (
-        <ErrorState
-          title="We could not load identity risk"
-          description="The request did not complete, so this is not an all-clear. Nothing in your cloud changed."
-          detail={list.error.message}
-          action={<Button variant="secondary" size="sm" onClick={() => void list.mutate()}>Try again</Button>}
-        />
-      ) : (
-        <VStack gap="sm" aria-busy="true" aria-label="Loading identity risk">
-          {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
-        </VStack>
-      )}
+      <Section title="Identities by risk" description="Each score is worked out by fixed rules from what a scan read. Open an identity to see why it has its score, what it can do and how to reduce it." spacing="sm">
+        <Loaded path={IDENTITIES_PATH} fetcher={fetchIdentities} what="the identities">
+          {(data) => <IdentityRanking data={data} />}
+        </Loaded>
+      </Section>
+      <Section title="Failing identity checks" spacing="sm">
+        {isDeniedError(list.error) ? (
+          <ErrorState title="You do not have access to identity risk" description="Your account is not allowed to see this. Ask an administrator if you need it." />
+        ) : data ? (
+          <>
+            {list.error && !isAbortError(list.error) && (
+              <p role="alert" className="break-words text-[var(--text-xs)] text-[var(--fg)]">
+                This could not be updated, so it may be out of date. {list.error.message}
+              </p>
+            )}
+            <Risks data={data} category={category} setCategory={setCategory} canOpenFindings={canOpenFindings}
+              nameOf={(r) => names.data?.find((a) => a.id === r.connectionId)?.alias || r.accountRef} />
+          </>
+        ) : list.error && !isAbortError(list.error) ? (
+          <ErrorState
+            title="We could not load identity risk"
+            description="The request did not complete, so this is not an all-clear. Nothing in your cloud changed."
+            detail={list.error.message}
+            action={<Button variant="secondary" size="sm" onClick={() => void list.mutate()}>Try again</Button>}
+          />
+        ) : (
+          <VStack gap="sm" aria-busy="true" aria-label="Loading identity risk">
+            {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
+          </VStack>
+        )}
+      </Section>
     </VStack>
   );
 }
@@ -128,7 +151,7 @@ href={`/dashboard/findings/${encodeURIComponent(r.id)}`}>
         {data.accountsAssessed < data.accountsTotal && `Identities were checked in ${data.accountsAssessed} of ${data.accountsTotal} accounts. `}
         {data.asOf && <>Check results are from each account&apos;s latest completed scan; the oldest was <DateTime value={data.asOf} variant="relative" />. </>}
         {data.excepted > 0 && `${data.excepted} more with an approved exception ${data.excepted === 1 ? "is" : "are"} not listed. `}
-        This comes from configuration checks; it does not work out each identity&apos;s effective permissions.
+        This part comes from configuration checks. What each identity can really do is in the list above.
       </p>
       {data.total === 0 ? (
         <EmptyState variant="bordered" title={empty.title} description={empty.description} />

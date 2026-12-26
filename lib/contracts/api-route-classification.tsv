@@ -79,6 +79,9 @@
 /api/auth/users	GET=ADMIN	POST=ADMIN
 /api/auth/users/x	GET=ADMIN	POST=ADMIN
 /api/aws/ai-assets	GET=roles(10)	POST=roles(10)
+/api/aws/attack-paths	GET=roles(10)	POST=roles(10)
+/api/aws/identities	GET=roles(10)	POST=roles(10)
+/api/aws/security-graph	GET=roles(10)	POST=roles(10)
 /api/cloud-accounts	GET=roles(10)	POST=roles(10)
 /api/cloud/resources	GET=roles(10)	POST=roles(10)
 /api/cloud/scan	GET=roles(7)	POST=roles(7)

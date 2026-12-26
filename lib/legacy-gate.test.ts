@@ -61,6 +61,11 @@ test("the bare /dashboard/evidence URL lands on the live evidence screen, not th
   assert.equal(legacyDecision("/dashboard/evidencex").kind, "unavailable");
 });
 
+test("the old attack graph address lands on the live attack paths screen", () => {
+  assert.deepEqual(legacyDecision("/dashboard/attack-graph"), { kind: "redirect", to: "/dashboard/attack-paths" });
+  for (const p of ["/dashboard/attack-paths", "/dashboard/security-graph"]) assert.equal(legacyDecision(p).kind, "allow", p);
+});
+
 test("product pages and the front door pass", () => {
   for (const r of ["/dashboard", "/dashboard/overview", "/dashboard/controls/c-1", "/dashboard/findings/f1", "/dashboard/reports/evidence", "/dashboard/account/security", "/dashboard/admin/users", "/dashboard/alert-deliveries", "/dashboard/beta-unavailable"]) {
     assert.equal(legacyDecision(r).kind, "allow", r);
