@@ -89,6 +89,7 @@ export const PRODUCT_PREFIXES: readonly string[] = [
   "/dashboard/reports",
   "/dashboard/audit-trail",
   "/dashboard/assets",
+  "/dashboard/ai-assets",
   "/dashboard/identity-risk",
   "/dashboard/cloud-accounts",
   "/dashboard/operations",

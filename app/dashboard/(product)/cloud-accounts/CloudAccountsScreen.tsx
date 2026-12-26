@@ -24,6 +24,7 @@ import { QueryBoundary } from "../admin/QueryBoundary";
 import { disconnectAccount, describeAssessment,
   runAssessment, testConnection } from "@/lib/api/cloud-onboarding";
 import { ConnectAccountPanel } from "./ConnectAccountPanel";
+import { OrganizationPanel } from "./OrganizationPanel";
 
 /**
  * Cloud accounts — what Tricognita can read, and what it cannot.
@@ -149,6 +150,8 @@ function AccountRow({
             </p>
           </VStack>
         )}
+
+        {mayManage && account.provider === "AWS" && <OrganizationPanel credentialId={account.id} onChanged={onChanged} />}
 
         {(mayManage || mayVerify) && (
           <VStack gap="xs">

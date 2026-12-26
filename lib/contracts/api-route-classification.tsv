@@ -78,6 +78,7 @@
 /api/auth/sso/start	GET=public	POST=public
 /api/auth/users	GET=ADMIN	POST=ADMIN
 /api/auth/users/x	GET=ADMIN	POST=ADMIN
+/api/aws/ai-assets	GET=roles(10)	POST=roles(10)
 /api/cloud-accounts	GET=roles(10)	POST=roles(10)
 /api/cloud/resources	GET=roles(10)	POST=roles(10)
 /api/cloud/scan	GET=roles(7)	POST=roles(7)
@@ -91,6 +92,7 @@
 /api/controls/x/verify	GET=roles(10)	POST=roles(10)
 /api/credentials	GET=roles(7)	POST=ADMIN
 /api/credentials/aws/external-id	GET=roles(7)	POST=ADMIN
+/api/credentials/aws/organization/x	GET=ADMIN	POST=ADMIN
 /api/credentials/test	GET=roles(7)	POST=roles(7)
 /api/credentials/test/x	GET=roles(7)	POST=roles(7)
 /api/custom-roles	GET=ADMIN	POST=ADMIN

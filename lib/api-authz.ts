@@ -60,6 +60,7 @@ export const ADMIN_API = [
   "/api/sso/config",                // the organisation's identity provider settings
   "/api/sso/links",                 // forgetting a user's identity provider link
   "/api/scim",                      // provisioning tokens and group to role mapping
+  "/api/credentials/aws/organization", // member accounts, and connecting them
   "/api/aria/config/settings",
   "/api/aria/config/healing-mode",
   "/api/admin/feedback",  // cross-tenant feedback inbox (per-handler also checks)
@@ -182,6 +183,7 @@ export const AUDITOR_API = [
   "/api/reports",        // list and download: the exportReports roster; generating is a MUTATION_POLICY entry
   "/api/drift",          // drift read back from the retained results
   "/api/cloud/resources",
+  "/api/aws/ai-assets",
   "/api/cloud/graph",
   "/api/cloud/attack-paths",
   "/api/cloud/ciem",
