@@ -20,7 +20,10 @@ export type NotAssessedReason =
   | "NO_PERMISSION"
   | "PROVIDER_ERROR"
   | "NOT_APPLICABLE"
-  | "NO_RESOURCES";
+  | "NO_RESOURCES"
+  | "MANUAL"
+  | "MUTED"
+  | "UNSUPPORTED";
 
 export type VerificationState = "PENDING" | "VERIFYING" | "VERIFIED" | "FAILED";
 
@@ -195,6 +198,9 @@ export const NOT_ASSESSED_REASON: Record<NotAssessedReason, string> = {
   PROVIDER_ERROR: "The cloud provider returned an error",
   NOT_APPLICABLE: "Not applicable to your connected cloud",
   NO_RESOURCES: "Checked: your connected account has no resources of this type, so there is nothing to assess",
+  MANUAL: "This needs a check by a person",
+  MUTED: "This check is muted for your account",
+  UNSUPPORTED: "The last scan did not include a check for this control",
 };
 
 export const VERIFICATION_STATE: Record<VerificationState, StatusPresentation> = {

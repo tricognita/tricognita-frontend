@@ -169,3 +169,10 @@ test("a cloud account is never given a plausible-looking account number", () => 
   const missing = toCloudAccount({ id: "a", alias: "x", provider: "aws" } as never);
   assert.equal(canStartScan(missing.connection), false, "a missing connection is not scannable");
 });
+
+test("every reason the API can send has its own words, never a provider error it did not report", () => {
+  // The reasons of api/controls (NotAssessedReason).
+  for (const reason of ["NEVER_RUN", "NO_PERMISSION", "PROVIDER_ERROR", "NOT_APPLICABLE", "NO_RESOURCES", "MANUAL", "MUTED", "UNSUPPORTED"]) {
+    assert.equal(toControl(controlDTO({ status: "NOT_ASSESSED", notAssessedReason: reason })).notAssessedReason, reason);
+  }
+});
