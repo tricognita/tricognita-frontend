@@ -150,6 +150,7 @@ function expectUser(status: number, data: Record<string, unknown> | null, ok: nu
 
 export async function listUsers(): Promise<User[]> {
   const { status, data } = await call("GET", "users");
+  if (status === 403) throw new Error(errCode(data));
   if (status !== 200) throw new IdentityUnavailableError(`list ${status}`);
   return ((data?.users ?? []) as GoUserRecord[]).map(toUser);
 }
@@ -216,11 +217,12 @@ export async function changePassword(
   email: string,
   currentPw: string,
   nextPw: string,
-): Promise<"ok" | "wrong_password" | "not_found"> {
-  const { status } = await call("POST", "user/password", { mode: "change", email, current: currentPw, next: nextPw });
+): Promise<"ok" | "wrong_password" | "not_found" | "sso_required"> {
+  const { status, data } = await call("POST", "user/password", { mode: "change", email, current: currentPw, next: nextPw });
   if (status === 200) return "ok";
   if (status === 401) return "wrong_password";
   if (status === 404) return "not_found";
+  if (status === 409 && errCode(data) === "sso_required") return "sso_required";
   throw new IdentityUnavailableError(`password change ${status}`);
 }
 

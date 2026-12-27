@@ -11,7 +11,7 @@
  * real HTTP route end-to-end — login, session cookie, /api/auth/me — never a
  * mocked copy of the handler.
  */
-import { readFileSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import { createHmac } from "crypto";
 
 const BASE = process.env.TEST_BASE_URL || "http://localhost:3100";
@@ -40,7 +40,7 @@ function parseSetCookie(setCookieHeader: string | null, name: string): string | 
   return null;
 }
 
-async function loginAndGetSessionCookie(email: string, password: string): Promise<string | null> {
+async function loginAndGetSessionCookie(email: string, password: string, mfaCode?: string): Promise<string | null> {
   const res = await fetch(`${BASE}/api/auth/login`, {
     method: "POST",
     // middleware's CSRF guard requires a matching Origin on state-changing
@@ -48,7 +48,7 @@ async function loginAndGetSessionCookie(email: string, password: string): Promis
     // automatically; a plain fetch() from a script does not, so it's set
     // explicitly here (CSRF_DEV_ORIGINS must list this origin).
     headers: { "Content-Type": "application/json", Origin: BASE },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, ...(mfaCode ? { mfaCode } : {}) }),
   });
   if (res.status !== 200) return null;
   return parseSetCookie(res.headers.get("set-cookie"), "trico_session");
@@ -84,6 +84,7 @@ function signTestSession(email: string, role: string, tenantId: string, expOffse
     tenantId,
     exp: now + expOffsetSeconds,
     iat: now,
+    sat: now,
     jti: "test-" + now + "-" + Math.random().toString(36).slice(2),
     uat: "none",
   };
@@ -107,7 +108,9 @@ async function main() {
 
   for (const u of users) {
     const pw = readFileSync(`${scratch}/${u.pwFile}`, "utf8").trim();
-    const cookie = await loginAndGetSessionCookie(u.email, pw);
+    // A user with an authenticator also has a current code next to the password file.
+    const codeFile = `${scratch}/${u.email}.code`;
+    const cookie = await loginAndGetSessionCookie(u.email, pw, existsSync(codeFile) ? readFileSync(codeFile, "utf8").trim() : undefined);
     check(`${u.label}: login succeeds`, cookie !== null);
     if (!cookie) continue;
 
@@ -130,7 +133,7 @@ async function main() {
     );
     const { status, body } = await meWithCookie(cookie);
     check("unknown identity: /api/auth/me returns 401", status === 401, `got ${status}`);
-    check("unknown identity: authenticated=false", body?.authenticated === false);
+    check("unknown identity: authenticated=false", body?.authenticated === false, `got ${JSON.stringify(body)}`);
   }
 
   // Expired session: valid signature, but exp is in the past. This (and the

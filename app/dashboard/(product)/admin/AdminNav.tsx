@@ -9,6 +9,9 @@ const BASE = "/dashboard/admin";
 
 const TABS: Array<TabItem & { capability: Capability }> = [
   { id: `${BASE}/users`, label: "Users", href: `${BASE}/users`, capability: "manageUsers" },
+  { id: `${BASE}/access-reviews`, label: "Access reviews", href: `${BASE}/access-reviews`, capability: "manageUsers" },
+  { id: `${BASE}/custom-roles`, label: "Custom roles", href: `${BASE}/custom-roles`, capability: "manageUsers" },
+  { id: `${BASE}/custom-frameworks`, label: "Custom frameworks", href: `${BASE}/custom-frameworks`, capability: "viewControls" },
   { id: `${BASE}/alert-routes`, label: "Alert routes", href: `${BASE}/alert-routes`, capability: "manageAlertRoutes" },
   { id: `${BASE}/api-keys`, label: "API keys", href: `${BASE}/api-keys`, capability: "manageApiKeys" },
   { id: `${BASE}/settings`, label: "Settings", href: `${BASE}/settings`, capability: "manageSettings" },

@@ -29,6 +29,7 @@ import {
   VStack,
 } from "@/lib/ui";
 import { fetcher, jsonFetch } from "@/lib/swr-fetcher";
+import { fetchLegacyFindings, LEGACY_FINDINGS_KEY, openAt, type LegacyFindingsResponse } from "@/lib/api/legacy-findings";
 import { useSession } from "@/lib/use-session";
 import { canDo } from "@/lib/rbac";
 import { PageRestrictedGuard } from "../components/PageRestrictedGuard";
@@ -47,19 +48,7 @@ interface IncidentsResponse {
   resolved: IncidentLite[];
 }
 
-interface FindingLite {
-  id: string;
-  rule_id: string;
-  resource_id: string;
-  severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
-  status: "OPEN" | "RESOLVED" | "SUPPRESSED";
-  title: string;
-  risk_score: number;
-  created_at: string;
-}
-interface FindingsResponse {
-  findings: FindingLite[];
-}
+// Findings come from the canonical findings API (current_findings) through lib/api/legacy-findings.
 
 interface QuotaSnap {
   current: number;
@@ -118,9 +107,9 @@ function SocView() {
     fetcher,
     { refreshInterval: 15_000, revalidateOnFocus: true },
   );
-  const { data: findingsResp } = useSWR<FindingsResponse>(
-    "/api/findings",
-    fetcher,
+  const { data: findingsResp, error: findingsError } = useSWR<LegacyFindingsResponse>(
+    LEGACY_FINDINGS_KEY,
+    () => fetchLegacyFindings(),
     { refreshInterval: 30_000 },
   );
   const { data: ops, mutate: mutateOps } = useSWR<OpsSnap>(
@@ -137,12 +126,8 @@ function SocView() {
   const activeIncidents = (incidentsResp?.active ?? []).filter(
     (i) => i.state !== "resolved",
   );
-  const criticalFindings = (findingsResp?.findings ?? [])
-    .filter((f) => f.status === "OPEN" && f.severity === "CRITICAL")
-    .slice(0, 8);
-  const highFindings = (findingsResp?.findings ?? []).filter(
-    (f) => f.status === "OPEN" && f.severity === "HIGH",
-  );
+  const criticalFindings = openAt(findingsResp?.findings ?? [], "CRITICAL").slice(0, 8);
+  const highFindings = openAt(findingsResp?.findings ?? [], "HIGH");
 
   const platformHealthy = ops?.backend.reachable ?? true;
 
@@ -376,7 +361,14 @@ function SocView() {
               </Link>
             }
           />
-          {!findingsResp && <Skeleton variant="text" lines={3} />}
+          {!findingsResp && !findingsError && <Skeleton variant="text" lines={3} />}
+          {!findingsResp && findingsError && (
+            <EmptyState
+              variant="compact"
+              title="Findings could not be loaded"
+              description="The findings API did not answer, so nothing is shown here rather than a guess. Retrying automatically."
+            />
+          )}
           {findingsResp && criticalFindings.length === 0 && (
             <EmptyState
               icon={<ShieldCheck size={20} className="text-[var(--matcha-300)]" />}
@@ -404,7 +396,7 @@ function SocView() {
                     </div>
                     <HStack gap="xs" align="center">
                       <Badge intent="danger" variant="subtle" size="xs" mono>
-                        {f.risk_score}
+                        {f.rule_id}
                       </Badge>
                       <ArrowRight size={11} className="text-[var(--stone-500)]" />
                     </HStack>
@@ -493,6 +485,7 @@ function SocView() {
       {/* Empty state when literally nothing to triage */}
       {canSeeIncidents &&
         activeIncidents.length === 0 &&
+        !!findingsResp &&
         criticalFindings.length === 0 && (
           <Card variant="elevated" density="comfortable">
             <EmptyState

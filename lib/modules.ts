@@ -50,11 +50,29 @@ export const MODULE_ROUTES: ReadonlyArray<readonly [string, ModuleId]> = [
   ["/api/verification-runs", "Assurance"],
   ["/api/evidence", "Assurance"],
   ["/api/findings", "Findings"],
+  ["/api/cloud/ciem", "Findings"],
+  ["/api/aws/security-graph", "Findings"],
+  ["/api/aws/attack-paths", "Findings"],
+  ["/api/aws/identities", "Findings"],
+  ["/api/cloud/attack-paths", "Attack Graph"],
+  ["/api/cloud/graph", "Attack Graph"],
+  ["/api/cloud/cwpp", "Findings"],
+  ["/api/cloud/kspm", "Findings"],
+  ["/api/cloud/dspm", "Findings"],
+  ["/api/cloud/vulnerabilities", "Findings"],
+  ["/api/cloud/package-vulnerabilities", "Findings"],
+  ["/api/cloud/containers", "Findings"],
+  ["/api/cloud/threats", "Findings"],
+  ["/api/threats", "Findings"],
+  ["/api/cloud/cdr", "Findings"],
+  ["/api/cloud/cnapp", "Findings"],
+  ["/api/cloud/problems", "Findings"],
   ["/api/remediation", "Findings"],
   ["/api/remediate", "Findings"],
   ["/api/approvals", "Findings"],
   ["/api/drift", "Services"],
   ["/api/iac", "Services"],
+  ["/api/code", "Findings"],
   ["/api/k8s", "Services"],
   ["/api/dspm", "Services"],
   ["/api/threatintel", "Threat Intel"],
@@ -68,6 +86,8 @@ export const MODULE_ROUTES: ReadonlyArray<readonly [string, ModuleId]> = [
 
 /** The module governing `pathname`, or null when the path is not module-gated. Prefixes match on a path-segment boundary. */
 export function routeModule(pathname: string): ModuleId | null {
+  // Writing one's own audit record (sign-in, password change) is not reading the log. Same exemption in api/modules.go.
+  if (pathname === "/api/audit/client-event") return null;
   let best = 0;
   let mod: ModuleId | null = null;
   for (const [prefix, m] of MODULE_ROUTES) {

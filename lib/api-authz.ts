@@ -30,6 +30,11 @@ export const PUBLIC_API = [
   // the Redis store (rotation / replay detection), account re-read from Go. The cookie is path-scoped and
   // SameSite=Strict, and the Origin allow-list still runs first (CSRF).
   "/api/auth/refresh",
+  // Single sign-on: these create the session, so there is none yet. The handlers rate-limit by address; callback and
+  // mfa require the browser binding cookie set by start. The Origin allow-list still runs first for the POSTs.
+  "/api/auth/sso/start",
+  "/api/auth/sso/callback",
+  "/api/auth/sso/mfa",
   "/api/marketing/contact",
   "/api/contact",
   "/api/healthz",
@@ -37,6 +42,9 @@ export const PUBLIC_API = [
   // Company OS lead pull (contract lead-pull v1). No session of any kind: the handler verifies the HMAC in
   // X-CompanyOS-Auth (pull secret, 300 s window, constant-time) and answers 401 otherwise. Read-only GET.
   "/api/integrations/company-os/leads",
+  // Deliveries from GitHub. No session of any kind: the credential is the signature of the body, which the Go API
+  // verifies over the exact bytes before it reads them.
+  "/api/integrations/github/webhook",
   // Read/scan API key automation surface (/api/v1/*). No browser session cookie at edge; the proxy and Go API
   // validate X-API-Key / Authorization: Bearer tck_... and enforce tenant/scope/rate limits fail-closed.
   "/api/v1",
@@ -50,6 +58,13 @@ export const PUBLIC_API = [
 export const ADMIN_API = [
   "/api/scan",
   "/api/auth/users",
+  "/api/api-keys/policy",
+  "/api/access-reviews",            // who still has access: decisions remove users
+  "/api/custom-roles",              // what a custom role allows and who holds it
+  "/api/sso/config",                // the organisation's identity provider settings
+  "/api/sso/links",                 // forgetting a user's identity provider link
+  "/api/scim",                      // provisioning tokens and group to role mapping
+  "/api/credentials/aws/organization", // member accounts, and connecting them
   "/api/aria/config/settings",
   "/api/aria/config/healing-mode",
   "/api/admin/feedback",  // cross-tenant feedback inbox (per-handler also checks)
@@ -103,6 +118,7 @@ export const SECOPS_API = [
   "/api/aria/finops",
   "/api/aria/ai-security",
   "/api/cloud/scan",
+  "/api/cloud/cdr/events",
   "/api/dspm/assets",
   "/api/iac/scan",
   "/api/threatintel/lookup",
@@ -168,11 +184,36 @@ export const AUDIT_TRAIL_ROLES: Role[] = ["ADMIN", "SECOPS", "SOC_LEAD", "DEVSEC
 // API paths requiring ADMIN, SECOPS, or AUDITOR (read-only compliance).
 export const AUDITOR_API = [
   "/api/findings",
+  "/api/ownership-rules",
   "/api/reports",        // list and download: the exportReports roster; generating is a MUTATION_POLICY entry
   "/api/drift",          // drift read back from the retained results
   "/api/cloud/resources",
+  "/api/aws/ai-assets",
+  "/api/aws/security-graph",
+  "/api/aws/attack-paths",
+  "/api/aws/identities",
+  "/api/cloud/graph",
+  "/api/cloud/attack-paths",
+  "/api/cloud/ciem",
+  "/api/cloud/cwpp",
+  "/api/cloud/kspm",
+  "/api/k8s/coverage",
+  "/api/k8s/clusters",
+  "/api/cloud/dspm",
+  "/api/cloud/vulnerabilities",
+  "/api/cloud/threats",
+  "/api/threats",
+  "/api/cloud/cdr",
+  "/api/cloud/cnapp/summary",
+  "/api/cloud/engine-coverage",
+  "/api/cloud/problems",
+  "/api/cloud/inventory",
+  "/api/cloud/package-vulnerabilities",
+  "/api/cloud/containers",
   "/api/compliance/score",
   "/api/compliance/controls",
+  "/api/compliance/custom-frameworks",
+  "/api/compliance/evidence-package",
   "/api/assurance/control-posture",
   "/api/assurance/ledger",
   "/api/assurance/verify",
@@ -184,6 +225,8 @@ export const AUDITOR_API = [
   "/api/controls",
   "/api/verification-runs",
   "/api/cloud-accounts",
+  // Risk exceptions (ADR-002). Reading is the viewControls roster; writing is MUTATION_POLICY below.
+  "/api/exceptions",
   // Evidence (Phase 4E). AUDITOR_API is the right list for it twice over: the
   // roster grants viewEvidence to the same roles as viewControls, and reading a
   // chain of custody is an auditor's action.
@@ -193,6 +236,8 @@ export const AUDITOR_API = [
   // MUTATION_POLICY entry (ADMIN, SECOPS).
   "/api/scans",
   "/api/engines",
+  // Code security: read with findings; submitting code is a MUTATION_POLICY entry.
+  "/api/code",
 ];
 
 // API paths accessible to ANY authenticated role. These are self-service
@@ -208,6 +253,7 @@ export const AUTHENTICATED_API = [
   "/api/auth/mfa",
   "/api/auth/password",
   "/api/auth/reset-password",
+  "/api/sessions", // where one is signed in: the Go API answers with, and ends, only the caller's own sessions
   // telemetry / platform sinks
   "/api/audit/client-event",
   "/api/telemetry",
@@ -254,9 +300,43 @@ export const MUTATION_POLICY: Array<{ prefix: string; roles: Role[] }> = [
   // 2026-11-15 staging acceptance: a SECOPS POST /api/credentials reached the handler (400) instead of a 403.
   { prefix: "/api/credentials/test", roles: ["ADMIN", "SECOPS", "SOC_LEAD", "DEVSECOPS", "RED_TEAMER", "FINOPS_ANALYST", "CLOUD_ENGINEER"] },
   { prefix: "/api/credentials", roles: ["ADMIN"] },
+  // Remediation governance (ADR-003): manageRemediationPolicy and operateKillSwitch in rbac.ts, the same roles the Go
+  // API enforces. Rollback (/api/remediation/{id}/rollback) has its id before the verb, so like approve and execute it
+  // is narrowed to approveRemediation in the BFF route.
+  { prefix: "/api/remediation/policies", roles: ["ADMIN"] },
+  { prefix: "/api/remediation/kill-switch", roles: ["ADMIN", "SECOPS"] },
   // Starting or cancelling an extended scan (scan:write) is ADMIN or SECOPS. Reading stays with the read policy.
   { prefix: "/api/scans", roles: ["ADMIN", "SECOPS"] },
+  // Connecting GitHub, the merge policy and letting a pull request through. Before "/api/code": the first match counts.
+  { prefix: "/api/code/github", roles: ["ADMIN"] },
+  // Licence rules: ADMIN + MFA in Go. Before "/api/code": the first match counts.
+  { prefix: "/api/code/license-policy", roles: ["ADMIN"] },
+  // Submitting code to be checked is the viewIaC roster (rbac.ts).
+  { prefix: "/api/code", roles: ["ADMIN", "SECOPS", "SOC_LEAD", "DEVSECOPS"] },
+  // Recording, approving and revoking an accepted risk is the manageExceptions roster (rbac.ts); the Go API
+  // enforces the same three roles and also refuses self-approval.
+  { prefix: "/api/exceptions", roles: ["ADMIN", "SECOPS", "SOC_LEAD"] },
+  { prefix: "/api/compliance/custom-frameworks", roles: ["ADMIN"] },
 ];
+
+// Who approved and ran a fix: the roles that decide a fix plus AUDITOR, read only. Equals
+// viewRemediationEvidence in rbac.ts. The id comes before the verb, so this one is a pattern, not a prefix.
+const REMEDIATION_EVIDENCE_API = /^\/api\/remediation\/[^/?]+\/evidence(\?|$)/;
+export const REMEDIATION_EVIDENCE_ROLES: Role[] = ["ADMIN", "SECOPS", "SOC_LEAD", "AUDITOR"];
+
+// Assigning a finding is the manageExceptions roster, as is listing who can be assigned. The id comes before the verb.
+const FINDING_ASSIGNEES_API = /^\/api\/findings\/assignees(\/|\?|$)/;
+const FINDING_OWNERSHIP_API = /^\/api\/findings\/[^/?]+\/ownership(\/|\?|$)/;
+const FINDING_ASSIGNER_ROLES: Role[] = ["ADMIN", "SECOPS", "SOC_LEAD"];
+// The rules that say who owns which resources are read with findings and changed by the same roster.
+const OWNERSHIP_RULES_API = "/api/ownership-rules";
+// The deadline policy is read with findings and set by ADMIN.
+const FINDING_SLA_POLICY_API = "/api/findings/sla-policy";
+// Threat detections are read with findings; a status is changed by those who may assign a finding, the retention by ADMIN (Go also asks for MFA).
+const THREAT_DETECTIONS_API = "/api/threats/detections";
+const THREAT_SETTINGS_API = "/api/threats/settings";
+// Finding AI explanation settings are read with findings and changed by ADMIN (Go also asks for MFA).
+const FINDING_AI_SETTINGS_API = "/api/findings/ai-settings";
 
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
 const isSafeMethod = (method: string) => SAFE_METHODS.has(method.toUpperCase());
@@ -284,6 +364,7 @@ export const DESIGNER_API: Array<{ prefix: string; methods: string[] }> = [
   { prefix: "/api/assurance",           methods: ["GET"] },
   { prefix: "/api/compliance",          methods: ["GET"] },
   { prefix: "/api/cloud-accounts",      methods: ["GET"] },
+  { prefix: "/api/exceptions",          methods: ["GET"] },
 ];
 
 const matches = (path: string, prefix: string) => path === prefix || path.startsWith(prefix + "/") || path.startsWith(prefix + "?");
@@ -309,9 +390,17 @@ const covers = (path: string, entry: string) =>
 export function apiRequiredRoles(path: string, method = "GET"): Role[] | "any" | "public" | "deny" {
   if (isDisabledApi(path)) return "deny"; // not released: no role, however privileged, may call it
   if (PUBLIC_API.some(p => covers(path, p)))   return "public";
+  if (FINDING_ASSIGNEES_API.test(path) || (!isSafeMethod(method) && FINDING_OWNERSHIP_API.test(path))) return FINDING_ASSIGNER_ROLES;
+  if (!isSafeMethod(method) && covers(path, OWNERSHIP_RULES_API)) return FINDING_ASSIGNER_ROLES;
+  if (!isSafeMethod(method) && covers(path, FINDING_SLA_POLICY_API)) return ["ADMIN"];
+  if (!isSafeMethod(method) && covers(path, THREAT_DETECTIONS_API)) return FINDING_ASSIGNER_ROLES;
+  if (!isSafeMethod(method) && covers(path, THREAT_SETTINGS_API)) return ["ADMIN"];
+  if (!isSafeMethod(method) && covers(path, FINDING_AI_SETTINGS_API)) return ["ADMIN"];
   if (!isSafeMethod(method)) {
     const guarded = MUTATION_POLICY.find(m => covers(path, m.prefix));
     if (guarded) return guarded.roles;
+  } else if (REMEDIATION_EVIDENCE_API.test(path)) {
+    return REMEDIATION_EVIDENCE_ROLES;
   }
   if (ADMIN_API.some(p => covers(path, p)))    return ["ADMIN"];
   if (ADMIN_SECOPS_API.some(p => covers(path, p))) return ["ADMIN", "SECOPS"];
@@ -362,6 +451,9 @@ export function roleMayCallApi(role: string | null | undefined, path: string, me
   if (required === "public") return true;
   if (!role || required === "deny") return false;
   if (role === "DESIGNER") {
+    if (required === FINDING_ASSIGNER_ROLES) return false; // beneath /api/findings, but not a product read
+  if (covers(path, "/api/compliance/evidence-package") || covers(path, "/api/compliance/custom-frameworks")) return false; // never granted to DESIGNER
+    if (covers(path, FINDING_AI_SETTINGS_API)) return false; // settings are not a finding read
     const m = method.toUpperCase();
     return DESIGNER_API.some(d => matches(path, d.prefix) && d.methods.includes(m));
   }

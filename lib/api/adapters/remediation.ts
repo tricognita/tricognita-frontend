@@ -1,4 +1,4 @@
-import type { Remediation, RemediationState, RemediationVerdict } from "@/lib/domain";
+import type { ApprovalProgress, Remediation, RemediationState, RemediationVerdict } from "@/lib/domain";
 import type { RemediationActionDTO, RemediationDTO } from "@/lib/api/dto/remediation";
 
 /**
@@ -18,6 +18,7 @@ const STATE: Record<string, RemediationState> = {
   FAILED: "FAILED",
   REJECTED: "REJECTED",
   EXPIRED: "EXPIRED",
+  ROLLED_BACK: "ROLLED_BACK",
 };
 
 const VERDICT: Record<string, RemediationVerdict> = {
@@ -27,6 +28,7 @@ const VERDICT: Record<string, RemediationVerdict> = {
   UNVERIFIED: "UNVERIFIED",
   FAILED: "FAILED",
   REJECTED: "REJECTED",
+  ROLLED_BACK: "ROLLED_BACK",
 };
 
 function toState(raw: string | undefined): RemediationState {
@@ -40,8 +42,19 @@ function toVerdict(raw: string | undefined): RemediationVerdict {
   return (raw && VERDICT[raw]) || "UNVERIFIED";
 }
 
+/** The server's count, only when it sent both numbers. */
+export function toApprovalProgress(body: unknown): ApprovalProgress | undefined {
+  const b = (body ?? {}) as { approvals?: unknown; approvalsRequired?: unknown };
+  return typeof b.approvals === "number" && typeof b.approvalsRequired === "number"
+    ? { have: b.approvals, need: b.approvalsRequired }
+    : undefined;
+}
+
 export function toRemediation(dto: RemediationDTO): Remediation {
   return {
+    approvals: toApprovalProgress(dto),
+    canRollback: dto.canRollback,
+    rollbackOf: dto.rollbackOf || undefined,
     id: dto.id,
     controlId: dto.controlId,
     action: dto.action || undefined,

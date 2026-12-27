@@ -25,24 +25,13 @@ export const dynamic = "force-dynamic";
  *     failure does not block the user flow, but it is no longer hidden.
  */
 
+// Identity, access, credential and remediation events are absent on purpose: the server that performs them records
+// them. Accepted from a browser, they would let a user put an approval or role change that never happened in the log.
 const ALLOWED_EVENT_TYPES = new Set<string>([
-  "auth.login",
   "auth.logout",
-  "auth.password_changed",
-  "auth.mfa_enabled",
-  "auth.mfa_disabled",
-  "auth.account_deleted",
-  "role.changed",
-  "user.invited",
-  "user.removed",
-  "credentials.connected",
-  "credentials.removed",
   "scan.triggered",
   "scan.completed",
   "scan.failed",
-  "remediation.approved",
-  "remediation.rejected",
-  "remediation.executed",
   "alert.acknowledged",
   "alert.dismissed",
   "finding.suppressed",
@@ -85,11 +74,11 @@ export const POST = authedRoute(async ({ ctx, session, token, req }) => {
   // Audit row is keyed off the verified session, never the body. This is the
   // critical defense-in-depth invariant: a browser can suggest the event
   // *shape*, but the BFF determines WHO and WHICH TENANT.
+  // The Go handler reads `type`, `resource` and `metadata` only; it takes actor and tenant from the verified token.
+  // Privileged types are written fail-closed there (503 audit_unavailable when the record cannot be saved), which
+  // this route reports as the 502 below: the event was not recorded.
   const auditRow = {
-    actor_email: session.email,
-    tenant_id: session.tenantId,
-    actor_role: session.role,
-    action: body.type,
+    type: body.type,
     resource: body.resource ?? "",
     metadata: {
       ...(body.metadata ?? {}),

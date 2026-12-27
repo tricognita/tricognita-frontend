@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { verifySession, verifyRefreshToken, sessionCookieName, refreshCookieName } from "@/lib/auth";
+import { recordServerAuditEvent } from "@/lib/server-audit";
 import { findByEmail, deleteUser, sanitize } from "@/lib/users";
 import { revokeJti, deleteRefreshToken } from "@/lib/token-store";
 import { clearedAuthCookieValues } from "@/lib/session-clear";
@@ -34,6 +35,9 @@ export async function DELETE(): Promise<Response> {
     return Response.json({ error: "user_not_found" }, { status: 404, headers: NO_STORE });
   }
 
+  // Deleting one's own account reduces authority: recorded best-effort, never blocked by an audit outage. Before the
+  // write, because the deactivation voids this session and its token would then be refused.
+  await recordServerAuditEvent(session, "auth.account_deleted");
   let deleted: boolean;
   try {
     deleted = await deleteUser(user.id, session.email);
@@ -55,7 +59,7 @@ export async function DELETE(): Promise<Response> {
     return Response.json({ error: "user_not_found" }, { status: 404, headers: NO_STORE });
   }
 
-  // Audit: Go records identity.user.updated with this actor inside the same write. A BFF audit call here would
+  // Audit: Go also records identity.user.updated with this actor inside the same write. A BFF audit call here would
   // be refused (the deactivation just voided this session's sat), so none is attempted.
 
   let revoked = true;

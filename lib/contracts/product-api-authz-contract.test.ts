@@ -28,6 +28,19 @@ const READ_ROUTES: Array<{ path: string; capability: Capability }> = [
   { path: "/api/verification-runs", capability: "viewControls" },
   { path: "/api/cloud-accounts", capability: "viewControls" },
   { path: "/api/evidence", capability: "viewEvidence" },
+  { path: "/api/threats/detections", capability: "viewFindings" },
+  { path: "/api/threats/settings", capability: "viewFindings" },
+  { path: "/api/findings/ai-settings", capability: "viewFindings" },
+  { path: "/api/findings/11111111-1111-4111-8111-111111111111/ticket", capability: "viewFindings" },
+  { path: "/api/cloud/engine-coverage", capability: "viewFindings" },
+  { path: "/api/cloud/problems", capability: "viewFindings" },
+  { path: "/api/k8s/clusters", capability: "viewFindings" },
+  { path: "/api/code/rule-parity", capability: "viewFindings" },
+  { path: "/api/cloud/package-vulnerabilities/11111111-1111-4111-8111-111111111111/fix", capability: "viewFindings" },
+  { path: "/api/k8s/coverage", capability: "viewFindings" },
+  { path: "/api/code/license-policy", capability: "viewFindings" },
+  { path: "/api/compliance/custom-frameworks", capability: "viewControls" },
+  { path: "/api/compliance/evidence-package", capability: "viewEvidence" },
 ];
 
 function sorted(roles: readonly Role[]): Role[] {

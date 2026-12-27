@@ -35,6 +35,7 @@ import {
 import { useSession } from "@/lib/use-session";
 import { canDo } from "@/lib/rbac";
 import { fetcher } from "@/lib/swr-fetcher";
+import { fetchLegacyFindings, LEGACY_FINDINGS_KEY, type LegacyFindingsResponse } from "@/lib/api/legacy-findings";
 import { PageRestrictedGuard } from "../components/PageRestrictedGuard";
 
 interface IncidentLite {
@@ -51,19 +52,7 @@ interface IncidentsResponse {
   resolved: IncidentLite[];
 }
 
-interface FindingLite {
-  id: string;
-  rule_id: string;
-  resource_id: string;
-  severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
-  status: "OPEN" | "RESOLVED" | "SUPPRESSED";
-  title: string;
-  risk_score: number;
-  created_at: string;
-}
-interface FindingsResponse {
-  findings: FindingLite[];
-}
+// Findings come from the canonical findings API (current_findings) through lib/api/legacy-findings.
 
 /**
  * Unified analyst work queue.
@@ -132,9 +121,9 @@ function QueueView() {
     fetcher,
     { refreshInterval: 30_000 },
   );
-  const { data: findingsResp, isLoading: findLoading } = useSWR<FindingsResponse>(
-    "/api/findings",
-    fetcher,
+  const { data: findingsResp, isLoading: findLoading, error: findingsError } = useSWR<LegacyFindingsResponse>(
+    LEGACY_FINDINGS_KEY,
+    () => fetchLegacyFindings(),
     { refreshInterval: 60_000 },
   );
 
@@ -193,7 +182,8 @@ function QueueView() {
           context: f.resource_id,
           severity_intent: SEV_INTENT[f.severity] ?? "neutral",
           severity_label: f.severity,
-          priority: (SEV_PRIORITY[f.severity] ?? 30) + Math.min(20, f.risk_score / 5),
+          // no risk score in the canonical model: newer findings of the same severity rank slightly lower than older ones
+          priority: (SEV_PRIORITY[f.severity] ?? 30) + Math.min(20, ageHrs / 24),
           status: f.status,
           assigned: null, // findings have no assignment today
           age_hours: ageHrs,
@@ -339,7 +329,15 @@ function QueueView() {
             <Skeleton variant="text" lines={4} />
           </div>
         )}
-        {!isLoading && filtered.length === 0 && (
+        {!isLoading && findingsError && !findingsResp && (
+          <div className="p-4">
+            <EmptyState
+              title="Findings could not be loaded"
+              description="The findings API did not answer, so the queue below may be missing findings. Retrying automatically."
+            />
+          </div>
+        )}
+        {!isLoading && filtered.length === 0 && !(findingsError && !findingsResp) && (
           <div className="p-4">
             <EmptyState
               icon={<Inbox size={20} className="text-[var(--matcha-300)]" />}

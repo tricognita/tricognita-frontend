@@ -50,6 +50,9 @@ export const fixtureSource: DataSource = {
   getVerificationRuns: () => resolve(FIXTURE_RUNS),
   getDriftEvents: () => resolve(FIXTURE_DRIFT),
   getExceptions: () => resolve(FIXTURE_EXCEPTIONS),
+  createException: () => Promise.reject(new NotImplementedError("recording an exception")),
+  approveException: () => Promise.reject(new NotImplementedError("approving an exception")),
+  revokeException: () => Promise.reject(new NotImplementedError("revoking an exception")),
   getRemediations: () => resolve(FIXTURE_REMEDIATIONS),
   // Offers and mutations have no fixture form. A fixture can show what a fix
   // WOULD look like; it cannot tell you whether one is switched on for your
@@ -57,6 +60,8 @@ export const fixtureSource: DataSource = {
   getRemediationOffers: () => Promise.reject(new NotImplementedError("remediation actions")),
   requestRemediation: () => Promise.reject(new NotImplementedError("requesting a fix")),
   approveRemediation: () => Promise.reject(new NotImplementedError("approving a fix")),
+  requestRemediationRollback: () => Promise.reject(new NotImplementedError("requesting a rollback")),
+  getRemediationEvidence: () => Promise.reject(new NotImplementedError("the evidence trail")),
   rejectRemediation: () => Promise.reject(new NotImplementedError("rejecting a fix")),
   executeRemediation: () => Promise.reject(new NotImplementedError("applying a fix")),
   verifyControl: () => Promise.reject(new NotImplementedError("verifying a control")),

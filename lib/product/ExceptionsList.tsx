@@ -2,8 +2,15 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Badge, Card, DateTime, EmptyState, HStack, VStack } from "@/lib/ui";
-import { daysUntil, type Control, type Exception, type Resource } from "@/lib/domain";
+import { Badge, Button, Card, DateTime, EmptyState, HStack, VStack } from "@/lib/ui";
+import { daysUntil, mayApproveException, mayRevokeException, type Control, type Exception, type Resource } from "@/lib/domain";
+
+const STATE_LABEL: Record<Exception["state"], string> = {
+  PENDING: "Awaiting approval",
+  ACTIVE: "Active",
+  EXPIRED: "Expired",
+  REVOKED: "Revoked",
+};
 
 /**
  * ExceptionsList — risk the customer decided to accept, with an expiry.
@@ -18,12 +25,25 @@ export function ExceptionsList({
   resources,
   emptyTitle = "No exceptions",
   emptyDescription = "No control is currently covered by an accepted risk.",
+  viewerEmail = null,
+  canManage = false,
+  busyId = null,
+  onApprove,
+  onRevoke,
 }: {
   exceptions: Exception[];
   controls: Control[];
   resources: Resource[];
   emptyTitle?: string;
   emptyDescription?: string;
+  /** The signed-in user; the requester is never offered Approve on their own exception. */
+  viewerEmail?: string | null;
+  /** manageExceptions. Without it no action is shown. */
+  canManage?: boolean;
+  /** The exception an action is in flight for. */
+  busyId?: string | null;
+  onApprove?: (e: Exception) => void;
+  onRevoke?: (e: Exception) => void;
 }) {
   const [now, setNow] = React.useState<number | null>(null);
   React.useEffect(() => setNow(Date.now()), []);
@@ -32,6 +52,8 @@ export function ExceptionsList({
     return <EmptyState variant="bordered" title={emptyTitle} description={emptyDescription} />;
   }
 
+  const approvable = (e: Exception) => Boolean(onApprove) && mayApproveException(e, viewerEmail, canManage);
+  const revocable = (e: Exception) => Boolean(onRevoke) && mayRevokeException(e, canManage);
   const controlById = new Map(controls.map((c) => [c.id, c]));
   const resourceById = new Map(resources.map((r) => [r.id, r]));
 
@@ -53,8 +75,8 @@ export function ExceptionsList({
                     {control?.name ?? e.controlId}
                   </Link>
                   <HStack gap="xs" align="center">
-                    <Badge intent={e.state === "ACTIVE" ? "neutral" : "neutral"} variant="outline" size="xs">
-                      ◈ {e.state === "ACTIVE" ? "Active" : e.state === "EXPIRED" ? "Expired" : "Revoked"}
+                    <Badge intent={e.state === "PENDING" ? "warning" : "neutral"} variant="outline" size="xs">
+                      ◈ {STATE_LABEL[e.state]}
                     </Badge>
                     {expiringSoon && (
                       <Badge intent="warning" size="xs">
@@ -68,8 +90,13 @@ export function ExceptionsList({
 
                 <dl className="grid gap-2 sm:grid-cols-3 text-[var(--text-xs)]">
                   <div>
-                    <dt className="text-[10px] uppercase tracking-wide text-[var(--fg-subtle)]">Accepted by</dt>
-                    <dd className="text-[var(--fg)]">{e.owner}</dd>
+                    <dt className="text-[10px] uppercase tracking-wide text-[var(--fg-subtle)]">
+                      {e.state === "PENDING" ? "Requested by" : "Accepted by"}
+                    </dt>
+                    <dd className="text-[var(--fg)]">
+                      {e.state === "PENDING" ? (e.requestedBy ?? e.owner) : e.owner}
+                      {e.approvedBy ? <span className="text-[var(--fg-muted)]">, approved by {e.approvedBy}</span> : null}
+                    </dd>
                   </div>
                   <div>
                     <dt className="text-[10px] uppercase tracking-wide text-[var(--fg-subtle)]">Applies to</dt>
@@ -86,6 +113,21 @@ export function ExceptionsList({
                     </dd>
                   </div>
                 </dl>
+
+                {(approvable(e) || revocable(e)) && (
+                  <HStack gap="sm" justify="end">
+                    {approvable(e) && (
+                      <Button variant="primary" size="sm" disabled={busyId !== null} loading={busyId === e.id} onClick={() => onApprove?.(e)}>
+                        Approve
+                      </Button>
+                    )}
+                    {revocable(e) && (
+                      <Button variant="secondary" size="sm" disabled={busyId !== null} onClick={() => onRevoke?.(e)}>
+                        Revoke
+                      </Button>
+                    )}
+                  </HStack>
+                )}
               </VStack>
             </Card>
           </li>

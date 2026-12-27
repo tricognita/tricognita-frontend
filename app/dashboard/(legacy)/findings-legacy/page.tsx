@@ -27,43 +27,19 @@ import {
   type BadgeIntent,
   type FilterChipIntent,
 } from "@/lib/ui";
-import { fetcher, statusOf } from "@/lib/swr-fetcher";
+import { statusOf } from "@/lib/swr-fetcher";
 import { isDemoMode } from "@/lib/demo-mode";
+import { fetchLegacyFindings, LEGACY_FINDINGS_KEY, type LegacyFinding, type LegacyFindingsResponse } from "@/lib/api/legacy-findings";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-interface Finding {
-  id: string;
-  rule_id: string;
-  resource_id: string;
-  resource_type: string;
-  severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
-  status: "OPEN" | "RESOLVED" | "SUPPRESSED";
-  title: string;
-  description: string;
-  remediation: string;
-  frameworks: string[];
-  mitre: string[];
-  risk_score: number;
-  created_at: string;
-}
-
-interface FindingsResponse {
-  findings: Finding[];
-  summary: {
-    total: number;
-    critical: number;
-    high: number;
-    medium: number;
-    low: number;
-    open: number;
-    resolved: number;
-  };
-}
+// Persisted findings from the canonical findings API (current_findings), via lib/api/legacy-findings.
+type Finding = LegacyFinding;
+type FindingsResponse = LegacyFindingsResponse;
 
 type SevFilter = "ALL" | "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
 type StatFilter = "ALL" | "OPEN" | "RESOLVED" | "SUPPRESSED";
-type SortKey = "risk_score" | "created_at";
+type SortKey = "severity" | "created_at";
 
 // ── Intent mappings ───────────────────────────────────────────────────────────
 
@@ -118,7 +94,7 @@ export default function FindingsPage() {
   const [sevFilter, setSevFilter] = useState<SevFilter>(initialSev);
   const [statFilter, setStatFilter] = useState<StatFilter>(initialStat);
   const [expanded, setExpanded] = useState<string | null>(focusId);
-  const [sortBy, setSortBy] = useState<SortKey>("risk_score");
+  const [sortBy, setSortBy] = useState<SortKey>("severity");
 
   // Honor cross-route deep links (e.g. AlertFeed → /findings?focus=FND-…).
   // When the focused id is in SUPPRESSED or RESOLVED status, widen the
@@ -132,14 +108,14 @@ export default function FindingsPage() {
   }, [focusId]);
 
   const { data, isLoading, error } = useSWR<FindingsResponse>(
-    isDemoMode() ? null : "/api/findings",
-    fetcher,
+    isDemoMode() ? null : LEGACY_FINDINGS_KEY,
+    () => fetchLegacyFindings(),
     { revalidateOnFocus: false, shouldRetryOnError: false },
   );
 
   // Failure state: an API error shows an explicit error, never synthetic data.
   const loadFailed = Boolean(error) && !data;
-  const effectiveFindings = data?.findings ?? [];
+  const effectiveFindings = useMemo(() => data?.findings ?? [], [data]);
   const effectiveSummary = data?.summary;
 
 
@@ -148,8 +124,8 @@ export default function FindingsPage() {
       .filter((f) => sevFilter === "ALL" || f.severity === sevFilter)
       .filter((f) => statFilter === "ALL" || f.status === statFilter)
       .sort((a, b) =>
-        sortBy === "risk_score"
-          ? b.risk_score - a.risk_score
+        sortBy === "severity"
+          ? a.severity_rank - b.severity_rank || new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
           : new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
       );
   }, [effectiveFindings, sevFilter, statFilter, sortBy]);
@@ -167,7 +143,7 @@ export default function FindingsPage() {
   } else if (loadFailed) {
     statusMeta = <StatusDot intent="danger" size="sm" label="Findings unavailable" />;
   } else if (data) {
-    statusMeta = <StatusDot intent="success" size="sm" label={`${data.findings.length} findings · live`} />;
+    statusMeta = <StatusDot intent="success" size="sm" label={`${data.findings.length} findings · live${data.truncated ? " · first rows only" : ""}`} />;
   }
 
   // ── KPI summary row ───────────────────────────────────────────────────────
@@ -185,7 +161,7 @@ export default function FindingsPage() {
     <PageShell
       eyebrow="Posture · Findings"
       title="Security Findings"
-      description="Cloud posture findings across all scanned resources, ranked by ARIA risk score."
+      description="Cloud posture findings from your latest scans, ranked by severity."
       meta={statusMeta}
       density="tight"
     >
@@ -225,9 +201,9 @@ export default function FindingsPage() {
         </FilterBar>
 
         <FilterBar label="Sort">
-          {(["risk_score", "created_at"] as const).map((s) => (
+          {(["severity", "created_at"] as const).map((s) => (
             <FilterChip key={s} active={sortBy === s} onClick={() => setSortBy(s)}>
-              {s === "risk_score" ? "Risk score" : "Newest"}
+              {s === "severity" ? "Severity" : "Newest"}
             </FilterChip>
           ))}
         </FilterBar>
@@ -241,7 +217,7 @@ export default function FindingsPage() {
             <TH className="hidden sm:table-cell">Type</TH>
             <TH>Severity</TH>
             <TH className="hidden md:table-cell">Status</TH>
-            <TH className="hidden lg:table-cell">Risk</TH>
+            <TH className="hidden lg:table-cell">First seen</TH>
             <TH className="hidden lg:table-cell">Age</TH>
             <TH align="right" width="w-10">{/* expand toggle */}</TH>
           </TR>
@@ -323,25 +299,8 @@ export default function FindingsPage() {
                         {f.status}
                       </Badge>
                     </TD>
-                    <TD className="hidden lg:table-cell">
-                      <HStack gap="sm" align="center">
-                        <div
-                          className="h-1.5 w-14 rounded-full overflow-hidden"
-                          style={{ background: "var(--moss-hi)" }}
-                          aria-label={`Risk score ${f.risk_score} of 100`}
-                        >
-                          <div
-                            className="h-full rounded-full bg-[var(--matcha-300)]"
-                            style={{
-                              width: `${Math.min(100, Math.max(0, f.risk_score))}%`,
-                              opacity: 0.65 + f.risk_score / 320,
-                            }}
-                          />
-                        </div>
-                        <span className="text-[var(--stone-400)] tabular-nums text-[11px]">
-                          {f.risk_score}
-                        </span>
-                      </HStack>
+                    <TD className="hidden lg:table-cell text-[var(--stone-400)] tabular-nums text-[11px]">
+                      {new Date(f.created_at).toISOString().slice(0, 10)}
                     </TD>
                     <TD className="hidden lg:table-cell text-[var(--stone-500)]">
                       {relTime(f.created_at)}

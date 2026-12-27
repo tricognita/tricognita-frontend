@@ -27,6 +27,12 @@ test("every page under app/dashboard/(legacy) is classified: allowed, redirected
   assert.deepEqual(unclassified, [], "classify new legacy routes in lib/legacy-gate.ts");
 });
 
+test("every product page on disk is served", () => {
+  const routes = pages("app/dashboard/(product)").map((r) => `/dashboard${r.replace(/\[[^\]]+\]/g, "x1")}`);
+  assert.ok(routes.length > 40, "walk found the product tree");
+  assert.deepEqual(routes.filter((r) => legacyDecision(r).kind !== "allow"), [], "add new product pages to PRODUCT_PREFIXES");
+});
+
 test("the allow-list is exactly the platform operator consoles", () => {
   assert.deepEqual([...LEGACY_ALLOWED].sort(), [...PLATFORM_ONLY_PAGES].sort());
 });
@@ -61,10 +67,24 @@ test("the bare /dashboard/evidence URL lands on the live evidence screen, not th
   assert.equal(legacyDecision("/dashboard/evidencex").kind, "unavailable");
 });
 
+test("the old attack graph address lands on the live attack paths screen", () => {
+  assert.deepEqual(legacyDecision("/dashboard/attack-graph"), { kind: "redirect", to: "/dashboard/attack-paths" });
+  for (const p of ["/dashboard/attack-paths", "/dashboard/security-graph"]) assert.equal(legacyDecision(p).kind, "allow", p);
+});
+
 test("product pages and the front door pass", () => {
-  for (const r of ["/dashboard", "/dashboard/overview", "/dashboard/controls/c-1", "/dashboard/findings/f1", "/dashboard/reports/evidence", "/dashboard/account/security", "/dashboard/admin/users", "/dashboard/alert-deliveries", "/dashboard/beta-unavailable"]) {
+  for (const r of ["/dashboard", "/dashboard/overview", "/dashboard/controls/c-1", "/dashboard/findings/f1", "/dashboard/reports/evidence", "/dashboard/account/security", "/dashboard/admin/users", "/dashboard/alert-deliveries", "/dashboard/assets/changes", "/dashboard/ownership", "/dashboard/vulnerabilities", "/dashboard/containers", "/dashboard/beta-unavailable", "/dashboard/code-security"]) {
     assert.equal(legacyDecision(r).kind, "allow", r);
   }
+});
+
+test("pages that replaced a legacy one are served, and the old address leads there", () => {
+  for (const r of ["/dashboard/data-security", "/dashboard/kubernetes", "/dashboard/threats", "/dashboard/coverage", "/dashboard/account/plan"]) assert.equal(legacyDecision(r).kind, "allow", r);
+  assert.deepEqual(legacyDecision("/dashboard/dspm"), { kind: "redirect", to: "/dashboard/data-security" });
+  assert.deepEqual(legacyDecision("/dashboard/k8s"), { kind: "redirect", to: "/dashboard/kubernetes" });
+  assert.deepEqual(legacyDecision("/dashboard/plan"), { kind: "redirect", to: "/dashboard/account/plan" });
+  // Different things: a lookup of outside addresses and an operator's queue are not the threats page.
+  for (const r of ["/dashboard/threat-intel", "/dashboard/soc"]) assert.equal(legacyDecision(r).kind, "unavailable", r);
 });
 
 test("the demo opt-in never works in a production build", () => {

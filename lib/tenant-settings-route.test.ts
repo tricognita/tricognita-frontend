@@ -58,7 +58,10 @@ mock.module("@/lib/jit-token", {
 });
 
 const realFetch = globalThis.fetch;
+const realIdentitySource = process.env.IDENTITY_SOURCE;
 afterEach(() => {
+  if (realIdentitySource === undefined) delete process.env.IDENTITY_SOURCE;
+  else process.env.IDENTITY_SOURCE = realIdentitySource;
   globalThis.fetch = realFetch;
   state.session = null;
   state.mintedFor = [];
@@ -145,6 +148,7 @@ test("GET/POST/PATCH /api/tenant/settings: unauthenticated -> 401; SECOPS & VIEW
 // ── 3. Customer vs platform tenant isolation & header forwarding ─────────────
 
 test("customer ADMIN and platform ADMIN are strictly isolated to session.tenantId", async () => {
+  process.env.IDENTITY_SOURCE = "postgres";
   const { GET, POST, PATCH } = await import("../app/api/tenant/settings/route");
   const seen: Array<{ url: string; method: string; headers: Headers; body?: string }> = [];
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -288,4 +292,25 @@ test("apiSource.getOrganisation reads plan/status from /api/usage and require_mf
   assert.ok(calledPaths.includes("/api/tenant/settings"));
   assert.ok(calledPaths.includes("/api/usage"));
   assert.ok(!calledPaths.includes("/api/organizations"));
+});
+
+test("the MFA mandate cannot be switched on where sign-in does not announce it, on either route; switching it off still works", async () => {
+  delete process.env.IDENTITY_SOURCE;
+  const sent: string[] = [];
+  globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+    sent.push(String(init?.body));
+    return Response.json({ ok: true });
+  }) as typeof fetch;
+  const settings = await import("../app/api/tenant/settings/route");
+  const organizations = await import("../app/api/organizations/route");
+  const call = (h: (r: Request) => Promise<Response>, method: string, on: boolean) =>
+    h(new Request("http://localhost/api/x", { method, body: JSON.stringify({ require_mfa: on }) }));
+  state.session = makeSession("ADMIN");
+  for (const [h, method] of [[settings.POST, "POST"], [settings.PATCH, "PATCH"], [organizations.PATCH, "PATCH"]] as const) {
+    const on = await call(h, method, true);
+    assert.equal(on.status, 409);
+    assert.equal((await on.json()).error, "mfa_mandate_unavailable");
+    assert.equal((await call(h, method, false)).status, 200);
+  }
+  assert.deepEqual(sent, Array(3).fill(JSON.stringify({ require_mfa: false })));
 });

@@ -294,3 +294,13 @@ test("fetchResources: logout during a 429 wait rejects with AbortError, never Pa
   await flush(); await flush(); resetRetryGate();
   await out;
 });
+
+test("a reply that is retried is cancelled, even one that never ends, so its request does not stay open in the browser", async () => {
+  let cancelled = false;
+  const first = new Response(new ReadableStream({ cancel() { cancelled = true; } }), { status: 503, headers: { "Retry-After": "1" } });
+  const replies = [first, new Response("{}", { status: 200 })];
+  const p = createRetryGate().fetch(async () => replies.shift()!, "GET");
+  for (let i = 0; i < 20; i++) { await Promise.resolve(); await new Promise((r) => setImmediate(r)); mock.timers.tick(1_000); }
+  assert.equal((await p).status, 200);
+  assert.equal(cancelled, true);
+});

@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { mutate } from "swr";
-import { AuthorizingState, Badge, Button, Card, ConfirmDangerous, ErrorState, Section, Skeleton, VStack } from "@/lib/ui";
+import { AuthorizingState, Badge, Button, Card, ConfirmDangerous, ErrorState, PageHeader, Section, Skeleton, VStack } from "@/lib/ui";
 import { useSession } from "@/lib/use-session";
 import { RecoveryCodes } from "./RecoveryCodes";
+import { Sessions } from "./Sessions";
 import { normalizeOtpInput, isSubmittableCode } from "@/lib/otp-input";
 import {
   beginMfa,
@@ -121,152 +122,147 @@ export function SecurityScreen() {
 
   return (
     <VStack gap="lg">
-      <Section
-        eyebrow="Account"
-        title="Account security"
-        description={email ? `Signed in as ${email}.` : undefined}
-        spacing="sm"
-      >
-        <Card>
-          <VStack gap="md">
-            <div className="flex items-center gap-2">
-              <h2 className="text-[var(--text-sm)] font-medium text-[var(--fg)]">Two-step sign-in</h2>
-              {mfaEnabled === null ? (
-                <Skeleton className="h-5 w-16" />
-              ) : (
-                <Badge intent={mfaEnabled ? "success" : "warning"}>{mfaEnabled ? "On" : "Off"}</Badge>
-              )}
-            </div>
-
-            {mfaEnrolRequired && (
-              <p role="status" className="text-[var(--text-sm)] text-[var(--fg)]">
-                Your two-step sign-in was reset. Set it up again now: nothing else is available until you do.
-              </p>
+      <PageHeader title="Account security" description={email ? `Signed in as ${email}.` : undefined} />
+      <Card>
+        <VStack gap="md">
+          <div className="flex items-center gap-2">
+            <h2 className="text-[var(--text-sm)] font-medium text-[var(--fg)]">Two-step sign-in</h2>
+            {mfaEnabled === null ? (
+              <Skeleton className="h-5 w-16" />
+            ) : (
+              <Badge intent={mfaEnabled ? "success" : "warning"}>{mfaEnabled ? "On" : "Off"}</Badge>
             )}
+          </div>
 
-            {error && (
-              <p role="alert" className="text-[var(--text-sm)] text-[var(--danger,#d4574b)]">
-                {error === "bad_format" ? "Enter the 6-digit code from your authenticator app." : MESSAGES[error]}
-              </p>
-            )}
-
-            {justEnabled && (
-              <p role="status" className="text-[var(--text-sm)] text-[var(--fg)]">
-                Two-step sign-in is on. Sign out and sign back in to use it; some administrator actions need a session
-                that was started with a code.
-              </p>
-            )}
-
-            {mfaEnabled === false && !setup && (
-              <>
-                <p className="text-[var(--text-sm)] text-[var(--fg-muted)]">
-                  Add a second step to signing in: a 6-digit code from an authenticator app on your phone.
-                </p>
-                <div>
-                  <Button variant="primary" size="md" onClick={start} disabled={busy}>
-                    {busy ? "Starting…" : "Set up two-step sign-in"}
-                  </Button>
-                </div>
-              </>
-            )}
-
-            {mfaEnabled === false && setup && (
-              <form onSubmit={(e) => submit(e, "confirm")} className="flex flex-col gap-3">
-                <ol className="list-decimal pl-5 text-[var(--text-sm)] text-[var(--fg-muted)] space-y-1">
-                  <li>
-                    Open an authenticator app (Google Authenticator, Microsoft Authenticator or any standard TOTP app),
-                    tap <strong className="text-[var(--fg)]">+</strong> and scan this code.
-                  </li>
-                  <li>Enter the 6-digit code it shows to confirm. Nothing changes until a code is accepted.</li>
-                </ol>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={setup.qr} alt="QR code for your authenticator app" width={180} height={180} className="bg-white p-2 rounded" />
-                <details>
-                  <summary className="cursor-pointer text-[var(--text-xs)] text-[var(--fg-muted)]">Can't scan? Enter the key by hand</summary>
-                  <code className="block mt-1 break-all text-[var(--text-sm)] text-[var(--fg)]">{setup.secret}</code>
-                  <div className="mt-1 flex items-center gap-2">
-                    <Button type="button" variant="ghost" size="sm" onClick={() => void copyKey(setup.secret)}>
-                      Copy key
-                    </Button>
-                    <span aria-live="polite" className="text-[var(--text-xs)] text-[var(--fg-muted)]">
-                      {copied === "copied" ? "Copied." : copied === "failed" ? "Copy is not available here; type the key instead." : ""}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-[var(--text-xs)] text-[var(--fg-muted)]">
-                    In the app choose &ldquo;Enter a setup key&rdquo;, give it a name such as Tricognita, paste this key
-                    and keep the type <strong className="text-[var(--fg)]">Time based</strong>.
-                  </p>
-                </details>
-                <label className="flex flex-col gap-1">
-                  <span className={LABEL}>6-digit code</span>
-                  <input
-                    className={INPUT}
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={7}
-                    value={code}
-                    onChange={(e) => onCodeChange(e.target.value)}
-                    aria-invalid={error === "invalid_code" || error === "bad_format"}
-                  />
-                </label>
-                <div className="flex gap-2">
-                  <Button type="submit" variant="primary" size="md" disabled={busy}>
-                    {busy ? "Checking…" : "Turn on"}
-                  </Button>
-                  <Button type="button" variant="ghost" size="md" onClick={() => { setSetup(null); setError(null); }} disabled={busy}>
-                    Cancel
-                  </Button>
-                </div>
-              </form>
-            )}
-
-            {mfaEnabled === true && (
-              <form onSubmit={(e) => submit(e, "disable")} className="flex flex-col gap-3">
-                <p className="text-[var(--text-sm)] text-[var(--fg-muted)]">
-                  Your account asks for a code at every sign-in. To turn it off, enter a current code.
-                </p>
-                <label className="flex flex-col gap-1">
-                  <span className={LABEL}>Current 6-digit code</span>
-                  <input
-                    className={INPUT}
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={7}
-                    value={code}
-                    onChange={(e) => onCodeChange(e.target.value)}
-                    aria-invalid={error === "invalid_code" || error === "bad_format"}
-                  />
-                </label>
-                <div>
-                  <Button type="submit" variant="ghost" size="md" disabled={busy}>
-                    {busy ? "Checking…" : "Turn off two-step sign-in"}
-                  </Button>
-                </div>
-              </form>
-            )}
-          </VStack>
-        </Card>
-
-        {mfaEnabled === true && !mfaEnrolRequired && <RecoveryCodes />}
-
-        <Card>
-          <VStack gap="sm">
-            <h2 className="text-[var(--text-sm)] font-medium text-[var(--fg)]">About this setting</h2>
-            <p className="text-[var(--text-sm)] text-[var(--fg-muted)]">
-              This protects <strong className="text-[var(--fg)]">your Tricognita account</strong>: the code is asked for
-              when you sign in here. It is not the same as the identity controls under Controls (for example
-              &ldquo;Users have multi-factor authentication&rdquo;), which check the users of a connected cloud account,
-              not yours.
+          {mfaEnrolRequired && (
+            <p role="status" className="text-[var(--text-sm)] text-[var(--fg)]">
+              Your account needs two-step sign-in. Set it up now: nothing else is available until you do.
             </p>
-            <p className="text-[var(--text-sm)] text-[var(--fg-muted)]">
-              Lost your phone? An administrator of your organisation can reset your two-step sign-in from the Users
-              page; you then sign in with your password and set it up again. Administrators cannot reset their own,
-              so keep the &ldquo;enter the key by hand&rdquo; value somewhere safe, such as a password manager.
-            </p>
-          </VStack>
-        </Card>
-      </Section>
+          )}
 
+          {error && (
+            <p role="alert" className="text-[var(--text-sm)] text-[var(--danger,#d4574b)]">
+              {error === "bad_format" ? "Enter the 6-digit code from your authenticator app." : MESSAGES[error]}
+            </p>
+          )}
+
+          {justEnabled && (
+            <p role="status" className="text-[var(--text-sm)] text-[var(--fg)]">
+              Two-step sign-in is on. Sign out and sign back in to use it; some administrator actions need a session
+              that was started with a code.
+            </p>
+          )}
+
+          {mfaEnabled === false && !setup && (
+            <>
+              <p className="text-[var(--text-sm)] text-[var(--fg-muted)]">
+                Add a second step to signing in: a 6-digit code from an authenticator app on your phone.
+              </p>
+              <div>
+                <Button variant="primary" size="md" onClick={start} disabled={busy}>
+                  {busy ? "Starting…" : "Set up two-step sign-in"}
+                </Button>
+              </div>
+            </>
+          )}
+
+          {mfaEnabled === false && setup && (
+            <form onSubmit={(e) => submit(e, "confirm")} className="flex flex-col gap-3">
+              <ol className="list-decimal pl-5 text-[var(--text-sm)] text-[var(--fg-muted)] space-y-1">
+                <li>
+                  Open an authenticator app (Google Authenticator, Microsoft Authenticator or any standard TOTP app),
+                  tap <strong className="text-[var(--fg)]">+</strong> and scan this code.
+                </li>
+                <li>Enter the 6-digit code it shows to confirm. Nothing changes until a code is accepted.</li>
+              </ol>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={setup.qr} alt="QR code for your authenticator app" width={180} height={180} className="bg-white p-2 rounded" />
+              <details>
+                <summary className="cursor-pointer text-[var(--text-xs)] text-[var(--fg-muted)]">Can't scan? Enter the key by hand</summary>
+                <code className="block mt-1 break-all text-[var(--text-sm)] text-[var(--fg)]">{setup.secret}</code>
+                <div className="mt-1 flex items-center gap-2">
+                  <Button type="button" variant="ghost" size="sm" onClick={() => void copyKey(setup.secret)}>
+                    Copy key
+                  </Button>
+                  <span aria-live="polite" className="text-[var(--text-xs)] text-[var(--fg-muted)]">
+                    {copied === "copied" ? "Copied." : copied === "failed" ? "Copy is not available here; type the key instead." : ""}
+                  </span>
+                </div>
+                <p className="mt-1 text-[var(--text-xs)] text-[var(--fg-muted)]">
+                  In the app choose &ldquo;Enter a setup key&rdquo;, give it a name such as Tricognita, paste this key
+                  and keep the type <strong className="text-[var(--fg)]">Time based</strong>.
+                </p>
+              </details>
+              <label className="flex flex-col gap-1">
+                <span className={LABEL}>6-digit code</span>
+                <input
+                  className={INPUT}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={7}
+                  value={code}
+                  onChange={(e) => onCodeChange(e.target.value)}
+                  aria-invalid={error === "invalid_code" || error === "bad_format"}
+                />
+              </label>
+              <div className="flex gap-2">
+                <Button type="submit" variant="primary" size="md" disabled={busy}>
+                  {busy ? "Checking…" : "Turn on"}
+                </Button>
+                <Button type="button" variant="ghost" size="md" onClick={() => { setSetup(null); setError(null); }} disabled={busy}>
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          )}
+
+          {mfaEnabled === true && (
+            <form onSubmit={(e) => submit(e, "disable")} className="flex flex-col gap-3">
+              <p className="text-[var(--text-sm)] text-[var(--fg-muted)]">
+                Your account asks for a code at every sign-in. To turn it off, enter a current code.
+              </p>
+              <label className="flex flex-col gap-1">
+                <span className={LABEL}>Current 6-digit code</span>
+                <input
+                  className={INPUT}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={7}
+                  value={code}
+                  onChange={(e) => onCodeChange(e.target.value)}
+                  aria-invalid={error === "invalid_code" || error === "bad_format"}
+                />
+              </label>
+              <div>
+                <Button type="submit" variant="ghost" size="md" disabled={busy}>
+                  {busy ? "Checking…" : "Turn off two-step sign-in"}
+                </Button>
+              </div>
+            </form>
+          )}
+        </VStack>
+      </Card>
+
+      {mfaEnabled === true && !mfaEnrolRequired && <RecoveryCodes />}
+
+      <Card>
+        <VStack gap="sm">
+          <h2 className="text-[var(--text-sm)] font-medium text-[var(--fg)]">About this setting</h2>
+          <p className="text-[var(--text-sm)] text-[var(--fg-muted)]">
+            This protects <strong className="text-[var(--fg)]">your Tricognita account</strong>: the code is asked for
+            when you sign in here. It is not the same as the identity controls under Controls (for example
+            &ldquo;Users have multi-factor authentication&rdquo;), which check the users of a connected cloud account,
+            not yours.
+          </p>
+          <p className="text-[var(--text-sm)] text-[var(--fg-muted)]">
+            Lost your phone? An administrator of your organisation can reset your two-step sign-in from the Users
+            page; you then sign in with your password and set it up again. Administrators cannot reset their own,
+            so keep the &ldquo;enter the key by hand&rdquo; value somewhere safe, such as a password manager.
+          </p>
+        </VStack>
+      </Card>
+
+      {!mfaEnrolRequired && <Sessions />}
       <PasswordSection />
       <DeactivateAccountSection />
     </VStack>

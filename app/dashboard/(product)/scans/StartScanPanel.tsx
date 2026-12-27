@@ -68,7 +68,7 @@ export function StartScanPanel({ onClose }: { onClose: () => void }) {
         .filter(Boolean);
       const { scanId } = await startScan({
         cloudAccountId: account.id,
-        engine: engine.engine,
+        engine: list.length > 1 ? engine.engine : undefined, // one listed engine is no choice: the server decides
         provider: account.provider,
         services: services.length > 0 ? services : undefined,
       });

@@ -175,6 +175,12 @@ export interface RemediationOutcome {
   message?: string;
 }
 
+/** Distinct approvals on record and required, exactly as the server counted them. */
+export interface ApprovalProgress {
+  have: number;
+  need: number;
+}
+
 export interface Remediation {
   id: string;
   controlId: string;
@@ -194,6 +200,12 @@ export interface Remediation {
   approvedBy?: string;
   approvedAt?: Timestamp;
   approvalExpiresAt?: Timestamp;
+  /** Absent when the server sent no count. Never computed here. */
+  approvals?: ApprovalProgress;
+  /** True only when the server says this applied change can be restored. */
+  canRollback?: boolean;
+  /** The request this one restores. */
+  rollbackOf?: string;
   executedAt?: Timestamp;
   completedAt?: Timestamp;
   /** Plain language: what will change, in the customer's words. */
@@ -244,7 +256,8 @@ export interface AuditEvent {
   occurredAt: Timestamp;
 }
 
-export type ExceptionState = "ACTIVE" | "EXPIRED" | "REVOKED";
+/** PENDING is recorded but not yet approved by a second manager; it excludes nothing until ACTIVE. */
+export type ExceptionState = "PENDING" | "ACTIVE" | "EXPIRED" | "REVOKED";
 
 export interface Exception {
   id: string;
@@ -252,10 +265,14 @@ export interface Exception {
   resourceIds: string[];
   reason: string;
   owner: string;
+  /** Who recorded it. Approval needs a different manager. */
+  requestedBy: string;
   createdAt: Timestamp;
   /** At most 180 days after createdAt. */
   expiresAt: Timestamp;
   state: ExceptionState;
+  approvedBy?: string;
+  approvedAt?: Timestamp;
   revokedBy?: string;
   revokedAt?: Timestamp;
 }

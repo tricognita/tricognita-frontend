@@ -1,3 +1,4 @@
+import type { AlertRouteConfigValue, AlertRouteType } from "@/lib/domain/alert-route-types";
 import { apiGet, apiSend, ApiError } from "./client";
 
 /** Alert routes and users, through the BFF. Nothing here invents a result. */
@@ -11,6 +12,10 @@ export interface AlertRouteRow {
   destination: string;
   enabled: boolean;
   createdAt: string;
+  /** Jira only: true when the API reports a saved assignee map (entries are masked and never returned). */
+  assigneeMapSaved?: boolean;
+  /** ServiceNow only: true when new incidents may be assigned to the owner's e-mail. */
+  assignByEmail?: boolean;
 }
 
 export async function fetchAlertRoutes(): Promise<AlertRouteRow[]> {
@@ -23,18 +28,24 @@ export async function fetchAlertRoutes(): Promise<AlertRouteRow[]> {
     destination: typeof r.destination === "string" && r.destination ? r.destination : "—",
     enabled: r.enabled === true,
     createdAt: String(r.created_at ?? ""),
+    assigneeMapSaved: r.assignee_map_saved === true,
+    assignByEmail: typeof r.assign_by_email === "boolean" ? r.assign_by_email : undefined,
   }));
 }
 
-export const createAlertRoute = (input: { name: string; route_type: "slack" | "webhook"; min_severity: string; config: Record<string, string> }) =>
-  apiSend<{ id: string }>("POST", "/api/alert-routes", "add this alert route", input);
+export const createAlertRoute = (input: {
+  name: string;
+  route_type: AlertRouteType;
+  min_severity: string;
+  config: Record<string, AlertRouteConfigValue>;
+}) => apiSend<{ id: string }>("POST", "/api/alert-routes", "add this alert route", input);
 export const setAlertRouteEnabled = (id: string, enabled: boolean) =>
   apiSend<{ status: string }>("PATCH", `/api/alert-routes/${encodeURIComponent(id)}`, "update this alert route", { enabled });
 export const deleteAlertRoute = (id: string) =>
   apiSend<{ status: string }>("DELETE", `/api/alert-routes/${encodeURIComponent(id)}`, "delete this alert route");
 
-/** API keys. Metadata only: the secret exists in exactly one response, the one that creates the key. */
-export type ApiKeyScope = "scan:read" | "audit:read";
+/** API keys. Metadata only: the secret exists in exactly one response, the one that creates or rotates the key. */
+export type ApiKeyScope = "scan:read" | "audit:read" | "alert:read" | "scan:write";
 
 export interface ApiKeyRow {
   id: string;
@@ -46,6 +57,8 @@ export interface ApiKeyRow {
   createdAt: string;
   lastUsedAt: string | null;
   expiresAt: string | null;
+  /** A new key replaced it; it works until expiresAt. */
+  rotated: boolean;
 }
 
 export async function fetchApiKeys(): Promise<ApiKeyRow[]> {
@@ -59,6 +72,7 @@ export async function fetchApiKeys(): Promise<ApiKeyRow[]> {
     createdAt: String(k.created_at ?? ""),
     lastUsedAt: typeof k.last_used_at === "string" ? k.last_used_at : null,
     expiresAt: typeof k.expires_at === "string" ? k.expires_at : null,
+    rotated: k.rotated === true,
   }));
 }
 
@@ -138,3 +152,19 @@ export const setTemporaryPassword = (userId: string, tempPassword: string) =>
 /** Removes ANOTHER user's authenticator. `confirm` must be that user's email; the server re-checks it. */
 export const resetUserMfa = (userId: string, confirm: string) =>
   apiSend<{ ok: boolean; auditRecorded: boolean }>("POST", "/api/auth/admin-reset-mfa", "remove this user's authenticator", { userId, confirm });
+
+/** Forgets a user's link to the identity provider; they link again at their next single sign-on. */
+export async function resetSsoLink(userId: string): Promise<void> {
+  try {
+    await apiSend<{ ok: boolean }>("DELETE", `/api/sso/links/${encodeURIComponent(userId)}`, "reset this user's single sign-on link");
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.status === 401 || e.status === 403) throw e;
+    throw new ApiError(
+      e.status,
+      e.status === 404
+        ? "Not reset: the user was not found, or single sign-on is not available here."
+        : "The reset could not be confirmed. Try again in a moment.",
+      e.code,
+    );
+  }
+}

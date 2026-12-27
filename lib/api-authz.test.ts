@@ -87,3 +87,96 @@ test("/api/scan: only ADMIN may call it, and only from the platform tenant; cust
   assert.equal(isPlatformOnlyApi("/api/cloud/scan"), false);
   assert.equal(roleMayCallApi("SECOPS", "/api/cloud/scan"), apiRequiredRoles("/api/cloud/scan") === null || (apiRequiredRoles("/api/cloud/scan") as string[]).includes("SECOPS"));
 });
+
+test("W2: scan history is read like findings; only ADMIN and SECOPS may start a scan", () => {
+  assert.equal(roleMayCallApi("VIEWER", "/api/scans", "GET"), true);
+  assert.equal(roleMayCallApi("AUDITOR", "/api/scans/abc", "GET"), true);
+  assert.equal(roleMayCallApi("ADMIN", "/api/scans", "POST"), true);
+  assert.equal(roleMayCallApi("SECOPS", "/api/scans", "POST"), true);
+  for (const r of ["VIEWER", "AUDITOR", "SOC_LEAD", "DEVSECOPS", "CLOUD_ENGINEER", "CLIENT"]) {
+    assert.equal(roleMayCallApi(r, "/api/scans", "POST"), false, `${r} must not start a scan`);
+  }
+});
+
+test("API key policy is ADMIN-only on GET and PUT, rotate is ADMIN-only on POST, and all force fresh liveness", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  for (const role of ["ADMIN", "SECOPS", "AUDITOR", "VIEWER", "CLIENT", "SOC_LEAD", "DEVSECOPS", "CLOUD_ENGINEER", "DESIGNER"]) {
+    assert.equal(roleMayCallApi(role, "/api/api-keys/policy", "GET"), role === "ADMIN", `GET policy ${role}`);
+    assert.equal(roleMayCallApi(role, "/api/api-keys/policy", "PUT"), role === "ADMIN", `PUT policy ${role}`);
+    assert.equal(roleMayCallApi(role, `/api/api-keys/${id}/rotate`, "POST"), role === "ADMIN", `POST rotate ${role}`);
+  }
+  assert.equal(requiresFreshLiveness("/api/api-keys/policy", "GET"), true);
+  assert.equal(requiresFreshLiveness("/api/api-keys/policy", "PUT"), true);
+  assert.equal(requiresFreshLiveness(`/api/api-keys/${id}/rotate`, "POST"), true);
+});
+test("custom frameworks are changed by administrators only; the auditor package follows the evidence right", () => {
+  for (const role of ["SECOPS", "AUDITOR", "VIEWER"]) {
+    assert.equal(roleMayCallApi(role, "/api/compliance/custom-frameworks", "GET"), true, role);
+    assert.equal(roleMayCallApi(role, "/api/compliance/custom-frameworks/x", "PUT"), false, role);
+  }
+  assert.equal(roleMayCallApi("ADMIN", "/api/compliance/custom-frameworks/x", "DELETE"), true);
+  for (const p of ["/api/compliance/custom-frameworks", "/api/compliance/evidence-package"]) assert.equal(roleMayCallApi("DESIGNER", p, "GET"), false, p);
+  assert.equal(roleMayCallApi("AUDITOR", "/api/compliance/evidence-package", "GET"), true);
+});
+
+test("threat detections are read with findings; status changes use assigner roles; retention is ADMIN only", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  assert.equal(roleMayCallApi("VIEWER", "/api/threats/detections", "GET"), true);
+  assert.equal(roleMayCallApi("VIEWER", "/api/threats/settings", "GET"), true);
+  for (const role of ["ADMIN", "SECOPS", "SOC_LEAD"]) assert.equal(roleMayCallApi(role, `/api/threats/detections/${id}`, "PATCH"), true, role);
+  for (const role of ["VIEWER", "AUDITOR", "DEVSECOPS", "CLOUD_ENGINEER", "CLIENT", "DESIGNER"]) {
+    assert.equal(roleMayCallApi(role, `/api/threats/detections/${id}`, "PATCH"), false, role);
+  }
+  assert.equal(roleMayCallApi("ADMIN", "/api/threats/settings", "PUT"), true);
+  for (const role of ["SECOPS", "SOC_LEAD", "VIEWER", "AUDITOR", "DEVSECOPS", "CLOUD_ENGINEER", "CLIENT", "DESIGNER"]) {
+    assert.equal(roleMayCallApi(role, "/api/threats/settings", "PUT"), false, role);
+  }
+  assert.equal(roleMayCallApi("DESIGNER", "/api/threats/detections", "GET"), false);
+  assert.equal(requiresFreshLiveness(`/api/threats/detections/${id}`, "PATCH"), true);
+  assert.equal(requiresFreshLiveness("/api/threats/settings", "PUT"), true);
+});
+
+test("finding AI settings are read with findings and changed by ADMIN; explain requires viewFindings roles", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  assert.equal(roleMayCallApi("VIEWER", "/api/findings/ai-settings", "GET"), true);
+  assert.equal(roleMayCallApi("VIEWER", `/api/findings/${id}/explain`, "POST"), true);
+  assert.equal(roleMayCallApi("ADMIN", "/api/findings/ai-settings", "PUT"), true);
+  for (const role of ["SECOPS", "SOC_LEAD", "VIEWER", "AUDITOR", "DEVSECOPS", "CLOUD_ENGINEER", "CLIENT", "DESIGNER"]) {
+    assert.equal(roleMayCallApi(role, "/api/findings/ai-settings", "PUT"), false, role);
+  }
+  assert.equal(roleMayCallApi("DESIGNER", "/api/findings/ai-settings", "GET"), false);
+  assert.equal(roleMayCallApi("DESIGNER", `/api/findings/${id}/explain`, "POST"), false);
+  assert.equal(requiresFreshLiveness("/api/findings/ai-settings", "PUT"), true);
+  assert.equal(requiresFreshLiveness(`/api/findings/${id}/explain`, "POST"), true);
+});
+
+test("finding tickets inherit finding read permissions", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  assert.deepEqual(apiRequiredRoles(`/api/findings/${id}/ticket`, "GET"), apiRequiredRoles(`/api/findings/${id}`, "GET"));
+  assert.equal(roleMayCallApi("VIEWER", `/api/findings/${id}/ticket`, "GET"), true);
+  assert.equal(roleMayCallApi("DESIGNER", `/api/findings/${id}/ticket`, "GET"), true);
+  assert.equal(roleMayCallApi(null, `/api/findings/${id}/ticket`, "GET"), false);
+});
+
+test("Kubernetes benchmark coverage admits the same roles as /api/cloud/kspm and denies DESIGNER", () => {
+  assert.deepEqual(apiRequiredRoles("/api/k8s/coverage", "GET"), apiRequiredRoles("/api/cloud/kspm", "GET"));
+  for (const role of ["ADMIN", "SECOPS", "AUDITOR", "VIEWER"]) {
+    assert.equal(roleMayCallApi(role, "/api/k8s/coverage", "GET"), true, role);
+  }
+  assert.equal(roleMayCallApi("DESIGNER", "/api/k8s/coverage", "GET"), false);
+  assert.equal(roleMayCallApi(null, "/api/k8s/coverage", "GET"), false);
+  assert.equal(requiresFreshLiveness("/api/k8s/coverage", "GET"), false);
+});
+
+test("Kubernetes running clusters and code rule parity admit read roles and deny DESIGNER", () => {
+  assert.deepEqual(apiRequiredRoles("/api/k8s/clusters", "GET"), apiRequiredRoles("/api/cloud/kspm", "GET"));
+  assert.deepEqual(apiRequiredRoles("/api/code/rule-parity", "GET"), apiRequiredRoles("/api/code/scans", "GET"));
+  for (const p of ["/api/k8s/clusters", "/api/code/rule-parity", "/api/cloud/problems"]) {
+    for (const role of ["ADMIN", "SECOPS", "AUDITOR", "VIEWER"]) {
+      assert.equal(roleMayCallApi(role, p, "GET"), true, `${role} ${p}`);
+    }
+    assert.equal(roleMayCallApi("DESIGNER", p, "GET"), false, p);
+    assert.equal(roleMayCallApi(null, p, "GET"), false, p);
+    assert.equal(requiresFreshLiveness(p, "GET"), false, p);
+  }
+});

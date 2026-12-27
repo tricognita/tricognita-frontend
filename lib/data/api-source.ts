@@ -6,7 +6,10 @@ import {
   approveRemediation as approveRemediationApi,
   rejectRemediation as rejectRemediationApi,
   executeRemediation as executeRemediationApi,
+  requestRemediationRollback as requestRemediationRollbackApi,
+  fetchRemediationEvidence,
 } from "@/lib/api/remediation";
+import { toApprovalProgress } from "@/lib/api/adapters/remediation";
 import type { DataSource } from "./types";
 import { NotImplementedError } from "./types";
 import {
@@ -19,6 +22,7 @@ import {
 } from "@/lib/api/controls";
 import { fetchVerificationRuns } from "@/lib/api/assurance";
 import { fetchFinding, fetchFindings } from "@/lib/api/findings";
+import { approveException, createException, fetchExceptions, revokeException } from "@/lib/api/exceptions";
 import { fetchCloudAccounts } from "@/lib/api/accounts";
 import { apiGet } from "@/lib/api/client";
 import { fetchEvidence } from "@/lib/api/evidence";
@@ -62,7 +66,7 @@ import {
  *                 behind it by digest, not the findings. Connecting Findings
  *                 would mean inventing the join, so it stays unavailable.
  *   drift         WIRED: read back from the retained control results (GET /api/drift).
- *   exceptions    no table, no endpoint.
+ *   exceptions    WIRED: /api/exceptions (ADR-002); create -> PENDING, a different manager approves, revoke.
  *   reports       WIRED: stored, hashed period snapshots (GET/POST /api/reports, migration 037).
  *   alert routes  endpoint exists, not yet adapted.
  *   users         endpoint exists, not yet adapted.
@@ -93,7 +97,10 @@ export const apiSource: DataSource = {
 
   getVerificationRuns: fetchVerificationRuns,
   getDriftEvents: fetchDriftEvents,
-  getExceptions: () => pending("exceptions"),
+  getExceptions: fetchExceptions,
+  createException,
+  approveException,
+  revokeException,
   // WIRED — bounded remediation. The executor is the narrow one; a request
   // names a control, a resource and an allow-listed action, and the backend
   // resolves everything it will act on from this tenant's own assessment
@@ -101,9 +108,11 @@ export const apiSource: DataSource = {
   getRemediations: fetchRemediations,
   getRemediationOffers: fetchRemediationOffers,
   requestRemediation: requestRemediationApi,
-  approveRemediation: async (id: string) => {
-    await approveRemediationApi(id);
+  approveRemediation: async (id: string) => toApprovalProgress(await approveRemediationApi(id)),
+  requestRemediationRollback: async (id: string) => {
+    await requestRemediationRollbackApi(id);
   },
+  getRemediationEvidence: fetchRemediationEvidence,
   rejectRemediation: async (id: string, reason: string) => {
     await rejectRemediationApi(id, reason);
   },

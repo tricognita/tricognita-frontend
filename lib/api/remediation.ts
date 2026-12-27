@@ -1,4 +1,7 @@
-import { apiGet, apiPost } from "@/lib/api/client";
+import { ApiError, apiGet, apiPost, mfaNeeded } from "@/lib/api/client";
+import { canDo } from "@/lib/rbac";
+import type { Role } from "@/lib/auth";
+import type { RemediationEvidenceEventDTO } from "@/lib/api/dto/remediation-governance";
 import type { RemediationActionDTO, RemediationDTO } from "@/lib/api/dto/remediation";
 import {
   toRemediation,
@@ -42,8 +45,69 @@ export async function requestRemediation(input: RemediationRequestInput): Promis
   return apiPost<{ id: string }>("/api/remediation", "request a fix", input);
 }
 
-export async function approveRemediation(id: string): Promise<{ id: string; state: string }> {
-  return apiPost(`/api/remediation/${encodeURIComponent(id)}/approve`, "approve a fix");
+/** A decision whose refusal keeps the server's reason: "you cannot approve your own request" must reach the reader. */
+async function postDecision<T>(path: string, what: string): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: "{}",
+    });
+  } catch (cause) {
+    throw new ApiError(0, `${what} could not be reached: ${String(cause)}`);
+  }
+  const body = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+  if ((res.status === 401 || res.status === 403) && body?.error === "mfa_required") throw new ApiError(res.status, mfaNeeded(what), body.error);
+  if (!res.ok) throw new ApiError(res.status, body?.message ?? body?.error ?? `${what} failed (${res.status})`);
+  if (!body) throw new ApiError(res.status, `${what}: the response could not be read, so the result is unknown`);
+  return body as T;
+}
+
+export async function approveRemediation(
+  id: string,
+): Promise<{ id: string; state: string; approvals?: number; approvalsRequired?: number }> {
+  return postDecision(`/api/remediation/${encodeURIComponent(id)}/approve`, "approve a fix");
+}
+
+/** Asks for a rollback. It creates a NEW request that needs its own approval; nothing is restored by this call. */
+export async function requestRemediationRollback(id: string): Promise<{ id: string }> {
+  return postDecision(`/api/remediation/${encodeURIComponent(id)}/rollback`, "request a rollback");
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const isRemediationId = (id: string): boolean => UUID.test(id);
+
+export type RollbackPlan = { ok: true; path: string } | { ok: false; status: number; error: string };
+
+/** What the BFF does with POST /api/remediation/{id}/rollback: role, then id, then upstream. */
+export function planRemediationRollback(role: string | null | undefined, id: string): RollbackPlan {
+  if (!canDo(role as Role, "approveRemediation")) return { ok: false, status: 403, error: "forbidden" };
+  if (!isRemediationId(id)) return { ok: false, status: 404, error: "not_found" };
+  return { ok: true, path: `/api/remediation/${id}/rollback` };
+}
+
+/** Throws on anything but a list: a failed read must never look like a fix with no evidence. */
+export async function fetchRemediationEvidence(id: string): Promise<RemediationEvidenceEventDTO[]> {
+  const body = await apiGet<{ events?: unknown }>(
+    `/api/remediation/${encodeURIComponent(id)}/evidence`,
+    "the evidence trail",
+  );
+  if (!Array.isArray(body.events)) throw new ApiError(502, "the evidence trail could not be loaded");
+  return body.events as RemediationEvidenceEventDTO[];
+}
+
+export function evidenceTrailView(q: {
+  data?: unknown[];
+  isLoading: boolean;
+  error?: Error;
+  unavailable?: boolean;
+}): "error" | "loading" | "empty" | "events" {
+  if (q.error || q.unavailable) return "error";
+  if (!q.data) return "loading";
+  return q.data.length === 0 ? "empty" : "events";
 }
 
 export async function rejectRemediation(id: string, reason: string): Promise<{ id: string; state: string }> {
@@ -92,4 +156,10 @@ export async function setFixEnabled(action: string, enabled: boolean): Promise<v
   }
   const b = (await res.json().catch(() => null)) as { enabled?: boolean } | null;
   if (b?.enabled !== enabled) throw new Error("The change was not confirmed, so the current state is unknown. Reload to see it.");
+}
+
+/** A rollback answer without the new request's id is not a success that can be shown. */
+export function validateNewRequestId(body: unknown): string | null {
+  const id = (body as { id?: unknown } | null)?.id;
+  return typeof id === "string" && id.trim() !== "" ? null : "missing new request id";
 }

@@ -90,6 +90,19 @@ export async function apiGet<T>(path: string, capability: string, opts: { signal
   return (await res.json()) as T;
 }
 
+/** What to do when a change needs a second factor the session does not have. */
+export const mfaNeeded = (capability: string): string =>
+  `To ${capability}, sign in with your authenticator code. Set it up under Account security if you have none, then sign in again.`;
+
+/** The error for a refused change (401 or 403). */
+async function refusal(res: Response, capability: string): Promise<ApiError> {
+  const body = (await res.json().catch(() => null)) as { error?: unknown; message?: unknown } | null;
+  const code = typeof body?.error === "string" ? body.error : undefined;
+  // These say what to do instead, so the server's words are shown.
+  if ((code === "tenant_suspended" || code === "plan_limit_reached") && typeof body?.message === "string") return new ApiError(res.status, body.message, code);
+  return new ApiError(res.status, code === "mfa_required" ? mfaNeeded(capability) : `not authorised to ${capability}`, code);
+}
+
 /**
  * apiPost is apiGet for the operations that change something.
  *
@@ -117,7 +130,7 @@ export async function apiPost<T>(path: string, capability: string, body?: unknow
     throw new NotImplementedError(capability);
   }
   if (res.status === 401 || res.status === 403) {
-    throw new ApiError(res.status, `not authorised to ${capability}`);
+    throw await refusal(res, capability);
   }
   if (!res.ok) {
     let detail = `${res.status}`;
@@ -145,7 +158,7 @@ export async function apiDelete<T>(path: string, capability: string, body?: unkn
   } catch (cause) {
     throw new ApiError(0, `${capability} could not be reached: ${String(cause)}`);
   }
-  if (res.status === 401 || res.status === 403) throw new ApiError(res.status, `not authorised to ${capability}`);
+  if (res.status === 401 || res.status === 403) throw await refusal(res, capability);
   if (!res.ok) {
     let detail = `${res.status}`;
     try {
@@ -179,24 +192,19 @@ export async function apiSend<T>(
     throw new ApiError(0, `${capability} could not be reached: ${String(cause)}`);
   }
   if (res.status === 401 || res.status === 403) {
-    let code: string | undefined;
-    try {
-      const b = (await res.json()) as { error?: unknown };
-      if (typeof b.error === "string") code = b.error;
-    } catch {
-      // No readable body: the refusal stands without a code.
-    }
-    throw new ApiError(res.status, `not authorised to ${capability}`, code);
+    throw await refusal(res, capability);
   }
   if (!res.ok) {
     let detail = `${res.status}`;
+    let code: string | undefined;
     try {
       const b = (await res.json()) as { error?: string; message?: string };
       detail = b.message ?? b.error ?? detail;
+      code = b.error;
     } catch {
       // A non-JSON error body is still an error.
     }
-    throw new ApiError(res.status, `${capability} failed: ${detail}`);
+    throw new ApiError(res.status, `${capability} failed: ${detail}`, code);
   }
   try {
     return (await res.json()) as T;

@@ -2,6 +2,18 @@ import "server-only";
 import { persistClientAuditEvent, type UpstreamSession } from "@/lib/bff-upstream";
 import { secretOrError } from "@/lib/jit-secret";
 import { getJitToken } from "@/lib/jit-token";
+import { GO_API } from "@/lib/jit-secret";
+import { auditUnavailableResponse, requireAuditEvent } from "@/lib/audit-gate";
+import { refusalResponse } from "@/lib/identity-refusal";
+
+/**
+ * The audit call speaks for the session. A caller that passes only email, tenant and role leaves sat, jti and mfa
+ * undefined: getJitToken then takes all three from the verified session cookie. Never turn an absent mfa into false,
+ * or the Go API refuses the record of every ADMIN and SECOPS action (mfa_required).
+ */
+function auditTokenOptions(session: UpstreamSession) {
+  return { sub: session.email, tenantId: session.tenantId, role: session.role, sat: session.sat, jti: session.jti, mfa: session.mfa };
+}
 
 /**
  * Records an action that happens in the BFF (sign-in, sign-out, password change)
@@ -23,7 +35,7 @@ export async function recordServerAuditEvent(
       console.error(`[server-audit] ${type}: JIT secret not configured; event not recorded`);
       return false;
     }
-    const token = await getJitToken({ sub: session.email, tenantId: session.tenantId, role: session.role as never, sat: session.sat, jti: session.jti, mfa: session.mfa === true });
+    const token = await getJitToken(auditTokenOptions(session));
     const result = await persistClientAuditEvent(
       { type, resource: "session", metadata },
       token,
@@ -35,4 +47,80 @@ export async function recordServerAuditEvent(
     console.error(`[server-audit] ${type}: ${err instanceof Error ? err.message : "failed"}`);
     return false;
   }
+}
+
+/**
+ * Fail-closed counterpart for PRIVILEGED actions (sign-in, password change/reset, user and role administration).
+ * Call it BEFORE the change. Returns null when the Go API confirmed the record (202); otherwise returns the 503
+ * (403 when the organisation is suspended) Response the route must return without performing the change. Use recordServerAuditEvent only for protective
+ * and ordinary events (for example sign-out, which reduces authority).
+ */
+export async function requireServerAuditEvent(
+  session: UpstreamSession,
+  type: string,
+  metadata: Record<string, unknown> = {},
+  requestId = "",
+): Promise<Response | null> {
+  const rid = requestId || `srv-${Date.now().toString(36)}`;
+  const reason = await auditRefusal(session, type, metadata, rid);
+  return reason === null ? null : refusalResponse(reason, rid) ?? auditUnavailableResponse(rid);
+}
+
+/** null when Go confirmed the record, otherwise why not (logged). */
+async function auditRefusal(session: UpstreamSession, type: string, metadata: Record<string, unknown>, rid: string): Promise<string | null> {
+  let reason: string;
+  try {
+    if (secretOrError() instanceof Response) {
+      reason = "JIT secret not configured";
+    } else {
+      const token = await getJitToken(auditTokenOptions(session));
+      const result = await requireAuditEvent({ type, resource: "session", metadata }, token, rid, {
+        fetch: (url, init) => fetch(url, init),
+        goApi: GO_API,
+      });
+      if (result.ok) return null;
+      reason = result.reason;
+    }
+  } catch (err) {
+    reason = err instanceof Error ? err.message : "failed";
+  }
+  console.error(`[server-audit] ${type}: not persisted (${reason})`);
+  return reason;
+}
+
+/**
+ * Audit step for a person's own sign-in or password change. Fail closed like requireServerAuditEvent, with one
+ * exception: a session without a second factor that Go refuses with exactly mfa_required (enrolment pending, privileged
+ * role, or the organisation mandates MFA). Go refuses that session everywhere, so all it can do is enrol; stopping it
+ * here would lock the person out for good. Under Go-owned identity Go has its own record of the sign-in or change.
+ */
+export async function auditOwnCredentialEvent(
+  session: UpstreamSession,
+  type: string,
+  metadata: Record<string, unknown> = {},
+  requestId = "",
+): Promise<Response | null> {
+  const rid = requestId || `srv-${Date.now().toString(36)}`;
+  const reason = await auditRefusal(session, type, metadata, rid);
+  if (reason === null || (reason === "mfa_required" && session.mfa !== true)) return null;
+  return refusalResponse(reason, rid) ?? auditUnavailableResponse(rid);
+}
+
+/**
+ * Audit step for a user-administration change (role, plan, modules, status). Privileged parts are required BEFORE
+ * the change (a non-null return is the 503 the route must return, with nothing changed); authority-reducing parts
+ * (demotion, deactivation) are recorded best-effort and never block.
+ */
+export async function auditUserChange(
+  session: UpstreamSession,
+  audits: Array<{ type: string; privileged: boolean; metadata: Record<string, unknown> }>,
+): Promise<Response | null> {
+  for (const a of audits.filter((x) => x.privileged)) {
+    const refused = await requireServerAuditEvent(session, a.type, a.metadata);
+    if (refused) return refused;
+  }
+  for (const a of audits.filter((x) => !x.privileged)) {
+    await recordServerAuditEvent(session, a.type, a.metadata);
+  }
+  return null;
 }

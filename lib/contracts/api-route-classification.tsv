@@ -1,3 +1,8 @@
+/api/access-reviews	GET=ADMIN	POST=ADMIN
+/api/access-reviews/x	GET=ADMIN	POST=ADMIN
+/api/access-reviews/x/complete	GET=ADMIN	POST=ADMIN
+/api/access-reviews/x/entries/x	GET=ADMIN	POST=ADMIN
+/api/access-reviews/x/export	GET=ADMIN	POST=ADMIN
 /api/admin/commercial	GET=ADMIN	POST=ADMIN	PLATFORM
 /api/admin/demo-reset	GET=ADMIN	POST=ADMIN	PLATFORM
 /api/admin/deployment-verify	GET=ADMIN	POST=ADMIN	PLATFORM
@@ -20,7 +25,9 @@
 /api/alert-routes	GET=any	POST=ADMIN|SECOPS
 /api/alert-routes/x	GET=any	POST=ADMIN|SECOPS
 /api/api-keys	GET=any	POST=ADMIN
+/api/api-keys/policy	GET=ADMIN	POST=ADMIN
 /api/api-keys/x	GET=any	POST=ADMIN
+/api/api-keys/x/rotate	GET=any	POST=ADMIN
 /api/approvals	GET=roles(7)	POST=roles(7)
 /api/aria/actions	GET=roles(7)	POST=roles(7)
 /api/aria/actions/x/approve	GET=roles(7)	POST=roles(7)
@@ -68,12 +75,41 @@
 /api/auth/register	GET=public	POST=public
 /api/auth/reset-password	GET=any	POST=any
 /api/auth/setup-password	GET=public	POST=public
+/api/auth/sso/callback	GET=public	POST=public
+/api/auth/sso/mfa	GET=public	POST=public
+/api/auth/sso/start	GET=public	POST=public
 /api/auth/users	GET=ADMIN	POST=ADMIN
 /api/auth/users/x	GET=ADMIN	POST=ADMIN
+/api/aws/ai-assets	GET=roles(10)	POST=roles(10)
+/api/aws/attack-paths	GET=roles(10)	POST=roles(10)
+/api/aws/identities	GET=roles(10)	POST=roles(10)
+/api/aws/security-graph	GET=roles(10)	POST=roles(10)
 /api/cloud-accounts	GET=roles(10)	POST=roles(10)
 /api/cloud/resources	GET=roles(10)	POST=roles(10)
 /api/cloud/scan	GET=roles(7)	POST=roles(7)
+/api/cloud/x/y	GET=deny	POST=deny
+/api/code/components	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
+/api/code/github	GET=roles(10)	POST=ADMIN
+/api/code/github/connect	GET=roles(10)	POST=ADMIN
+/api/code/github/connect/complete	GET=roles(10)	POST=ADMIN
+/api/code/github/installations/x	GET=roles(10)	POST=ADMIN
+/api/code/github/installations/x/runners	GET=roles(10)	POST=ADMIN
+/api/code/github/policy	GET=roles(10)	POST=ADMIN
+/api/code/github/pull-requests	GET=roles(10)	POST=ADMIN
+/api/code/github/pull-requests/x/override	GET=roles(10)	POST=ADMIN
+/api/code/license-policy	GET=roles(10)	POST=ADMIN
+/api/code/rule-parity	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
+/api/code/sboms	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
+/api/code/sboms/x	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
+/api/code/sboms/x/export	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
+/api/code/sboms/x/licenses	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
+/api/code/scans	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
+/api/code/scans/x	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
+/api/code/scans/x/drift	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
 /api/compliance/controls	GET=roles(10)	POST=roles(10)
+/api/compliance/custom-frameworks	GET=roles(10)	POST=ADMIN
+/api/compliance/custom-frameworks/x	GET=roles(10)	POST=ADMIN
+/api/compliance/evidence-package	GET=roles(10)	POST=roles(10)
 /api/compliance/score	GET=roles(10)	POST=roles(10)
 /api/contact	GET=public	POST=public
 /api/controls	GET=roles(10)	POST=roles(10)
@@ -82,8 +118,13 @@
 /api/controls/x/verify	GET=roles(10)	POST=roles(10)
 /api/credentials	GET=roles(7)	POST=ADMIN
 /api/credentials/aws/external-id	GET=roles(7)	POST=ADMIN
+/api/credentials/aws/organization/x	GET=ADMIN	POST=ADMIN
 /api/credentials/test	GET=roles(7)	POST=roles(7)
 /api/credentials/test/x	GET=roles(7)	POST=roles(7)
+/api/custom-roles	GET=ADMIN	POST=ADMIN
+/api/custom-roles/people/x	GET=ADMIN	POST=ADMIN
+/api/custom-roles/x	GET=ADMIN	POST=ADMIN
+/api/custom-roles/x/retire	GET=ADMIN	POST=ADMIN
 /api/datasets	GET=ADMIN	POST=ADMIN	PLATFORM
 /api/datasets/export	GET=ADMIN	POST=ADMIN	PLATFORM
 /api/drift	GET=roles(10)	POST=roles(10)
@@ -92,27 +133,44 @@
 /api/engines	GET=roles(10)	POST=roles(10)
 /api/evidence	GET=roles(10)	POST=roles(10)
 /api/evidence/record	GET=roles(10)	POST=roles(10)
+/api/exceptions	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD
+/api/exceptions/x	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD
+/api/exceptions/x/approve	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD
 /api/export	GET=any	POST=any	PLATFORM
 /api/feedback	GET=any	POST=any
 /api/findings	GET=roles(10)	POST=roles(10)
+/api/findings/ai-settings	GET=roles(10)	POST=ADMIN
+/api/findings/assignees	GET=ADMIN|SECOPS|SOC_LEAD	POST=ADMIN|SECOPS|SOC_LEAD
 /api/findings/controls	GET=roles(10)	POST=roles(10)
+/api/findings/sla-policy	GET=roles(10)	POST=ADMIN
+/api/findings/x	GET=roles(10)	POST=roles(10)
+/api/findings/x/explain	GET=roles(10)	POST=roles(10)
+/api/findings/x/ownership	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD
+/api/findings/x/ticket	GET=roles(10)	POST=roles(10)
 /api/guard/x/y	GET=deny	POST=deny
 /api/healthz	GET=public	POST=public
 /api/iac/scan	GET=roles(7)	POST=roles(7)
 /api/integrations/company-os/leads	GET=public	POST=public
+/api/integrations/github/webhook	GET=public	POST=public
 /api/k8s/audit	GET=roles(7)	POST=roles(7)
+/api/k8s/clusters	GET=roles(10)	POST=roles(10)
+/api/k8s/coverage	GET=roles(10)	POST=roles(10)
 /api/leads	GET=public	POST=public
 /api/marketing/contact	GET=public	POST=public
 /api/marketing/leads	GET=ADMIN|SECOPS	POST=ADMIN|SECOPS	PLATFORM
 /api/notifications	GET=any	POST=any
 /api/onboarding/status	GET=any	POST=any
 /api/organizations	GET=ADMIN	POST=ADMIN	PLATFORM
+/api/ownership-rules	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD
+/api/ownership-rules/x	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD
 /api/remediate	GET=roles(7)	POST=roles(7)
 /api/remediation	GET=roles(7)	POST=roles(7)
 /api/remediation/actions	GET=roles(7)	POST=ADMIN
 /api/remediation/actions/x	GET=roles(7)	POST=ADMIN
+/api/remediation/kill-switch	GET=roles(7)	POST=ADMIN|SECOPS
 /api/remediation/manual	GET=roles(7)	POST=roles(7)
 /api/remediation/manual/x/x	GET=roles(7)	POST=roles(7)
+/api/remediation/policies	GET=roles(7)	POST=ADMIN
 /api/remediation/x/x	GET=roles(7)	POST=roles(7)
 /api/reports	GET=roles(10)	POST=roles(5)
 /api/reports/x/download	GET=roles(10)	POST=roles(5)
@@ -124,12 +182,23 @@
 /api/scans/x/coverage	GET=roles(10)	POST=ADMIN|SECOPS
 /api/scans/x/export	GET=roles(10)	POST=ADMIN|SECOPS
 /api/scans/x/results	GET=roles(10)	POST=ADMIN|SECOPS
+/api/scim/groups	GET=ADMIN	POST=ADMIN
+/api/scim/groups/x/role	GET=ADMIN	POST=ADMIN
+/api/scim/tokens	GET=ADMIN	POST=ADMIN
+/api/scim/tokens/x	GET=ADMIN	POST=ADMIN
+/api/sessions	GET=any	POST=any
+/api/sessions/x	GET=any	POST=any
+/api/sso/config	GET=ADMIN	POST=ADMIN
+/api/sso/links/x	GET=ADMIN	POST=ADMIN
 /api/system-health	GET=any	POST=any	PLATFORM
 /api/system-health/e2e	GET=any	POST=any	PLATFORM
 /api/telemetry	GET=any	POST=any
 /api/telemetry/client-error	GET=any	POST=any
 /api/tenant/settings	GET=ADMIN	POST=ADMIN
 /api/threatintel/lookup	GET=roles(7)	POST=roles(7)
+/api/threats/detections	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD
+/api/threats/detections/x	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD
+/api/threats/settings	GET=roles(10)	POST=ADMIN
 /api/usage	GET=any	POST=any
 /api/v1/x/y	GET=public	POST=public
 /api/verification-runs	GET=roles(10)	POST=roles(10)

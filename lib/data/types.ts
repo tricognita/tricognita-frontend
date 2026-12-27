@@ -1,5 +1,7 @@
 import type { RemediationOffer } from "@/lib/api/adapters/remediation";
 import type { RemediationRequestInput } from "@/lib/api/remediation";
+import type { RemediationEvidenceEventDTO } from "@/lib/api/dto/remediation-governance";
+import type { ExceptionInput } from "@/lib/api/exceptions";
 import type { VerifyNowResult } from "@/lib/api/controls";
 import type { ManualAppliedInput, ManualProposalInput, ManualVerifyResult } from "@/lib/api/manual-remediation";
 import type { AuditPage } from "@/lib/api/audit";
@@ -15,6 +17,7 @@ import type {
   Exception,
   Finding,
   Remediation,
+  ApprovalProgress,
   Organisation,
   Report,
   Resource,
@@ -49,6 +52,11 @@ export interface DataSource {
   getVerificationRuns(): Promise<VerificationRun[]>;
   getDriftEvents(): Promise<DriftEvent[]>;
   getExceptions(): Promise<Exception[]>;
+  /** Records an exception as PENDING; `idempotencyKey` makes a retried submit a no-op. */
+  createException(input: ExceptionInput, idempotencyKey: string): Promise<Exception>;
+  /** A different manager approves a PENDING exception. */
+  approveException(id: string): Promise<Exception>;
+  revokeException(id: string): Promise<Exception>;
   getRemediations(): Promise<Remediation[]>;
   /** The fixes the product could offer for a control, with their availability. */
   getRemediationOffers(controlId?: string): Promise<RemediationOffer[]>;
@@ -59,7 +67,10 @@ export interface DataSource {
   // customer's cloud, and one that pretended to would be worse than one that
   // admits it cannot.
   requestRemediation(input: RemediationRequestInput): Promise<{ id: string }>;
-  approveRemediation(id: string): Promise<void>;
+  /** Returns the server's approval count while more approvers are needed. */
+  approveRemediation(id: string): Promise<ApprovalProgress | undefined>;
+  requestRemediationRollback(id: string): Promise<void>;
+  getRemediationEvidence(id: string): Promise<RemediationEvidenceEventDTO[]>;
   rejectRemediation(id: string, reason: string): Promise<void>;
   executeRemediation(id: string): Promise<Remediation>;
   /** On-demand re-check of one resource against one control ("Verify now"). */

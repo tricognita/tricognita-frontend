@@ -1,5 +1,5 @@
 import { callUpstream } from "@/lib/bff-upstream";
-import { SCAN_ID, upstreamValidators } from "@/lib/api/scans";
+import { SCAN_ID, shapeScanList, upstreamValidators } from "@/lib/api/scans";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,5 +13,6 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     timeoutMs: 10_000,
     precheck: () => (SCAN_ID.test(id) ? null : Response.json({ error: "invalid_id" }, { status: 400 })),
     validate: upstreamValidators.scan,
+    transform: (b, session) => shapeScanList(b, session.role),
   });
 }

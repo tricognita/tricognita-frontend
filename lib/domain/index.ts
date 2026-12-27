@@ -17,3 +17,4 @@ export * from "./roles";
 export * from "./selectors";
 export * from "./assurance-record";
 export * from "./manual-remediation";
+export * from "./exception-rules";

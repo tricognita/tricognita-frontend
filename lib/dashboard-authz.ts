@@ -33,6 +33,7 @@ export const ROLE_ROUTES: Array<{ prefix: string; allow: Role[] }> = [
   { prefix: "/dashboard/admin/alert-routes",     allow: ["ADMIN", "SECOPS"] },
   // ── Admin-only ────────────────────────────────────────────────────────────
   { prefix: "/dashboard/users",                  allow: ["ADMIN"] },
+  { prefix: "/dashboard/admin/custom-frameworks", allow: ALL_ROLES },
   { prefix: "/dashboard/admin",                  allow: ["ADMIN"] },
   { prefix: "/dashboard/settings",               allow: ["ADMIN", "SECOPS"] },
   // Dataset viewer: backed by the ADMIN-only /api/datasets; shows FinOps terminate records.

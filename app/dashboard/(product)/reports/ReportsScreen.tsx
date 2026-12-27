@@ -7,6 +7,7 @@ import { REPORT_KIND, reportsByPeriod, type Report, type ReportKind } from "@/li
 import { useReports } from "@/lib/data";
 import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
+import { AuditorPackageCard } from "./AuditorPackageCard";
 import { QueryBoundary } from "./QueryBoundary";
 import { ExportAction } from "./ExportAction";
 
@@ -65,25 +66,29 @@ export function ReportsScreen() {
   }
 
   return (
-    <QueryBoundary
-      query={reports}
-      unavailableMessage="Monthly assurance reports, customer review summaries and evidence exports."
-    >
-      {(data) =>
-        data.length === 0 ? (
-          <EmptyState
-            variant="bordered"
-            title="No reports yet"
-            description="The first monthly report is produced after a full calendar month of verification. Evidence is recorded from the first run."
-          />
-        ) : (
-          <VStack gap="lg">
-            {ORDER.map((kind) => (
-              <KindSection key={kind} kind={kind} reports={data} />
-            ))}
-          </VStack>
-        )
-      }
-    </QueryBoundary>
+    <VStack gap="lg">
+      {canDo(role, "viewEvidence") && <AuditorPackageCard />}
+
+      <QueryBoundary
+        query={reports}
+        unavailableMessage="Monthly assurance reports, customer review summaries and evidence exports."
+      >
+        {(data) =>
+          data.length === 0 ? (
+            <EmptyState
+              variant="bordered"
+              title="No reports yet"
+              description="The first monthly report is produced after a full calendar month of verification. Evidence is recorded from the first run."
+            />
+          ) : (
+            <VStack gap="lg">
+              {ORDER.map((kind) => (
+                <KindSection key={kind} kind={kind} reports={data} />
+              ))}
+            </VStack>
+          )
+        }
+      </QueryBoundary>
+    </VStack>
   );
 }

@@ -512,7 +512,7 @@ export async function deleteUser(id: string, actor?: string): Promise<boolean> {
 }
 
 // Self-service password change — verifies the current password then replaces it.
-export async function changePassword(email: string, currentPw: string, nextPw: string): Promise<"ok" | "wrong_password" | "not_found"> {
+export async function changePassword(email: string, currentPw: string, nextPw: string): Promise<"ok" | "wrong_password" | "not_found" | "sso_required"> {
   if (isPostgresIdentity()) return go.changePassword(email, currentPw, nextPw);
   return withLock(async () => {
     const users = await readAll();

@@ -14,15 +14,12 @@
  * api/signing.go's tierScopes).
  *
  * The Go side of this contract lives in Go and can't be imported here, so
- * GO_TIER_SCOPES and ROLE_TIER below are explicit, commented mirrors of
- * api/signing.go's tierScopes and jit-token.ts's (unexported) tierForRole.
- * This is deliberate cross-language pinning, not shared logic: if either
- * source changes, this file and api/authz_matrix_test.go's
- * TestScopeMatrix_EndToEnd must both be updated, and a mismatch here is
- * exactly the signal that they drifted.
+ * both sides read role-contract.json: the API's tests check the same file
+ * against api/signing.go's tierScopes.
  */
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 // getRequiredEnv (pulled in transitively via jit-token -> env) validates the
@@ -74,33 +71,17 @@ async function loadGetJitToken() {
   return jitTokenModule.getJitToken;
 }
 
-// Mirrors api/signing.go's tierScopes.
-const GO_TIER_SCOPES = {
-  AUTO: new Set(["scan:read", "alerts:read", "audit:read"]),
-  OPERATOR: new Set(["scan:read", "scan:execute", "alerts:read", "remediate:execute", "audit:read"]),
-  DUAL_CONTROL: new Set(["scan:read", "scan:execute", "alerts:read", "remediate:execute", "audit:read"]),
-  CISO: new Set(["admin:all"]),
-} as const;
-type GoTier = keyof typeof GO_TIER_SCOPES;
-
-// Mirrors jit-token.ts's tierForRole. jit-token.ts does not export that
-// function — its actual behavior is exercised below via getJitToken's minted
-// `tier` claim, not via this map. This map only computes, per test case,
-// which tier a role SHOULD land in, so failures name the role, not just
-// a tier mismatch.
-const ROLE_TIER: Record<Role, GoTier> = {
-  ADMIN: "OPERATOR",
-  SECOPS: "OPERATOR",
-  SOC_LEAD: "OPERATOR",
-  DEVSECOPS: "OPERATOR",
-  CLOUD_ENGINEER: "OPERATOR",
-  AUDITOR: "AUTO",
-  RED_TEAMER: "AUTO",
-  FINOPS_ANALYST: "AUTO",
-  CLIENT: "AUTO",
-  VIEWER: "AUTO",
-  DESIGNER: "AUTO",
+// The shared statement of what each tier may do and which tier each role gets (role-contract.test.ts proves it against
+// this code; the API repository proves its own copy against the API).
+type GoTier = "AUTO" | "OPERATOR" | "DUAL_CONTROL" | "CISO";
+const CONTRACT = JSON.parse(readFileSync(new URL("./role-contract.json", import.meta.url), "utf8")) as {
+  role_tier: Record<Role, GoTier>;
+  tier_scopes: Record<GoTier, string[]>;
 };
+const ROLE_TIER = CONTRACT.role_tier;
+const GO_TIER_SCOPES = Object.fromEntries(
+  Object.entries(CONTRACT.tier_scopes).map(([tier, scopes]) => [tier, new Set(scopes)]),
+) as Record<GoTier, Set<string>>;
 
 // Routes governed by AUDITOR_API in api-authz.ts and the Go scope each
 // requires (api/main.go's requireScope call for that handler).
@@ -109,6 +90,8 @@ const ROUTE_SCOPE: Array<{ path: string; scope: string }> = [
   { path: "/api/controls", scope: "scan:read" },
   { path: "/api/verification-runs", scope: "scan:read" },
   { path: "/api/cloud-accounts", scope: "scan:read" },
+  { path: "/api/compliance/custom-frameworks", scope: "scan:read" },
+  { path: "/api/compliance/evidence-package", scope: "audit:read" },
 ];
 
 function decodeTier(token: string): string {
@@ -129,6 +112,14 @@ test("every role api-authz.ts admits to a route can actually reach it downstream
           `lacks "${scope}" in api/signing.go's tierScopes — the BFF would 403 downstream`,
       );
     }
+  }
+});
+
+test("every role's minted token carries the tier the contract names", async () => {
+  const getJitToken = await loadGetJitToken();
+  for (const [role, tier] of Object.entries(ROLE_TIER)) {
+    const token = await getJitToken({ sub: "u@example.com", role, tenantId: "t", sat: SESSION_IAT, jti: SESSION_JTI });
+    assert.equal(decodeTier(token), tier, role);
   }
 });
 

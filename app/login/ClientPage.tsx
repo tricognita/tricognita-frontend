@@ -5,7 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, Suspense } from "react";
 import { shouldTryResume, tryRefreshOnce } from "@/lib/session-refresh";
 import { AUTH_INPUT, AUTH_INPUT_CENTER, AUTH_SUBMIT } from "@/app/components/ui/authStyles";
-import { loginErrorMessage } from "@/lib/login-messages";
+import { loginErrorMessage, ssoErrorMessage } from "@/lib/login-messages";
+import { SsoMfaForm, SsoSignIn } from "./SsoSignIn";
 import { safeNext } from "@/lib/safe-next"; // same-origin post-login redirect only
 import { normalizeOtpInput, isSubmittableCode, OTP_NOT_DIGITS_HINT } from "@/lib/otp-input";
 import { formatRecoveryTyping, isSubmittableRecovery, normalizeRecoveryInput } from "@/lib/recovery-code";
@@ -22,6 +23,8 @@ function LoginForm() {
   const enrolled = params.get("mfa") === "enrolled";
   // Set after new recovery codes were made: every session was ended on purpose.
   const recoveryMade = params.get("mfa") === "recovery";
+  // Set by the single sign-on callback: a fixed code, or "mfa" for the second factor step.
+  const sso = params.get("sso");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -45,7 +48,7 @@ function LoginForm() {
       ? "Your session expired. Please sign in again."
       : deleted
         ? "Your user account has been deactivated."
-        : null,
+        : ssoErrorMessage(sso),
   );
   const [showForgotHelp, setShowForgotHelp] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -112,6 +115,8 @@ function LoginForm() {
       setLoading(false);
     }
   }
+
+  if (sso === "mfa") return <SsoMfaForm />;
 
   if (showMfa) {
     return (
@@ -216,6 +221,7 @@ function LoginForm() {
   }
 
   return (
+    <div className="space-y-4">
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
       {changed && !error && (
         <div role="status" className="rounded-lg border border-emerald-800/60 bg-emerald-950/40 px-3 py-2 text-xs text-emerald-300">
@@ -310,6 +316,8 @@ function LoginForm() {
         </Link>
       </p>
     </form>
+    <SsoSignIn />
+    </div>
   );
 }
 

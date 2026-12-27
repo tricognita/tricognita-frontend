@@ -94,11 +94,9 @@ function CustomerSetupLinkCard() {
   const [identifier, setIdentifier] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{
-    status: string;
-    linkSent: boolean;
+    email: string;
     expiresAt: string;
-    user: { id: string; email: string; name: string };
-    reason?: string;
+    delivery: { status: string; reason: string | null };
     setupLink?: string;
   } | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -122,7 +120,7 @@ function CustomerSetupLinkCard() {
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msgMap: Record<string, string> = {
-          user_not_found: "No user found matching that email or user ID.",
+          not_found: "No user found matching that email or user ID.",
           not_awaiting_setup: "That user has already set a password or is deactivated.",
           mfa_required: "Two-step sign-in (MFA) is required in your session to issue setup links.",
           platform_admin_only: "Only a platform-tenant administrator can issue activation setup links.",
@@ -172,9 +170,9 @@ function CustomerSetupLinkCard() {
       {result && (
         <div role="status" className="mt-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface-1)] p-3 text-xs space-y-2">
           <p className="text-[var(--fg)]">
-            {result.linkSent
-              ? `Setup email sent to ${result.user.email}. Expires ${new Date(result.expiresAt).toLocaleString()}.`
-              : `Setup token minted for ${result.user.email} (email delivery: ${result.reason ?? result.status}). Expires ${new Date(result.expiresAt).toLocaleString()}.`}
+            {result.delivery.status === "sent"
+              ? `Setup email sent to ${result.email}. Expires ${new Date(result.expiresAt).toLocaleString()}.`
+              : `Setup token minted for ${result.email} (email delivery: ${result.delivery.reason ?? result.delivery.status}). Expires ${new Date(result.expiresAt).toLocaleString()}.`}
           </p>
           {result.setupLink && (
             <div className="space-y-1">

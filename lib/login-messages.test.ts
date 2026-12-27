@@ -18,3 +18,7 @@ test("a lockout says how long", () => {
   assert.match(loginErrorMessage("rate_limited", "300"), /5 minutes/);
   assert.match(loginErrorMessage("rate_limited", null), /few minutes/);
 });
+
+test("a suspended organisation gets the plain message with who to contact", () => {
+  assert.equal(loginErrorMessage("tenant_suspended", null), "This organisation's access is suspended. Contact your administrator or Tricognita support.");
+});

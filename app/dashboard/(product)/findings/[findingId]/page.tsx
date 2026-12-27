@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { isFindingId } from "@/lib/api/current-findings";
+import { CurrentFindingDetailScreen } from "./CurrentFindingDetailScreen";
 import { FindingDetailScreen } from "./FindingDetailScreen";
 
 export const metadata: Metadata = {
@@ -20,5 +22,6 @@ export default async function FindingDetailPage({
   } catch {
     // a malformed escape stays as given and resolves to "not found"
   }
-  return <FindingDetailScreen findingId={id} />;
+  // A scan finding's id is a UUID; a control finding's is "<control>::<resource>".
+  return isFindingId(id) ? <CurrentFindingDetailScreen findingId={id} /> : <FindingDetailScreen findingId={id} />;
 }

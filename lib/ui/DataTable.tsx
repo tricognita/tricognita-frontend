@@ -139,7 +139,7 @@ export function DataTable<T>({
                           <dt className="text-[10px] uppercase tracking-wide text-[var(--fg-subtle)]">
                             {c.header}
                           </dt>
-                          <dd className="text-[var(--text-xs)] text-[var(--fg-muted)] truncate">
+                          <dd className="min-w-0 break-words text-[var(--text-xs)] text-[var(--fg-muted)]">
                             {c.cell(row)}
                           </dd>
                         </div>

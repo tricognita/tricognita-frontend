@@ -19,13 +19,16 @@ import type {
   Finding,
   Organisation,
   Remediation,
+  ApprovalProgress,
   Report,
   Resource,
   User,
   VerificationRun,
 } from "@/lib/domain";
+import type { ExceptionInput } from "@/lib/api/exceptions";
 import type { RemediationOffer } from "@/lib/api/adapters/remediation";
 import type { RemediationRequestInput } from "@/lib/api/remediation";
+import type { RemediationEvidenceEventDTO } from "@/lib/api/dto/remediation-governance";
 import type { VerifyNowResult } from "@/lib/api/controls";
 import { PartialResourcesError } from "@/lib/api/controls";
 import { isAbortError } from "@/lib/api/client";
@@ -134,12 +137,63 @@ export const useDriftEvents = (): Query<DriftEvent[]> =>
 export const useExceptions = (): Query<Exception[]> =>
   useQuery("exceptions", () => dataSource.getExceptions());
 
+/**
+ * Exception mutations (ADR-002). Pessimistic like the remediation ones: the list shows what the server last said,
+ * and is revalidated after every attempt, including a refused one, so a 409 (someone else already moved it on)
+ * clears stale state. The error text is the server's own and is rethrown, never swallowed.
+ */
+export interface ExceptionMutations {
+  create: (input: ExceptionInput, idempotencyKey: string) => Promise<Exception>;
+  approve: (id: string) => Promise<Exception>;
+  revoke: (id: string) => Promise<Exception>;
+  pending: boolean;
+  error: Error | undefined;
+}
+
+export function useExceptionMutations(): ExceptionMutations {
+  const { mutate } = useSWRConfig();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<Error | undefined>(undefined);
+
+  const run = useCallback(
+    async <T,>(fn: () => Promise<T>): Promise<T> => {
+      setPending(true);
+      setError(undefined);
+      try {
+        const out = await fn();
+        await Promise.all([mutate("exceptions"), mutate("controls")]);
+        return out;
+      } catch (e) {
+        const err = e instanceof Error ? e : new Error(String(e));
+        setError(err);
+        await mutate("exceptions");
+        throw err;
+      } finally {
+        setPending(false);
+      }
+    },
+    [mutate],
+  );
+
+  return {
+    create: (input, key) => run(() => dataSource.createException(input, key)),
+    approve: (id) => run(() => dataSource.approveException(id)),
+    revoke: (id) => run(() => dataSource.revokeException(id)),
+    pending,
+    error,
+  };
+}
+
 // Remediation reads sit behind the edge's SECOPS-tier prefix rule. A role the
 // edge refuses (AUDITOR) gets "unavailable" rather than a 403 on every page.
 export const useRemediations = (): Query<Remediation[]> => {
   const may = useMayRead("/api/remediation");
   return useQuery(may ? "remediations" : null, () => dataSource.getRemediations(), undefined, may === false);
 };
+
+/** Read only once mounted, so a trail loads when someone opens it. The BFF and the Go API check the role. */
+export const useRemediationEvidence = (id: string): Query<RemediationEvidenceEventDTO[]> =>
+  useQuery(`remediation-evidence:${id}`, () => dataSource.getRemediationEvidence(id));
 
 export const useRemediationOffers = (controlId?: string): Query<RemediationOffer[]> => {
   const may = useMayRead("/api/remediation/actions");
@@ -171,7 +225,7 @@ const family = (prefix: string) => (key: unknown) => typeof key === "string" && 
 
 // Exported for the unit test: SWR matches a string key exactly, so "control-results" alone refreshed nothing.
 export const REMEDIATION_KEYS = ["remediations", "controls", "verification-runs", "evidence", "assurance-record", "drift", "resources"];
-export const REMEDIATION_KEY_FAMILIES = ["control:", "control-results:", "control-history:", "remediation-offers"];
+export const REMEDIATION_KEY_FAMILIES = ["control:", "control-results:", "control-history:", "remediation-offers", "remediation-evidence:"];
 
 export async function revalidateAfterRemediation(mutate: Mutate): Promise<void> {
   await Promise.all([
@@ -182,7 +236,8 @@ export async function revalidateAfterRemediation(mutate: Mutate): Promise<void> 
 
 export interface RemediationMutations {
   request: (input: RemediationRequestInput) => Promise<string>;
-  approve: (id: string) => Promise<void>;
+  approve: (id: string) => Promise<ApprovalProgress | undefined>;
+  rollback: (id: string) => Promise<void>;
   reject: (id: string, reason: string) => Promise<void>;
   apply: (id: string) => Promise<Remediation>;
   pending: boolean;
@@ -226,6 +281,7 @@ export function useRemediationMutations(): RemediationMutations {
   return {
     request: (input) => run(async () => (await dataSource.requestRemediation(input)).id),
     approve: (id) => run(() => dataSource.approveRemediation(id)),
+    rollback: (id) => run(() => dataSource.requestRemediationRollback(id)),
     reject: (id, reason) => run(() => dataSource.rejectRemediation(id, reason)),
     apply: (id) => run(() => dataSource.executeRemediation(id)),
     pending,

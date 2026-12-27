@@ -2,12 +2,14 @@
 
 import { useRef, useState } from "react";
 import { Button, HStack } from "@/lib/ui";
-import type { Remediation } from "@/lib/domain";
-import { REMEDIATION_VERDICT, remediationActionVisibility } from "@/lib/domain";
+import type { ApprovalProgress, Remediation } from "@/lib/domain";
+import { REMEDIATION_VERDICT, openRollbackOf, remediationActionVisibility, remediationRollbackOffered } from "@/lib/domain";
 import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
 import { isOwnRequest, SELF_APPROVAL_REASON } from "@/lib/self-approval";
-import { useRemediationMutations } from "@/lib/data/hooks";
+import { useRemediationMutations, useRemediations } from "@/lib/data/hooks";
+import { EvidenceTrail } from "./EvidenceTrail";
+import { RollbackButton } from "./RollbackButton";
 
 /**
  * RemediationActions — controls that do what they say.
@@ -30,7 +32,9 @@ import { useRemediationMutations } from "@/lib/data/hooks";
 export function RemediationActions({ remediation }: { remediation: Remediation }) {
   const { role, email } = useSession();
   const ownRequest = isOwnRequest(remediation.requestedBy, email);
-  const { approve, reject, apply, pending } = useRemediationMutations();
+  const { approve, reject, apply, rollback, pending } = useRemediationMutations();
+  const [recorded, setRecorded] = useState<ApprovalProgress | undefined>(undefined);
+  const { data: all } = useRemediations();
   const [failed, setFailed] = useState<string | undefined>(undefined);
   // A rejection is recorded in the audit trail with the approver's own words, never a stock phrase.
   const [rejecting, setRejecting] = useState(false);
@@ -46,7 +50,15 @@ export function RemediationActions({ remediation }: { remediation: Remediation }
     mayRequest,
   );
 
-  if (!showApproval && !showApply && !showReRequest) return null;
+  const showRollback = remediationRollbackOffered(remediation, mayApprove);
+  const rollbackAsked = openRollbackOf(remediation.id, all ?? []) !== undefined;
+  const mayReadEvidence = canDo(role, "viewRemediationEvidence");
+  const progress =
+    remediation.state === "PENDING_APPROVAL" ? (remediation.approvals ?? recorded) : undefined;
+
+  if (!showApproval && !showApply && !showReRequest && !showRollback && !mayReadEvidence && !progress && !remediation.rollbackOf && !rollbackAsked) {
+    return null;
+  }
 
   async function guard(fn: () => Promise<unknown>) {
     // `pending` disables the buttons only after the next render; a second click in that gap would send the
@@ -66,7 +78,17 @@ export function RemediationActions({ remediation }: { remediation: Remediation }
   }
 
   return (
-    <HStack gap="sm" align="center" className="flex-wrap">
+    <HStack gap="sm" align="center" className="w-full flex-wrap">
+      {remediation.rollbackOf && (
+        <span className="text-[10px] text-[var(--fg-muted)]">This request undoes an earlier fix.</span>
+      )}
+
+      {progress && (
+        <span role="status" className="text-[10px] text-[var(--fg)]">
+          {progress.have} of {progress.need} approvals
+        </span>
+      )}
+
       {showApproval && (
         <>
           {ownRequest && <span className="text-[var(--text-xs)] text-[var(--fg-muted)]">{SELF_APPROVAL_REASON}</span>}
@@ -75,7 +97,7 @@ export function RemediationActions({ remediation }: { remediation: Remediation }
             size="sm"
             disabled={pending || ownRequest}
             title={ownRequest ? SELF_APPROVAL_REASON : undefined}
-            onClick={() => void guard(() => approve(remediation.id))}
+            onClick={() => void guard(async () => setRecorded(await approve(remediation.id)))}
           >
             {pending ? "Working…" : "Approve"}
           </Button>
@@ -136,11 +158,27 @@ export function RemediationActions({ remediation }: { remediation: Remediation }
         </span>
       )}
 
+      {showRollback && !rollbackAsked && (
+        <RollbackButton
+          summary={remediation.summary}
+          pending={pending}
+          onConfirm={() => void guard(() => rollback(remediation.id))}
+        />
+      )}
+
+      {rollbackAsked && (
+        <span role="status" className="text-[10px] text-[var(--fg)]">
+          Rollback requested. It is listed as its own request, and nothing changes until it is approved and applied.
+        </span>
+      )}
+
       {failed && (
-        <span role="alert" className="text-[10px] text-[var(--intent-danger)]">
+        <span role="alert" className="text-[10px] text-[var(--intent-danger)] break-words">
           {failed}
         </span>
       )}
+
+      {mayReadEvidence && <EvidenceTrail id={remediation.id} />}
     </HStack>
   );
 }

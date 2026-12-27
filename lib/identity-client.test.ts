@@ -98,3 +98,19 @@ test("verify with a recovery code: sends recovery_code (never alongside mfa_code
   answer(429, { error: "recovery_locked" });
   assert.deepEqual(await ic.verifyViaGo("a@x.test", "pw", undefined, "ABCD-EFGH-JKLM"), { kind: "recovery_locked" });
 });
+
+test("403 sso_required is its own answer; any other 403 still throws", async () => {
+  answer(403, { error: "sso_required" });
+  assert.deepEqual(await ic.verifyViaGo("a@x.test", "pw"), { kind: "sso_required" });
+  answer(403, { error: "forbidden" });
+  await assert.rejects(ic.verifyViaGo("a@x.test", "pw"));
+});
+
+test("verify: a suspended organisation is its own answer; any other 403 stays an internal error", async () => {
+  answer(403, { error: "tenant_suspended" });
+  assert.deepEqual(await ic.verifyViaGo("a@x.test", "pw"), { kind: "tenant_suspended" });
+  answer(403, { error: "sso_required" });
+  assert.deepEqual(await ic.verifyViaGo("a@x.test", "pw"), { kind: "sso_required" });
+  answer(403, { error: "forbidden" });
+  await assert.rejects(ic.verifyViaGo("a@x.test", "pw"));
+});

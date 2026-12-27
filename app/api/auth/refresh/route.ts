@@ -31,7 +31,10 @@ import {
   refreshCookieOptions,
 } from "@/lib/auth";
 import {
+  checkJtiRevocation,
   lookupRefreshToken,
+  registerSession,
+  sessionLineageId,
   storeRefreshToken,
   deleteRefreshToken,
   consumeRefreshToken,
@@ -109,6 +112,17 @@ export async function POST(req: Request): Promise<Response> {
   } catch {
     return Response.json({ error: "refresh_unavailable" }, { status: 503, headers: { ...NO_STORE, "Retry-After": "5" } });
   }
+  // The person ended this session from another device (Account security): its refresh token ends with it.
+  if (record && payload.sat !== undefined) {
+    const state = await checkJtiRevocation(payload.jti, await sessionLineageId(payload.tenantId, payload.email, payload.sat));
+    if (state === "unavailable") {
+      return Response.json({ error: "refresh_unavailable" }, { status: 503, headers: { ...NO_STORE, "Retry-After": "5" } });
+    }
+    if (state === "revoked") {
+      await deleteRefreshToken(token).catch(() => {});
+      return refuse({ error: "session_revoked" }, 401, payload.email);
+    }
+  }
   if (!record) {
     // Token was already rotated or revoked — this is a replay attempt
     recordSecurityEvent({
@@ -184,6 +198,7 @@ export async function POST(req: Request): Promise<Response> {
       createdAt: nowSec,
       ip, ua: ua.slice(0, 200),
     }, cappedExpiry(nowSec, payload.at as number, REFRESH_TTL_SECONDS) - nowSec);
+    await registerSession({ tenantId, email: payload.email, sat: lineageSat, ip, ua, signedInAt: payload.at as number });
   } catch {
     return Response.json({ error: "refresh_unavailable" }, { status: 503, headers: { ...NO_STORE, "Retry-After": "5" } });
   }

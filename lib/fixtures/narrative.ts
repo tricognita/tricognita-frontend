@@ -154,9 +154,12 @@ export const FIXTURE_EXCEPTIONS: Exception[] = [
     reason:
       "Legacy batch agent on this worker cannot use IMDSv2. Replacement is scheduled for the November release.",
     owner: "Priya Raman",
+    requestedBy: "Priya Raman",
     createdAt: daysBefore(30),
     expiresAt: daysAfter(74),
     state: "ACTIVE",
+    approvedBy: "Arun Menon",
+    approvedAt: daysBefore(29),
   },
 ];
 

@@ -30,7 +30,7 @@ function walk(dir: string, base = "/api"): string[] {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     if (e.isDirectory()) {
       let seg = e.name;
-      if (seg.startsWith("[[")) seg = "__catchall__";
+      if (seg.startsWith("[[") || seg.startsWith("[...")) seg = "__catchall__";
       else if (seg.startsWith("[")) seg = "sampleId";
       out.push(...walk(join(dir, e.name), `${base}/${seg}`));
     } else if (e.name === "route.ts") {
@@ -42,7 +42,7 @@ function walk(dir: string, base = "/api"): string[] {
 const routes = walk("app/api");
 check("discovered a realistic number of routes", routes.length > 80);
 for (const r of routes) {
-  // catch-all routes ([[...path]]) are exercised via explicit subpaths below,
+  // catch-all routes ([[...path]], [...path]) are exercised via explicit subpaths below,
   // because a generic path under them SHOULD fail closed.
   if (r.includes("__catchall__")) continue;
   check(`policy exists (not deny): ${r}`, apiRequiredRoles(r) !== "deny");
@@ -89,9 +89,9 @@ function roles(p: string): string[] {
 }
 check("findings readable by AUDITOR", roles("/api/findings").includes("AUDITOR"));
 check("findings readable by VIEWER", roles("/api/findings").includes("VIEWER"));
-check("scan requires SECOPS-tier", roles("/api/scan").includes("SECOPS"));
-check("scan excludes VIEWER", !roles("/api/scan").includes("VIEWER"));
-check("scan excludes AUDITOR", !roles("/api/scan").includes("AUDITOR"));
+check("cloud scan allows SECOPS", roles("/api/cloud/scan").includes("SECOPS"));
+check("cloud scan excludes VIEWER and AUDITOR", !roles("/api/cloud/scan").some((r) => r === "VIEWER" || r === "AUDITOR"));
+check("fleet scan is ADMIN-only", roles("/api/scan").join() === "ADMIN");
 check("credentials excludes VIEWER", roles("/api/credentials").length > 0 && !roles("/api/credentials").includes("VIEWER"));
 
 if (failures > 0) {

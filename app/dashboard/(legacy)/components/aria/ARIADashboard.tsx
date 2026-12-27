@@ -18,7 +18,6 @@ import { Activity, Search, AlertCircle, CheckCircle2, ShieldAlert } from "lucide
 import { useSession } from "@/lib/use-session";
 import { isDemoMode, DEMO_ARIA_PROPOSALS } from "@/lib/demo-mode";
 import { canDo } from "@/lib/rbac";
-import { emitAuditEvent } from "@/lib/audit-events";
 
 const fetcher = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
 
@@ -146,16 +145,6 @@ export function ARIADashboard() {
       } else {
         setActionStatuses((prev) => ({ ...prev, [id]: "success" }));
       }
-      // Phase 7 G6 — emit operator approval audit. The Go side already
-      // writes the remediation execution to audit_logs, but this client
-      // event records the human-decision moment with the operator's
-      // session context (vs. ARIA's autonomous decisions, which are
-      // attributed differently).
-      void emitAuditEvent({
-        type: "remediation.approved",
-        resource: id,
-        metadata: { job_id: responseData.job_id ?? null },
-      });
     } finally {
       actionInFlight.current.delete(id);
     }
@@ -178,11 +167,6 @@ export function ARIADashboard() {
       } else {
         setActionStatuses((prev) => ({ ...prev, [id]: "rolled_back" }));
       }
-      void emitAuditEvent({
-        type: "remediation.rejected",
-        resource: id,
-        metadata: { job_id: responseData.job_id ?? null },
-      });
     } finally {
       actionInFlight.current.delete(id);
     }

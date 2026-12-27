@@ -11,6 +11,7 @@ import {
   EmptyState,
   ErrorState,
   HStack,
+  PageHeader,
   Section,
   Skeleton,
   VStack,
@@ -261,10 +262,11 @@ export function AlertDeliveriesScreen() {
 
   return (
     <VStack gap="lg">
+      <PageHeader title="Alert delivery" description="Whether each alert reached its destination." />
       <Section
         eyebrow="Operations"
-        title="Alert delivery"
-        description="Whether each alert reached its destination. Failed and uncertain alerts are listed first."
+        title="Deliveries"
+        description="Failed and uncertain alerts are listed first."
         spacing="sm"
         actions={
           <HStack gap="xs" role="group" aria-label="Show">

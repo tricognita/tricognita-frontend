@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { revokeJti, deleteRefreshToken } from "@/lib/token-store";
 import { clearedAuthCookieHeaders } from "@/lib/session-clear";
 import { withMfaCodeLimit } from "@/lib/mfa-attempts";
+import { recordServerAuditEvent, requireServerAuditEvent } from "@/lib/server-audit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -85,6 +86,9 @@ export async function POST(req: Request) {
   }
 
   if (body.action === "disable") {
+    // Privileged (weakens security posture): audit record saved BEFORE the change, else 503 and nothing changes.
+    const refused = await requireServerAuditEvent(session, "auth.mfa_disabled");
+    if (refused) return refused;
     await disableMFA(session.email);
     return Response.json({ ok: true });
   }
@@ -99,6 +103,8 @@ export async function POST(req: Request) {
       return Response.json({ error: "invalid_code" }, { status: 400 });
     }
 
+    // Enabling MFA reduces risk: recorded best-effort, never blocked by an audit outage.
+    await recordServerAuditEvent(session, "auth.mfa_enabled");
     await enableMFA(session.email, body.secret);
     return Response.json({ ok: true });
   }

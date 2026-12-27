@@ -205,8 +205,9 @@ export async function verifySessionOutcome(
     if (payload.sat !== undefined ? !validSat(payload.sat, payload.iat) : requireSat) return invalid;
     // JTI revocation: check Redis blacklist — invalidates stolen cookies immediately
     if (checkRevocation) {
-      const { checkJtiRevocation } = await import("@/lib/token-store");
-      const state = await checkJtiRevocation(payload.jti);
+      const { checkJtiRevocation, sessionLineageId } = await import("@/lib/token-store");
+      const lineage = payload.sat === undefined ? undefined : await sessionLineageId(payload.tenantId, payload.email, payload.sat);
+      const state = await checkJtiRevocation(payload.jti, lineage);
       if (state === "revoked") return { session: null, reason: "revoked" };
       if (state === "unavailable") return { session: null, reason: "revocation_unavailable" };
     }

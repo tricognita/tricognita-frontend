@@ -79,7 +79,11 @@ export type GoVerifyResult =
   | { kind: "mfa_required" }
   | { kind: "invalid_credentials" }
   | { kind: "invalid_mfa_code" }
-  | { kind: "recovery_locked" };
+  | { kind: "recovery_locked" }
+  /** The password is right, but the organisation only allows single sign-on. */
+  | { kind: "sso_required" }
+  /** The password is right, but the organisation is suspended. */
+  | { kind: "tenant_suspended" };
 
 /**
  * verifyViaGo — POST to the Go internal verify endpoint. Returns the identity on
@@ -111,26 +115,49 @@ export async function verifyViaGo(email: string, password: string, mfaCode?: str
     const d = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (d.error === "recovery_locked") return { kind: "recovery_locked" };
   }
+  if (res.status === 403) {
+    const d = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (d.error === "sso_required" || d.error === "tenant_suspended") return { kind: d.error };
+  }
   // 5xx (including 503 mfa_unavailable) and 429: never a login, never a guess; retryable.
   if (isUnavailableStatus(res.status)) throw new IdentityServiceUnavailableError(res.status);
   if (!res.ok) throw new Error(`identity verify upstream ${res.status}`);
 
   const d = (await res.json()) as Record<string, unknown>;
   if (d.mfa_required === true) return { kind: "mfa_required" };
+  return { kind: "ok", identity: identityFrom(d) };
+}
+
+/** The identity object of password sign-in and single sign-on. */
+export function identityFrom(d: Record<string, unknown>): GoIdentity {
   return {
-    kind: "ok",
-    identity: {
-      email: String(d.email ?? ""),
-      role: String(d.role ?? "") as Role,
-      tenantId: String(d.tenant_id ?? ""),
-      name: String(d.name ?? ""),
-      mustReset: Boolean(d.must_reset),
-      mfaEnabled: Boolean(d.mfa_enabled),
-      mfaVerified: d.mfa_verified === true,
-      mfaEnrolRequired: d.mfa_enrol_required === true,
-      sessionsValidAfter: Number(d.sessions_valid_after) > 0 ? Number(d.sessions_valid_after) : 0,
-    },
+    email: String(d.email ?? ""),
+    role: String(d.role ?? "") as Role,
+    tenantId: String(d.tenant_id ?? ""),
+    name: String(d.name ?? ""),
+    mustReset: Boolean(d.must_reset),
+    mfaEnabled: Boolean(d.mfa_enabled),
+    mfaVerified: d.mfa_verified === true,
+    mfaEnrolRequired: d.mfa_enrol_required === true,
+    sessionsValidAfter: Number(d.sessions_valid_after) > 0 ? Number(d.sessions_valid_after) : 0,
   };
+}
+
+/**
+ * One call to the Go single sign-on routes. The caller decides what each status means; a transport failure or
+ * timeout THROWS IdentityServiceUnavailableError. The body sent holds codes and tokens: never log it.
+ */
+export async function ssoPost(step: "start" | "complete" | "mfa", body: Record<string, string>): Promise<{ status: number; data: Record<string, unknown> }> {
+  const key = process.env.INTERNAL_SERVICE_KEY;
+  if (!key) throw new Error("INTERNAL_SERVICE_KEY not configured");
+  const res = await identityFetch(`${GO_API}/api/internal/sso/${step}`, {
+    method: "POST",
+    headers: { Authorization: `Internal ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  return { status: res.status, data: data && typeof data === "object" ? data : {} };
 }
 
 // The profile shape /api/auth/me needs — no password, no mfaSecret (the
@@ -145,6 +172,8 @@ export interface GoProfile {
   plan: string;
   status: string;
   modules: string[] | null;
+  /** As the API sent it; undefined when the person holds no custom role. */
+  customRole?: unknown;
   /** See GoIdentity. */
   mfaEnrolRequired: boolean;
   /** Unix seconds; sessions and refresh tokens issued before it are void. 0 = no reset on record. */
@@ -191,6 +220,7 @@ export async function getProfileViaGo(email: string): Promise<GoProfile | null> 
     plan: String(d.plan ?? ""),
     status: String(d.status ?? ""),
     modules: Array.isArray(d.modules) ? (d.modules as string[]) : null,
+    ...(d.custom_role != null && { customRole: d.custom_role }),
     mfaEnrolRequired: d.mfa_enrol_required === true,
     sessionsValidAfter: Number(d.sessions_valid_after) > 0 ? Number(d.sessions_valid_after) : 0,
   };

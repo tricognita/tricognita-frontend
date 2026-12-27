@@ -127,7 +127,50 @@ test("only ADMIN may create or delete API keys", () => {
   // 2026-11-15 (founder decision: cloud-account credential administration is ADMIN only): /api/credentials added,
   // with /api/credentials/test kept at the operator roles.
   // 2026-12-05 (Prowler integration contract section 4): /api/scans added; starting or cancelling a scan is ADMIN or SECOPS.
-  assert.deepEqual(MUTATION_POLICY.map((p) => p.prefix).sort(), ["/api/alert-deliveries", "/api/alert-routes", "/api/api-keys", "/api/credentials", "/api/credentials/test", "/api/remediation/actions", "/api/reports", "/api/scans"]);
+  // 2026-12-23: /api/remediation/{policies,kill-switch}, the Go writer roles; see api/remediation-governance.test.ts.
+  // 2026-12-27: /api/compliance/custom-frameworks, ADMIN only like the Go writer.
+  assert.deepEqual(MUTATION_POLICY.map((p) => p.prefix).sort(), ["/api/alert-deliveries", "/api/alert-routes", "/api/api-keys", "/api/code", "/api/code/github", "/api/code/license-policy", "/api/compliance/custom-frameworks", "/api/credentials", "/api/credentials/test", "/api/exceptions", "/api/remediation/actions", "/api/remediation/kill-switch", "/api/remediation/policies", "/api/reports", "/api/scans"]);
+  assert.deepEqual(MUTATION_POLICY.find((p) => p.prefix === "/api/scans")?.roles, ["ADMIN", "SECOPS"], "no role beyond the Go writer roles");
+});
+
+// ── 2b. Starting or cancelling a scan (W2) ─────────────────────────────────
+
+// Every role in lib/auth.ts ROLES (that module is server-only, so it cannot be imported here); the source check
+// below fails if a role is added there without being classified here.
+const ALL_ROLES: Role[] = ["ADMIN", "SECOPS", "AUDITOR", "VIEWER", "DEVSECOPS", "SOC_LEAD", "CLOUD_ENGINEER", "RED_TEAMER", "FINOPS_ANALYST", "CLIENT", "DESIGNER"];
+
+test("ALL_ROLES matches lib/auth.ts ROLES", () => {
+  const src = readFileSync(join(ROOT, "lib", "auth.ts"), "utf8");
+  const m = src.match(/export const ROLES: Role\[\] = \[([^\]]*)\]/);
+  assert.ok(m, "ROLES not found in lib/auth.ts");
+  const roles = [...m![1].matchAll(/"([A-Z_]+)"/g)].map((x) => x[1]).sort();
+  assert.deepEqual(roles, [...ALL_ROLES].sort());
+});
+
+test("starting or cancelling a scan is ADMIN and SECOPS only; every other role is refused; reading stays wide", () => {
+  const ROLES = ALL_ROLES;
+  const writers: Role[] = ["ADMIN", "SECOPS"];
+  const others = ROLES.filter((r) => !writers.includes(r));
+  assert.deepEqual([...others].sort(), ["AUDITOR", "CLIENT", "CLOUD_ENGINEER", "DESIGNER", "DEVSECOPS", "FINOPS_ANALYST", "RED_TEAMER", "SOC_LEAD", "VIEWER"]);
+  for (const path of ["/api/scans", "/api/scans/s-1/cancel"]) {
+    for (const m of MUTATIONS) {
+      assert.deepEqual(apiRequiredRoles(path, m), ["ADMIN", "SECOPS"], `${m} ${path}`);
+      for (const role of writers) assert.equal(roleMayCallApi(role, path, m), true, `${role} ${m} ${path}`);
+      for (const role of others) assert.equal(roleMayCallApi(role, path, m), false, `${role} ${m} ${path}`);
+    }
+  }
+  // reading scan history: every product role except the design-review account
+  for (const role of ROLES.filter((r) => r !== "DESIGNER")) assert.equal(roleMayCallApi(role, "/api/scans", "GET"), true, role);
+  assert.equal(roleMayCallApi("DESIGNER", "/api/scans", "GET"), false);
+});
+
+const GO_SCAN_API = join(ROOT, "..", "api", "scan_api.go");
+test("the Go API grants scan writes to exactly ADMIN and SECOPS at OPERATOR with scan:execute", { skip: !existsSync(GO_SCAN_API) && "Go API source is not in this repository" }, () => {
+  const scan = readFileSync(GO_SCAN_API, "utf8");
+  assert.ok(scan.includes('var scanWriterRoles = map[string]bool{"ADMIN": true, "SECOPS": true}'), "Go writer roles changed: update MUTATION_POLICY on purpose");
+  const go = readFileSync(join(ROOT, "..", "api", "main.go"), "utf8");
+  assert.ok(go.includes('mux.HandleFunc("/api/scans", tierByMethod(TierAuto, TierOperator, func(w http.ResponseWriter, r *http.Request) {'), "scan create must stay at OPERATOR");
+  assert.ok(/requireScope\(ScopeScanExecute, handleCreateScan\(db\)\)/.test(go) && /requireScope\(ScopeScanExecute, handleCancelScan\(db\)\)/.test(go), "create and cancel need scan:execute");
 });
 
 // ── 2a. Switching an automated fix on or off for the organisation ──────────
@@ -267,4 +310,17 @@ test("middleware enforces the method-aware decision", () => {
   assert.ok(mw.includes("if (!isRoleAllowed(pathname, session.role))"), "middleware does not gate dashboard pages");
   const auth = readFileSync(join(ROOT, "lib", "auth.ts"), "utf8");
   assert.ok(auth.includes('export { isRoleAllowed } from "./dashboard-authz";'));
+});
+
+test("exceptions: every read role may list, only the manageExceptions roles may write, DESIGNER may only read", () => {
+  for (const role of ["ADMIN", "SECOPS", "SOC_LEAD", "AUDITOR", "VIEWER", "CLIENT", "DEVSECOPS", "CLOUD_ENGINEER"]) {
+    assert.equal(roleMayCallApi(role, "/api/exceptions", "GET"), true, `${role} GET`);
+  }
+  for (const m of ["POST", "DELETE"]) {
+    for (const role of ["ADMIN", "SECOPS", "SOC_LEAD"]) assert.equal(roleMayCallApi(role, "/api/exceptions/x/approve", m), true, `${role} ${m}`);
+    for (const role of ["AUDITOR", "VIEWER", "CLIENT", "DEVSECOPS", "CLOUD_ENGINEER", "DESIGNER"]) {
+      assert.equal(roleMayCallApi(role, "/api/exceptions/x", m), false, `${role} ${m}`);
+    }
+  }
+  assert.equal(roleMayCallApi("DESIGNER", "/api/exceptions", "GET"), true);
 });

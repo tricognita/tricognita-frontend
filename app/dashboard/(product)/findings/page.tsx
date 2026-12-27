@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { FindingsScreen } from "./FindingsScreen";
+import { FindingsViews } from "./FindingsViews";
 
 export const metadata: Metadata = {
   title: "Findings · Tricognita",
@@ -11,7 +11,7 @@ export default function FindingsPage() {
   // useSearchParams needs a Suspense boundary during prerender.
   return (
     <Suspense>
-      <FindingsScreen />
+      <FindingsViews />
     </Suspense>
   );
 }
