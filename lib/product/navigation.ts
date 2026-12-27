@@ -35,7 +35,9 @@ import {
   ShieldAlert,
   ShieldCheck,
   UserCheck,
+  Route,
   Users,
+  Waypoints,
   Wrench,
 } from "lucide-react";
 import type { Capability } from "@/lib/rbac";
@@ -169,6 +171,8 @@ export const PRODUCT_NAV: NavSection[] = [
       { label: "Kubernetes", reads: "/api/cloud/kspm", href: `${PRODUCT_BASE}/kubernetes`, icon: Container, capability: "viewFindings" },
       { label: "Threats", reads: "/api/cloud/threats", href: `${PRODUCT_BASE}/threats`, icon: Radar, capability: "viewFindings" },
       { label: "Coverage", reads: "/api/cloud/cnapp/summary", href: `${PRODUCT_BASE}/coverage`, icon: ScanEye, capability: "viewFindings" },
+      { label: "Attack paths", reads: "/api/aws/attack-paths", href: `${PRODUCT_BASE}/attack-paths`, icon: Route, capability: "viewCloudResources" },
+      { label: "Security graph", reads: "/api/aws/security-graph", href: `${PRODUCT_BASE}/security-graph`, icon: Waypoints, capability: "viewCloudResources" },
       { label: "Cloud accounts", reads: "/api/cloud-accounts", href: `${PRODUCT_BASE}/cloud-accounts`, icon: Cloud, capability: "viewCloudResources" },
       { label: "Alert delivery", reads: "/api/alert-deliveries", href: `${PRODUCT_BASE}/alert-deliveries`, icon: Bell, capability: "viewControls" },
     ],

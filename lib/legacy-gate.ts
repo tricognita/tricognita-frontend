@@ -54,6 +54,7 @@ export const LEGACY_REDIRECTS: Readonly<Record<string, string>> = {
   "/dashboard/dspm": "/dashboard/data-security",
   "/dashboard/k8s": "/dashboard/kubernetes",
   "/dashboard/plan": "/dashboard/account/plan",
+  "/dashboard/attack-graph": "/dashboard/attack-paths",
 };
 
 /**
@@ -64,7 +65,6 @@ export const LEGACY_REDIRECTS: Readonly<Record<string, string>> = {
 export const LEGACY_UNAVAILABLE: readonly string[] = [
   "/dashboard/ai-security",
   "/dashboard/aria",
-  "/dashboard/attack-graph",
   "/dashboard/datasets",
   "/dashboard/finops-security",
   "/dashboard/guard",
@@ -99,6 +99,8 @@ export const PRODUCT_PREFIXES: readonly string[] = [
   "/dashboard/kubernetes",
   "/dashboard/threats",
   "/dashboard/coverage",
+  "/dashboard/attack-paths",
+  "/dashboard/security-graph",
   "/dashboard/cloud-accounts",
   "/dashboard/operations",
   "/dashboard/account",
