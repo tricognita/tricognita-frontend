@@ -7,6 +7,7 @@ import { fetchFindingDetail, frameworkLabels, remediationLines, type ApiFinding 
 import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
 import { FindingState, SeverityText } from "../FindingState";
+import { ExplainFindingPanel } from "./ExplainFindingPanel";
 import { OwnershipPanel } from "./OwnershipPanel";
 
 type Load =
@@ -118,6 +119,8 @@ export function CurrentFindingDetailScreen({ findingId }: { findingId: string })
           </VStack>
         </Card>
       </Section>
+
+      <ExplainFindingPanel key={f.id} findingId={f.id} />
 
       <Section eyebrow="Ownership" title="Who is working on it">
         <OwnershipPanel

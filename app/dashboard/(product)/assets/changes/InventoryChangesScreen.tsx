@@ -18,6 +18,7 @@ import {
 import { useCloudAccounts } from "@/lib/data";
 import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
+import { ChangeWhoDrawer } from "./ChangeWhoDrawer";
 
 const INPUT = "rounded-[var(--radius-tight)] border border-[var(--border)] bg-transparent px-2 py-1 text-[var(--text-xs)]";
 const DESCRIPTION = "What two scans of the same account found differently. What a scan could not read is listed as unknown, never as removed.";
@@ -154,25 +155,50 @@ const nameCell = (a: { name: string; type: string }) => (
   </VStack>
 );
 
-const CHANGE_COLUMNS: Column<InventoryChange>[] = [
-  { id: "name", header: "Asset", mobile: "title", cell: nameCell },
-  { id: "kind", header: "Change", mobile: "status", cell: (c) => <Badge size="xs" intent={INTENT[c.kind]} title={CHANGE_MEANING[c.kind]}>{CHANGE_LABEL[c.kind]}</Badge> },
-  { id: "region", header: "Region", mobile: "supporting", cell: (c) => c.region || "Not reported" },
-  {
-    id: "details",
-    header: "Details",
-    mobile: "supporting",
-    cell: (c) => (
-      <VStack gap="xs" className="min-w-0 break-words text-[var(--text-xs)]">
-        {c.kind === "unsure" && <span>{unsureText(c.reason)}</span>}
-        {c.details.map((d, i) => <span key={i}>{detailText(d)}</span>)}
-        {c.detailsTotal > c.details.length && <span className="text-[var(--fg-muted)]">and {c.detailsTotal - c.details.length} more</span>}
-      </VStack>
-    ),
-  },
-];
+function changeColumns(onOpenWho: (change: InventoryChange) => void): Column<InventoryChange>[] {
+  return [
+    { id: "name", header: "Asset", mobile: "title", cell: nameCell },
+    { id: "kind", header: "Change", mobile: "status", cell: (c) => <Badge size="xs" intent={INTENT[c.kind]} title={CHANGE_MEANING[c.kind]}>{CHANGE_LABEL[c.kind]}</Badge> },
+    { id: "region", header: "Region", mobile: "supporting", cell: (c) => c.region || "Not reported" },
+    {
+      id: "details",
+      header: "Details",
+      mobile: "supporting",
+      cell: (c) => (
+        <VStack gap="xs" className="min-w-0 break-words text-[var(--text-xs)]">
+          {c.kind === "unsure" && <span>{unsureText(c.reason)}</span>}
+          {c.details.map((d, i) => <span key={i}>{detailText(d)}</span>)}
+          {c.detailsTotal > c.details.length && <span className="text-[var(--fg-muted)]">and {c.detailsTotal - c.details.length} more</span>}
+        </VStack>
+      ),
+    },
+    {
+      id: "who",
+      header: "Actions",
+      mobile: "supporting",
+      align: "right",
+      cell: (c) => (
+        <Button
+          size="xs"
+          variant="ghost"
+          className="font-sans normal-case tracking-normal"
+          aria-label={`Who changed this? (${c.name})`}
+          onClick={() => onOpenWho(c)}
+        >
+          Who changed this?
+        </Button>
+      ),
+    },
+  ];
+}
 
 function ChangeList({ account, from, to, kind }: { account: string; from: InventoryScan; to: InventoryScan; kind: ChangeKind | null }) {
+  const [whoChange, setWhoChange] = React.useState<InventoryChange | null>(null);
+  React.useEffect(() => {
+    setWhoChange(null);
+  }, [account, from.id, to.id]);
+
+  const columns = React.useMemo(() => changeColumns(setWhoChange), []);
   const list = useSWRInfinite<ChangesPage, Error>(
     (_i, prev: ChangesPage | null) => (prev && !prev.next ? null : changesPath(account, from.id, to.id, kind, prev?.next ?? null)),
     fetchChanges,
@@ -196,9 +222,10 @@ function ChangeList({ account, from, to, kind }: { account: string; from: Invent
           description={counts.unsure > 0 ? "Some assets could not be compared. See Cannot tell." : "In what both scans read, nothing was different."}
         />
       ) : (
-        <DataTable caption="Asset changes" rows={rows} columns={CHANGE_COLUMNS} getRowKey={(c) => c.id} />
+        <DataTable caption="Asset changes" rows={rows} columns={columns} getRowKey={(c) => c.id} />
       )}
       <More shown={rows.length} total={total} list={list} more={!!pages[pages.length - 1].next} />
+      <ChangeWhoDrawer change={whoChange} account={account} from={from} to={to} onClose={() => setWhoChange(null)} />
     </VStack>
   );
 }

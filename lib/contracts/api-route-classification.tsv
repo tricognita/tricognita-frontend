@@ -136,10 +136,12 @@
 /api/export	GET=any	POST=any	PLATFORM
 /api/feedback	GET=any	POST=any
 /api/findings	GET=roles(10)	POST=roles(10)
+/api/findings/ai-settings	GET=roles(10)	POST=ADMIN
 /api/findings/assignees	GET=ADMIN|SECOPS|SOC_LEAD	POST=ADMIN|SECOPS|SOC_LEAD
 /api/findings/controls	GET=roles(10)	POST=roles(10)
 /api/findings/sla-policy	GET=roles(10)	POST=ADMIN
 /api/findings/x	GET=roles(10)	POST=roles(10)
+/api/findings/x/explain	GET=roles(10)	POST=roles(10)
 /api/findings/x/ownership	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD
 /api/guard/x/y	GET=deny	POST=deny
 /api/healthz	GET=public	POST=public

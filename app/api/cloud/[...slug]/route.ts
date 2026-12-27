@@ -1,4 +1,5 @@
 import { callUpstream } from "@/lib/bff-upstream";
+import { isChangeWhoPath, validateChangeWho } from "@/lib/api/change-attribution";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,10 +34,12 @@ const notFound = () => Response.json({ error: "not_found" }, { status: 404 });
 
 export async function GET(req: Request, context: Context): Promise<Response> {
   const path = (await context.params).slug.join("/");
+  const isWho = isChangeWhoPath(path);
   return callUpstream({
     path: `/api/cloud/${path}${new URL(req.url).search}`,
-    precheck: () => (GET_PATHS.has(path) || CONTAINER_IMAGE.test(path) ? null : notFound()),
+    precheck: () => (GET_PATHS.has(path) || CONTAINER_IMAGE.test(path) || isWho ? null : notFound()),
     timeoutMs: 15_000,
+    validate: isWho ? validateChangeWho : undefined,
     raw: path === EXPORT ? { contentTypes: ["text/csv"], passHeaders: ["content-disposition"] } : undefined,
   });
 }

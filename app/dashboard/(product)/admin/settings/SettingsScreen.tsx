@@ -20,6 +20,7 @@ import { QueryBoundary } from "../QueryBoundary";
 import { SsoSettingsSection } from "./SsoSettingsSection";
 import { ScimSettingsSection } from "./ScimSettingsSection";
 import { SlaPolicySection } from "./SlaPolicySection";
+import { AiExplainSettingsSection } from "./AiExplainSettingsSection";
 
 /**
  * Settings — organisation facts and the tenant-scoped MFA mandate.
@@ -183,6 +184,8 @@ export function SettingsScreen({ apiBaseUrl }: { apiBaseUrl: string | null }) {
       </Section>
 
       <SlaPolicySection mfaVerified={mfaVerified} />
+
+      <AiExplainSettingsSection isAdmin={role === "ADMIN"} mfaVerified={mfaVerified} />
 
       {/* The API refuses both without two-step verification, so they are not asked for. */}
       {role === "ADMIN" && !mfaVerified && (

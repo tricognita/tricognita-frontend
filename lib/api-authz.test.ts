@@ -135,3 +135,17 @@ test("threat detections are read with findings; status changes use assigner role
   assert.equal(requiresFreshLiveness(`/api/threats/detections/${id}`, "PATCH"), true);
   assert.equal(requiresFreshLiveness("/api/threats/settings", "PUT"), true);
 });
+
+test("finding AI settings are read with findings and changed by ADMIN; explain requires viewFindings roles", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  assert.equal(roleMayCallApi("VIEWER", "/api/findings/ai-settings", "GET"), true);
+  assert.equal(roleMayCallApi("VIEWER", `/api/findings/${id}/explain`, "POST"), true);
+  assert.equal(roleMayCallApi("ADMIN", "/api/findings/ai-settings", "PUT"), true);
+  for (const role of ["SECOPS", "SOC_LEAD", "VIEWER", "AUDITOR", "DEVSECOPS", "CLOUD_ENGINEER", "CLIENT", "DESIGNER"]) {
+    assert.equal(roleMayCallApi(role, "/api/findings/ai-settings", "PUT"), false, role);
+  }
+  assert.equal(roleMayCallApi("DESIGNER", "/api/findings/ai-settings", "GET"), false);
+  assert.equal(roleMayCallApi("DESIGNER", `/api/findings/${id}/explain`, "POST"), false);
+  assert.equal(requiresFreshLiveness("/api/findings/ai-settings", "PUT"), true);
+  assert.equal(requiresFreshLiveness(`/api/findings/${id}/explain`, "POST"), true);
+});

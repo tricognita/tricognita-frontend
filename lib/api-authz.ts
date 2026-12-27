@@ -329,6 +329,8 @@ const FINDING_SLA_POLICY_API = "/api/findings/sla-policy";
 // Threat detections are read with findings; a status is changed by those who may assign a finding, the retention by ADMIN (Go also asks for MFA).
 const THREAT_DETECTIONS_API = "/api/threats/detections";
 const THREAT_SETTINGS_API = "/api/threats/settings";
+// Finding AI explanation settings are read with findings and changed by ADMIN (Go also asks for MFA).
+const FINDING_AI_SETTINGS_API = "/api/findings/ai-settings";
 
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
 const isSafeMethod = (method: string) => SAFE_METHODS.has(method.toUpperCase());
@@ -387,6 +389,7 @@ export function apiRequiredRoles(path: string, method = "GET"): Role[] | "any" |
   if (!isSafeMethod(method) && covers(path, FINDING_SLA_POLICY_API)) return ["ADMIN"];
   if (!isSafeMethod(method) && covers(path, THREAT_DETECTIONS_API)) return FINDING_ASSIGNER_ROLES;
   if (!isSafeMethod(method) && covers(path, THREAT_SETTINGS_API)) return ["ADMIN"];
+  if (!isSafeMethod(method) && covers(path, FINDING_AI_SETTINGS_API)) return ["ADMIN"];
   if (!isSafeMethod(method)) {
     const guarded = MUTATION_POLICY.find(m => covers(path, m.prefix));
     if (guarded) return guarded.roles;
@@ -444,6 +447,7 @@ export function roleMayCallApi(role: string | null | undefined, path: string, me
   if (role === "DESIGNER") {
     if (required === FINDING_ASSIGNER_ROLES) return false; // beneath /api/findings, but not a product read
   if (covers(path, "/api/compliance/evidence-package") || covers(path, "/api/compliance/custom-frameworks")) return false; // never granted to DESIGNER
+    if (covers(path, FINDING_AI_SETTINGS_API)) return false; // settings are not a finding read
     const m = method.toUpperCase();
     return DESIGNER_API.some(d => matches(path, d.prefix) && d.methods.includes(m));
   }

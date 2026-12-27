@@ -30,6 +30,7 @@ const READ_ROUTES: Array<{ path: string; capability: Capability }> = [
   { path: "/api/evidence", capability: "viewEvidence" },
   { path: "/api/threats/detections", capability: "viewFindings" },
   { path: "/api/threats/settings", capability: "viewFindings" },
+  { path: "/api/findings/ai-settings", capability: "viewFindings" },
   { path: "/api/compliance/custom-frameworks", capability: "viewControls" },
   { path: "/api/compliance/evidence-package", capability: "viewEvidence" },
 ];
