@@ -1,6 +1,9 @@
+import { isPlausibleEmail, MAX_EMAIL_LENGTH } from "@/lib/email-format";
+
 /**
- * What each alert route type needs. The Go API is the authority (api/alerts/config.go ConfigSchema): this table
- * decides which fields the form shows, and the API refuses anything it does not accept.
+ * What each alert route type needs. The Go API is the authority (API/alerts/config.go ConfigSchema
+ * and API/alerts/ticket_owner.go): this table decides which fields the form shows, and the API
+ * refuses anything it does not accept.
  */
 
 export type AlertRouteType = "slack" | "webhook" | "email" | "pagerduty" | "jira" | "splunk" | "datadog" | "sentinel" | "servicenow";
@@ -21,6 +24,26 @@ export interface AlertRouteTypeSpec {
   label: string;
   help?: string;
   fields: readonly AlertRouteField[];
+}
+
+/** Matches maxJiraAssigneeMapEntries, maxJiraAssigneeMapBytes, and jiraAccountIDRe in API/alerts/ticket_owner.go. */
+export const JIRA_ASSIGNEE_MAP_MAX_ENTRIES = 100;
+export const JIRA_ASSIGNEE_MAP_MAX_BYTES = 4096;
+export const JIRA_ACCOUNT_ID_MAX_LEN = 128;
+export const JIRA_ACCOUNT_ID_RE = /^[A-Za-z0-9:._-]{1,128}$/;
+
+export interface JiraAssigneeRow {
+  email: string;
+  accountId: string;
+}
+
+export type AlertRouteConfigValue = string | boolean | Record<string, string>;
+
+export interface AlertRouteConfigOptions {
+  /** Optional Jira assignee map rows (omitted when empty so a masked saved map is not replaced). */
+  assigneeMapRows?: readonly JiraAssigneeRow[];
+  /** Optional ServiceNow assign_by_email toggle. */
+  assignByEmail?: boolean;
 }
 
 const DELIVERY_HELP = "It must be a public https address. It is shown back as a host only.";
@@ -104,6 +127,60 @@ export const ALERT_ROUTE_TYPES: readonly AlertRouteTypeSpec[] = [
 
 export const alertRouteType = (type: string): AlertRouteTypeSpec | undefined => ALERT_ROUTE_TYPES.find((t) => t.type === type);
 
+/** Bare e-mail check matching API/alerts/ticket_owner.go without echoing input values. */
+export function isValidBareEmail(raw: string): boolean {
+  const s = raw.trim();
+  if (s === "" || s.length > MAX_EMAIL_LENGTH) return false;
+  if (/[<>"(),;:\[\]\\\x00-\x1f\x7f]/.test(s)) return false;
+  return isPlausibleEmail(s);
+}
+
+/** UTF-8 byte length of the serialized Jira assignee map JSON object. */
+export function jiraAssigneeMapBytes(map: Record<string, string>): number {
+  return new TextEncoder().encode(JSON.stringify(map)).length;
+}
+
+export type JiraAssigneeMapValidation =
+  | { ok: true; map: Record<string, string> }
+  | { ok: false; message: string };
+
+/**
+ * Validates Jira assignee map rows against API/alerts/ticket_owner.go rules.
+ * Completely blank rows are ignored. Error messages never echo e-mail addresses or account IDs.
+ */
+export function validateJiraAssigneeRows(rows: readonly JiraAssigneeRow[]): JiraAssigneeMapValidation {
+  const map: Record<string, string> = {};
+  let count = 0;
+
+  for (const row of rows) {
+    const email = row.email.trim().toLowerCase();
+    const accountId = row.accountId.trim();
+    if (email === "" && accountId === "") continue;
+    if (email === "" || accountId === "") {
+      return { ok: false, message: "Each row needs both an e-mail address and a Jira account ID." };
+    }
+    if (!isValidBareEmail(email)) {
+      return { ok: false, message: "Each e-mail address in the assignee map must be valid." };
+    }
+    if (!JIRA_ACCOUNT_ID_RE.test(accountId)) {
+      return { ok: false, message: "Each Jira account ID must be 1 to 128 letters, digits, or : . _ -." };
+    }
+    if (Object.prototype.hasOwnProperty.call(map, email)) {
+      return { ok: false, message: "Each e-mail address can only appear once in the assignee map." };
+    }
+    count += 1;
+    if (count > JIRA_ASSIGNEE_MAP_MAX_ENTRIES) {
+      return { ok: false, message: `The assignee map can have at most ${JIRA_ASSIGNEE_MAP_MAX_ENTRIES} entries.` };
+    }
+    map[email] = accountId;
+  }
+
+  if (count > 0 && jiraAssigneeMapBytes(map) > JIRA_ASSIGNEE_MAP_MAX_BYTES) {
+    return { ok: false, message: `The assignee map must be at most ${JIRA_ASSIGNEE_MAP_MAX_BYTES} bytes.` };
+  }
+  return { ok: true, map };
+}
+
 /** The config object to send: only this type's fields, trimmed, blanks left out. Null while a field is missing or not https. */
 export function buildRouteConfig(spec: AlertRouteTypeSpec, values: Record<string, string>): Record<string, string> | null {
   const out: Record<string, string> = {};
@@ -117,4 +194,34 @@ export function buildRouteConfig(spec: AlertRouteTypeSpec, values: Record<string
     out[f.key] = v;
   }
   return out;
+}
+
+export type AlertRouteConfigResult =
+  | { ok: true; config: Record<string, AlertRouteConfigValue> }
+  | { ok: false; message: string | null };
+
+/**
+ * Builds the full alert route config payload including Jira assignee_map (only when
+ * new entries are provided) and ServiceNow assign_by_email.
+ */
+export function buildAlertRouteConfig(
+  spec: AlertRouteTypeSpec,
+  values: Record<string, string>,
+  options: AlertRouteConfigOptions = {},
+): AlertRouteConfigResult {
+  const base = buildRouteConfig(spec, values);
+  if (!base) return { ok: false, message: null };
+  const out: Record<string, AlertRouteConfigValue> = { ...base };
+
+  if (spec.type === "jira" && options.assigneeMapRows && options.assigneeMapRows.length > 0) {
+    const validated = validateJiraAssigneeRows(options.assigneeMapRows);
+    if (!validated.ok) return { ok: false, message: validated.message };
+    if (Object.keys(validated.map).length > 0) {
+      out.assignee_map = validated.map;
+    }
+  }
+  if (spec.type === "servicenow" && typeof options.assignByEmail === "boolean") {
+    out.assign_by_email = options.assignByEmail;
+  }
+  return { ok: true, config: out };
 }

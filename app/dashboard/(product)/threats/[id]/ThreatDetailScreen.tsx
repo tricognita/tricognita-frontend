@@ -22,6 +22,7 @@ import {
 } from "@/lib/ui";
 import { ASSET_STATE_LABEL, type AssetState } from "@/lib/api/assets";
 import { isDeniedError } from "@/lib/api/client";
+import type { ThreatContext } from "@/lib/api/threat-context";
 import {
   THREAT_REASON_MAX,
   changeDetectionStatus,
@@ -40,6 +41,7 @@ import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
 import { SeverityText } from "../../findings/FindingState";
 import { SourceCoveragePanel } from "../DetectionsSection";
+import { ThreatContextSection } from "./ThreatContextSection";
 
 const TEXTAREA =
   "w-full rounded-[var(--radius-tight)] border border-[var(--border)] bg-transparent px-3 py-2 text-[var(--text-sm)] text-[var(--fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)]";
@@ -115,6 +117,7 @@ export function ThreatDetailScreen({ detectionId }: { detectionId: string }) {
   const data = detail.data;
   const d = data.detection;
   const sev = normalizeSeverity(d.severity);
+  const context = (data as ThreatDetectionDetail & { context?: ThreatContext }).context;
   const accountName = (id: string) => {
     const match = accounts.data?.find((a) => a.id === id);
     return match ? match.alias || match.accountIdMasked : `Account ${id.slice(0, 8)}`;
@@ -185,6 +188,8 @@ export function ThreatDetailScreen({ detectionId }: { detectionId: string }) {
           </VStack>
         </Card>
       </Section>
+
+      <ThreatContextSection context={context} />
 
       <Section title="Who">
         <Card>

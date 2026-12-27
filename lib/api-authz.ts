@@ -197,12 +197,14 @@ export const AUDITOR_API = [
   "/api/cloud/ciem",
   "/api/cloud/cwpp",
   "/api/cloud/kspm",
+  "/api/k8s/coverage",
   "/api/cloud/dspm",
   "/api/cloud/vulnerabilities",
   "/api/cloud/threats",
   "/api/threats",
   "/api/cloud/cdr",
   "/api/cloud/cnapp/summary",
+  "/api/cloud/engine-coverage",
   "/api/cloud/inventory",
   "/api/cloud/package-vulnerabilities",
   "/api/cloud/containers",
@@ -305,6 +307,8 @@ export const MUTATION_POLICY: Array<{ prefix: string; roles: Role[] }> = [
   { prefix: "/api/scans", roles: ["ADMIN", "SECOPS"] },
   // Connecting GitHub, the merge policy and letting a pull request through. Before "/api/code": the first match counts.
   { prefix: "/api/code/github", roles: ["ADMIN"] },
+  // Licence rules: ADMIN + MFA in Go. Before "/api/code": the first match counts.
+  { prefix: "/api/code/license-policy", roles: ["ADMIN"] },
   // Submitting code to be checked is the viewIaC roster (rbac.ts).
   { prefix: "/api/code", roles: ["ADMIN", "SECOPS", "SOC_LEAD", "DEVSECOPS"] },
   // Recording, approving and revoking an accepted risk is the manageExceptions roster (rbac.ts); the Go API

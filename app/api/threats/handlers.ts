@@ -1,5 +1,6 @@
 import { callUpstream, defaultUpstreamDeps, type UpstreamDeps } from "@/lib/bff-upstream";
 import { roleMayCallApi } from "@/lib/api-authz";
+import { validateThreatContext } from "@/lib/api/threat-context";
 import {
   THREAT_SETTINGS_PATH,
   planDetectionGet,
@@ -24,6 +25,16 @@ const SETTINGS_MAX_BODY = 2 * 1024;
 const refuse = (status: number, message: string) =>
   Response.json({ error: status === 404 ? "not_found" : "invalid_request", message }, { status });
 
+function validateDetectionDetailWithContext(body: unknown): string | null {
+  const baseErr = validateDetectionDetail(body);
+  if (baseErr) return baseErr;
+  const obj = body as Record<string, unknown>;
+  if (obj.context !== undefined) {
+    return validateThreatContext(obj.context);
+  }
+  return null;
+}
+
 export async function listDetections(req: Request, deps: UpstreamDeps = defaultUpstreamDeps): Promise<Response> {
   const session = await deps.getSession();
   if (!session) return Response.json({ error: "authentication_required" }, { status: 401 });
@@ -41,7 +52,7 @@ export async function getDetection(id: string, deps: UpstreamDeps = defaultUpstr
   const plan = planDetectionGet(id);
   if (!plan.ok) return refuse(plan.status, plan.message);
   return callUpstream(
-    { path: plan.path, validate: validateDetectionDetail },
+    { path: plan.path, validate: validateDetectionDetailWithContext },
     { ...deps, getSession: async () => session },
   );
 }

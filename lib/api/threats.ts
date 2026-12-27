@@ -1,5 +1,6 @@
 import { ApiError, apiGet, apiSend } from "./client";
 import { NotImplementedError } from "@/lib/data/types";
+import type { ThreatContext } from "./threat-context";
 
 /**
  * Threat detections API client, validators, and pure display helpers.
@@ -108,6 +109,7 @@ export interface ThreatDetectionDetail {
   links_truncated: boolean;
   assessment_state: string;
   source_states: ThreatSourceState[];
+  context?: ThreatContext;
 }
 
 export interface ThreatSettings {

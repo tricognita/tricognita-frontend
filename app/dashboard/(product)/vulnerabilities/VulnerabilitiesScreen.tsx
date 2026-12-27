@@ -18,6 +18,7 @@ import { FindingDue } from "@/lib/product/FindingDue";
 import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
 import { SeverityText } from "../findings/FindingState";
+import { VulnerabilityFixDrawer } from "./VulnerabilityFixDrawer";
 
 const INPUT = "rounded-[var(--radius-tight)] border border-[var(--border)] bg-transparent px-2 py-1 text-[var(--text-xs)]";
 const DESCRIPTION = "Known weaknesses in installed packages, as Amazon Inspector reports them, the most urgent first.";
@@ -37,72 +38,87 @@ export function VulnerabilitiesScreen() {
   return <Vulnerabilities />;
 }
 
-const COLUMNS: Column<PackageVulnerability>[] = [
-  {
-    id: "id",
-    header: "Vulnerability",
-    mobile: "title",
-    cell: (f) => (
-      <VStack gap="xs" className="min-w-0">
-        <Link href={`/dashboard/findings/${encodeURIComponent(f.id)}`} className="text-[var(--text-sm)] font-medium underline underline-offset-2">{f.vulnerability.id}</Link>
-        <span className="text-[var(--text-xs)] text-[var(--fg-muted)]">{priorityReason(f.vulnerability, f.severity)}</span>
-      </VStack>
-    ),
-  },
-  { id: "priority", header: "Priority", mobile: "status", cell: (f) => <Badge size="xs" intent={PRIORITY_INTENT[f.vulnerability.priority]}>{PRIORITY_LABEL[f.vulnerability.priority]}</Badge> },
-  { id: "severity", header: "Severity", mobile: "supporting", cell: (f) => <SeverityText severity={f.severity} /> },
-  {
-    id: "epss",
-    header: "EPSS",
-    mobile: "supporting",
-    cell: (f) => (
-      <span className="text-[var(--text-xs)]" title="The chance that it is exploited in the next 30 days.">
-        {epssText(f.vulnerability.epss)}
-        {f.vulnerability.epss.as_of && <span className="block text-[var(--fg-muted)]"><DateTime value={f.vulnerability.epss.as_of} variant="relative" /></span>}
-      </span>
-    ),
-  },
-  {
-    id: "packages",
-    header: "Package",
-    mobile: "supporting",
-    cell: (f) =>
-      f.vulnerability.packages.length === 0 ? (
-        <span className="text-[var(--text-xs)] text-[var(--fg-muted)]">Known after the next scan</span>
-      ) : (
-        <VStack gap="xs" className="min-w-0 break-words text-[var(--text-xs)]">
-          {f.vulnerability.packages.map((p, i) => (
-            <span key={i}>{p.name} {p.installed || "(version unknown)"}: {p.fixed ? `fixed in ${p.fixed}` : "no fixed version known"}</span>
-          ))}
+function makeColumns(onInspectFix: (f: PackageVulnerability) => void): Column<PackageVulnerability>[] {
+  return [
+    {
+      id: "id",
+      header: "Vulnerability",
+      mobile: "title",
+      cell: (f) => (
+        <VStack gap="xs" className="min-w-0">
+          <Link href={`/dashboard/findings/${encodeURIComponent(f.id)}`} className="text-[var(--text-sm)] font-medium underline underline-offset-2">{f.vulnerability.id}</Link>
+          <span className="text-[var(--text-xs)] text-[var(--fg-muted)]">{priorityReason(f.vulnerability, f.severity)}</span>
         </VStack>
       ),
-  },
-  {
-    id: "resource",
-    header: "Resource",
-    mobile: "supporting",
-    cell: (f) => (
-      <VStack gap="xs" className="min-w-0 break-words text-[var(--text-xs)]">
-        <span>{f.resource.label}</span>
-        <span className="text-[var(--fg-muted)]">{[f.resource.type, f.resource.region, f.account.ref].filter(Boolean).join(" · ")}</span>
-      </VStack>
-    ),
-  },
-  { id: "seen", header: "First seen", mobile: "supporting", cell: (f) => <DateTime value={f.firstSeenAt} variant="relative" /> },
-  {
-    id: "due",
-    header: "Due",
-    mobile: "supporting",
-    cell: (f) => <span className="text-[var(--text-xs)]">{f.sla || f.ownership?.due_date ? <FindingDue ownership={f.ownership ?? null} sla={f.sla ?? null} /> : "No deadline"}</span>,
-  },
-  { id: "owner", header: "Owner", mobile: "supporting", cell: (f) => <span className="text-[var(--text-xs)]">{assignedLabel(f.assigned)}</span> },
-];
+    },
+    { id: "priority", header: "Priority", mobile: "status", cell: (f) => <Badge size="xs" intent={PRIORITY_INTENT[f.vulnerability.priority]}>{PRIORITY_LABEL[f.vulnerability.priority]}</Badge> },
+    { id: "severity", header: "Severity", mobile: "supporting", cell: (f) => <SeverityText severity={f.severity} /> },
+    {
+      id: "epss",
+      header: "EPSS",
+      mobile: "supporting",
+      cell: (f) => (
+        <span className="text-[var(--text-xs)]" title="The chance that it is exploited in the next 30 days.">
+          {epssText(f.vulnerability.epss)}
+          {f.vulnerability.epss.as_of && <span className="block text-[var(--fg-muted)]"><DateTime value={f.vulnerability.epss.as_of} variant="relative" /></span>}
+        </span>
+      ),
+    },
+    {
+      id: "packages",
+      header: "Package",
+      mobile: "supporting",
+      cell: (f) => (
+        <VStack gap="xs" className="min-w-0 break-words text-[var(--text-xs)]">
+          {f.vulnerability.packages.length === 0 ? (
+            <span className="text-[var(--fg-muted)]">Known after the next scan</span>
+          ) : (
+            f.vulnerability.packages.map((p, i) => (
+              <span key={i}>{p.name} {p.installed || "(version unknown)"}: {p.fixed ? `fixed in ${p.fixed}` : "no fixed version known"}</span>
+            ))
+          )}
+          <div>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              aria-label={`Which version fixes ${f.vulnerability.id}?`}
+              onClick={() => onInspectFix(f)}
+            >
+              Which version fixes this?
+            </Button>
+          </div>
+        </VStack>
+      ),
+    },
+    {
+      id: "resource",
+      header: "Resource",
+      mobile: "supporting",
+      cell: (f) => (
+        <VStack gap="xs" className="min-w-0 break-words text-[var(--text-xs)]">
+          <span>{f.resource.label}</span>
+          <span className="text-[var(--fg-muted)]">{[f.resource.type, f.resource.region, f.account.ref].filter(Boolean).join(" · ")}</span>
+        </VStack>
+      ),
+    },
+    { id: "seen", header: "First seen", mobile: "supporting", cell: (f) => <DateTime value={f.firstSeenAt} variant="relative" /> },
+    {
+      id: "due",
+      header: "Due",
+      mobile: "supporting",
+      cell: (f) => <span className="text-[var(--text-xs)]">{f.sla || f.ownership?.due_date ? <FindingDue ownership={f.ownership ?? null} sla={f.sla ?? null} /> : "No deadline"}</span>,
+    },
+    { id: "owner", header: "Owner", mobile: "supporting", cell: (f) => <span className="text-[var(--text-xs)]">{assignedLabel(f.assigned)}</span> },
+  ];
+}
 
 function Vulnerabilities() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const names = useCloudAccounts();
+  const [selectedFix, setSelectedFix] = React.useState<PackageVulnerability | null>(null);
   const filters = vulnFilters(params);
   const query = filters.toString();
   const get = (k: VulnFilter) => filters.get(k) ?? "";
@@ -117,6 +133,7 @@ function Vulnerabilities() {
     fetchVulnPage,
     { revalidateOnFocus: false, revalidateFirstPage: false, shouldRetryOnError: false },
   );
+  const columns = React.useMemo(() => makeColumns((f) => setSelectedFix(f)), []);
   const pages = list.data ?? [];
   const first = pages[0];
   const rows = pages.flatMap((p) => p.vulnerabilities);
@@ -144,7 +161,7 @@ function Vulnerabilities() {
           {chip("owner", "", "Anyone")}
           {chip("owner", "me", "Assigned to me")}
           {chip("owner", "none", "Unassigned")}
-          <FilterChip active={get("overdue") === "true"} onClick={() => set("overdue", get("overdue") ? "" : "true")}>Overdue</FilterChip>
+          <FilterChip active={get("overdue") === "true"} onClick={() => set(kOr("overdue"), get("overdue") ? "" : "true")}>Overdue</FilterChip>
           <FilterChip active={get("status") === "fixed"} onClick={() => set("status", get("status") ? "" : "fixed")}>Fixed</FilterChip>
           {get("image") && <FilterChip active onClick={() => set("image", "")}>One container image (show all)</FilterChip>}
         </FilterBar>
@@ -185,7 +202,7 @@ function Vulnerabilities() {
           {rows.length === 0 ? (
             <Empty kind={emptyKind(first.accounts, query !== "" && query !== `cloud_account_id=${get("cloud_account_id")}`)} />
           ) : (
-            <DataTable caption="Package vulnerabilities" rows={rows} columns={COLUMNS} getRowKey={(f) => f.id} />
+            <DataTable caption="Package vulnerabilities" rows={rows} columns={columns} getRowKey={(f) => f.id} />
           )}
           <div className="flex items-center gap-3 text-[var(--text-xs)] text-[var(--fg-muted)]">
             {rows.length > 0 && <span>Showing {rows.length} of {first.total}</span>}
@@ -196,9 +213,13 @@ function Vulnerabilities() {
           </div>
         </VStack>
       )}
+
+      <VulnerabilityFixDrawer vulnerability={selectedFix} onClose={() => setSelectedFix(null)} />
     </VStack>
   );
 }
+
+const kOr = (k: VulnFilter): VulnFilter => k;
 
 function Coverage({ accounts, name }: { accounts: VulnAccount[]; name: (a: VulnAccount) => string }) {
   const gaps = accounts.filter((a) => a.state !== "assessed");

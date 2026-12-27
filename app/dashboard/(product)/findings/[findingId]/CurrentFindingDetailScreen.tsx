@@ -8,6 +8,7 @@ import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
 import { FindingState, SeverityText } from "../FindingState";
 import { ExplainFindingPanel } from "./ExplainFindingPanel";
+import { FindingTicketPanel } from "./FindingTicketPanel";
 import { OwnershipPanel } from "./OwnershipPanel";
 
 type Load =
@@ -130,6 +131,8 @@ export function CurrentFindingDetailScreen({ findingId }: { findingId: string })
           onReload={() => setNonce((n) => n + 1)}
         />
       </Section>
+
+      <FindingTicketPanel key={f.id} findingId={f.id} />
 
       <Section eyebrow="Affected resource" title="Resource">
         <Card>

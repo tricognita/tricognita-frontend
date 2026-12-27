@@ -25,7 +25,18 @@ import {
   setAlertRouteEnabled,
   type AlertRouteRow,
 } from "@/lib/api/admin";
-import { ALERT_ROUTE_TYPES, alertRouteType, buildRouteConfig, type AlertRouteType } from "@/lib/domain/alert-route-types";
+import {
+  ALERT_ROUTE_TYPES,
+  alertRouteType,
+  buildAlertRouteConfig,
+  type AlertRouteType,
+  type JiraAssigneeRow,
+} from "@/lib/domain/alert-route-types";
+import {
+  JiraAssigneeMapEditor,
+  RouteTicketSummary,
+  ServiceNowAssignByEmailToggle,
+} from "@/lib/product/AlertRouteTicketFields";
 import { canDo } from "@/lib/rbac";
 import { useSession } from "@/lib/use-session";
 
@@ -84,6 +95,7 @@ function RouteRow({ route, onChanged }: { route: AlertRouteRow; onChanged: () =>
             </>
           )}
         </p>
+        <RouteTicketSummary route={route} />
         <HStack gap="sm" className="flex-wrap">
           <Button
             size="sm"
@@ -123,15 +135,18 @@ function AddRoute({ onAdded }: { onAdded: () => void }) {
   const [name, setName] = useState("");
   const [type, setType] = useState<AlertRouteType>("slack");
   const [values, setValues] = useState<Record<string, string>>({});
+  const [assigneeRows, setAssigneeRows] = useState<JiraAssigneeRow[]>([]);
+  const [assignByEmail, setAssignByEmail] = useState(false);
   const [severity, setSeverity] = useState<(typeof SEVERITIES)[number]>("HIGH");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const spec = alertRouteType(type)!;
-  const config = buildRouteConfig(spec, values);
+  const built = buildAlertRouteConfig(spec, values, { assigneeMapRows: assigneeRows, assignByEmail });
+  const assigneeError = type === "jira" && !built.ok ? built.message : null;
 
   async function submit() {
-    if (!config) return;
+    if (!built.ok) return;
     setBusy(true);
     setMsg(null);
     try {
@@ -139,11 +154,13 @@ function AddRoute({ onAdded }: { onAdded: () => void }) {
         name: name.trim(),
         route_type: type,
         min_severity: severity,
-        config,
+        config: built.config,
       });
       setMsg({ ok: true, text: "Route saved. No test message was sent." });
       setName("");
       setValues({});
+      setAssigneeRows([]);
+      setAssignByEmail(false);
       onAdded();
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
@@ -168,6 +185,8 @@ function AddRoute({ onAdded }: { onAdded: () => void }) {
             onChange={(e) => {
               setType(e.target.value as AlertRouteType);
               setValues({});
+              setAssigneeRows([]);
+              setAssignByEmail(false);
             }}
           >
             {ALERT_ROUTE_TYPES.map((t) => (
@@ -192,6 +211,21 @@ function AddRoute({ onAdded }: { onAdded: () => void }) {
             {f.help && <span className="text-[10px] text-[var(--fg-subtle)]">{f.help}</span>}
           </label>
         ))}
+        {type === "jira" && (
+          <JiraAssigneeMapEditor
+            rows={assigneeRows}
+            disabled={busy}
+            error={assigneeError}
+            onChange={setAssigneeRows}
+          />
+        )}
+        {type === "servicenow" && (
+          <ServiceNowAssignByEmailToggle
+            checked={assignByEmail}
+            disabled={busy}
+            onChange={setAssignByEmail}
+          />
+        )}
         <label className="flex flex-col gap-1">
           <span className={LABEL}>Announce findings of at least</span>
           <select className={INPUT} value={severity} onChange={(e) => setSeverity(e.target.value as (typeof SEVERITIES)[number])}>
@@ -203,7 +237,7 @@ function AddRoute({ onAdded }: { onAdded: () => void }) {
           </select>
         </label>
         <HStack>
-          <Button size="sm" disabled={busy || name.trim() === "" || config === null} onClick={() => void submit()}>
+          <Button size="sm" disabled={busy || name.trim() === "" || !built.ok} onClick={() => void submit()}>
             {busy ? "Saving…" : "Save route"}
           </Button>
         </HStack>

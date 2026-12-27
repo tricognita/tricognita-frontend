@@ -149,3 +149,21 @@ test("finding AI settings are read with findings and changed by ADMIN; explain r
   assert.equal(requiresFreshLiveness("/api/findings/ai-settings", "PUT"), true);
   assert.equal(requiresFreshLiveness(`/api/findings/${id}/explain`, "POST"), true);
 });
+
+test("finding tickets inherit finding read permissions", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  assert.deepEqual(apiRequiredRoles(`/api/findings/${id}/ticket`, "GET"), apiRequiredRoles(`/api/findings/${id}`, "GET"));
+  assert.equal(roleMayCallApi("VIEWER", `/api/findings/${id}/ticket`, "GET"), true);
+  assert.equal(roleMayCallApi("DESIGNER", `/api/findings/${id}/ticket`, "GET"), true);
+  assert.equal(roleMayCallApi(null, `/api/findings/${id}/ticket`, "GET"), false);
+});
+
+test("Kubernetes benchmark coverage admits the same roles as /api/cloud/kspm and denies DESIGNER", () => {
+  assert.deepEqual(apiRequiredRoles("/api/k8s/coverage", "GET"), apiRequiredRoles("/api/cloud/kspm", "GET"));
+  for (const role of ["ADMIN", "SECOPS", "AUDITOR", "VIEWER"]) {
+    assert.equal(roleMayCallApi(role, "/api/k8s/coverage", "GET"), true, role);
+  }
+  assert.equal(roleMayCallApi("DESIGNER", "/api/k8s/coverage", "GET"), false);
+  assert.equal(roleMayCallApi(null, "/api/k8s/coverage", "GET"), false);
+  assert.equal(requiresFreshLiveness("/api/k8s/coverage", "GET"), false);
+});

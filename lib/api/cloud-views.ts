@@ -40,6 +40,12 @@ const list = (o: Wire, key: string): Wire[] => {
   if (!Array.isArray(v) || count(o, "count") !== v.length) throw unreadable(key);
   return v.map(obj);
 };
+const optionalStringArray = (o: Wire, key: string): string[] => {
+  const v = o[key];
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v) || !v.every((item) => typeof item === "string")) throw unreadable(key);
+  return v as string[];
+};
 /** A severity the page does not know is "unknown", never a low one. */
 const severity = (o: Wire): string => {
   const s = optional(o, "severity").toLowerCase();
@@ -120,6 +126,57 @@ export const fetchDataStores = async (path: string) => parseDataStores(await api
 
 // ── Kubernetes ──────────────────────────────────────────────────────────────
 
+/** Structured RBAC attribution matching API/k8s/rbac.go RBACDetail. */
+export interface RbacDetail {
+  role: string;
+  roleSource: string; // submitted | builtin | aggregated | role_not_submitted
+  bound: boolean;
+  scope: string; // cluster | namespace:<ns> | namespaces | unbound
+  rules: string[];
+  bindings: string[];
+  subjects: string[];
+  fullRiskSeverity: string; // lowercase severity when set, "unknown" if unrecognised, or ""
+  aggregationSelectors: string[];
+}
+
+export const RBAC_ROLE_SOURCE_LABEL: Record<string, string> = {
+  submitted: "included in this file",
+  builtin: "built-in Kubernetes role",
+  aggregated: "aggregated role (permissions not fully known)",
+  role_not_submitted: "role not included in this file (rights unknown)",
+};
+
+export function rbacRoleSourceText(source: string): string {
+  return RBAC_ROLE_SOURCE_LABEL[source] ?? "unknown source";
+}
+
+export function rbacScopeText(scope: string): string {
+  if (scope === "cluster") return "Cluster-wide";
+  if (scope === "namespaces") return "Multiple namespaces";
+  if (scope === "unbound") return "Unbound (in this file)";
+  if (scope.startsWith("namespace:")) return `Namespace: ${scope.slice("namespace:".length)}`;
+  return scope.trim() ? scope : "Unknown";
+}
+
+export function parseRbacDetail(raw: unknown): RbacDetail | null {
+  if (raw === undefined || raw === null) return null;
+  const r = obj(raw);
+  if (typeof r.role !== "string" || typeof r.bound !== "boolean") throw unreadable("rbac");
+  const rawFullRisk = optional(r, "full_risk_severity").toLowerCase();
+  const fullRiskSeverity = rawFullRisk ? (SEVERITIES.includes(rawFullRisk) ? rawFullRisk : "unknown") : "";
+  return {
+    role: r.role,
+    roleSource: optional(r, "role_source"),
+    bound: r.bound,
+    scope: optional(r, "scope"),
+    rules: optionalStringArray(r, "rules"),
+    bindings: optionalStringArray(r, "bindings"),
+    subjects: optionalStringArray(r, "subjects"),
+    fullRiskSeverity,
+    aggregationSelectors: optionalStringArray(r, "aggregation_selectors"),
+  };
+}
+
 export interface KubernetesFinding {
   key: string;
   /** "eks" from a cloud scan, "file" from a workload file that was checked here. */
@@ -130,6 +187,7 @@ export interface KubernetesFinding {
   namespace: string;
   accountRef: string;
   fix: string;
+  rbac: RbacDetail | null;
 }
 export interface Kubernetes extends ViewCoverage { clusters: number; findings: KubernetesFinding[] }
 
@@ -152,8 +210,15 @@ export function parseKubernetes(body: unknown): Kubernetes {
       const source = text(f, "source");
       if (source !== "eks_scan" && source !== "k8s_manifest") throw unreadable("source");
       return {
-        key: `${text(f, "rule_id")}#${i}`, source: source === "eks_scan" ? "eks" : "file", title: text(f, "title"), severity: severity(f),
-        resource: text(f, "resource_ref"), namespace: optional(f, "namespace"), accountRef: optional(f, "account_ref"), fix: fixText(optional(f, "remediation")),
+        key: `${text(f, "rule_id")}#${i}`,
+        source: source === "eks_scan" ? "eks" : "file",
+        title: text(f, "title"),
+        severity: severity(f),
+        resource: text(f, "resource_ref"),
+        namespace: optional(f, "namespace"),
+        accountRef: optional(f, "account_ref"),
+        fix: fixText(optional(f, "remediation")),
+        rbac: parseRbacDetail(f.rbac),
       };
     }),
   };
@@ -161,26 +226,85 @@ export function parseKubernetes(body: unknown): Kubernetes {
 export const KUBERNETES_PATH = "/api/cloud/kspm";
 export const fetchKubernetes = async (path: string) => parseKubernetes(await apiGet<unknown>(path, "Kubernetes security"));
 
-/** The API accepts requests up to 1 MiB. */
+/** The API accepts requests up to 1 MiB through maxBodyMiddleware. */
 export const MANIFEST_MAX_BYTES = 1024 * 1024;
 
+export interface AuditFinding {
+  key: string;
+  ruleId: string;
+  title: string;
+  severity: string;
+  resource: string;
+  resourceKind: string;
+  namespace: string;
+  detail: string;
+  fix: string;
+  rbac: RbacDetail | null;
+}
+
 export interface FileCheck {
-  /** Workloads that were checked. */
+  /** Objects (workloads or RBAC objects) that were checked. */
   checked: number;
   problems: number;
-  notChecked: Array<{ kind: string; name: string; reason: string }>;
+  notChecked: Array<{ kind: string; name: string; reason: string; code: string }>;
+  /** Findings returned directly by POST /api/k8s/audit, including RBAC details when present. */
+  findings: AuditFinding[];
 }
-const NOT_CHECKED_REASON: Record<string, string> = {
-  unsupported_kind: "this kind of object is not checked", unreadable: "it could not be read", no_name: "it has no name", no_containers: "it has no containers",
+
+export const NOT_CHECKED_REASON: Record<string, string> = {
+  unsupported_kind: "this kind of object is not checked",
+  unreadable: "it could not be read",
+  no_name: "it has no name",
+  no_containers: "it has no containers",
+  role_not_submitted: "the Role or ClusterRole it references was not included in this file, so its rights are not known",
+  aggregated_role_not_fully_known: "it is an aggregated ClusterRole whose combined permissions are not fully known from this file",
 };
+
+const INCOMPLETE_RBAC_REASONS = new Set(["role_not_submitted", "aggregated_role_not_fully_known"]);
+
+function parseAuditFindings(raw: unknown): AuditFinding[] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) throw unreadable("findings");
+  return raw.map((item, i) => {
+    const f = obj(item);
+    const ruleId = optional(f, "rule_id");
+    const resource = optional(f, "resource_name");
+    const namespace = optional(f, "namespace");
+    return {
+      key: `${ruleId || "finding"}#${resource}#${namespace}#${i}`,
+      ruleId,
+      title: optional(f, "title") || "Kubernetes finding",
+      severity: severity(f),
+      resource,
+      resourceKind: optional(f, "resource_kind"),
+      namespace,
+      detail: optional(f, "detail"),
+      fix: fixText(optional(f, "remediation")),
+      rbac: parseRbacDetail(f.rbac),
+    };
+  });
+}
 
 export function parseFileCheck(body: unknown): FileCheck {
   const b = obj(body);
   const checked = count(b, "checked");
-  if (checked === 0 || !Array.isArray(b.not_checked)) throw unreadable("result");
+  if (!Array.isArray(b.not_checked)) throw unreadable("result");
+  const rawNotChecked = b.not_checked.map(obj);
+  const hasIncompleteRbac = rawNotChecked.some((n) => INCOMPLETE_RBAC_REASONS.has(optional(n, "reason")));
+  if (checked === 0 && !hasIncompleteRbac) throw unreadable("result");
   return {
-    checked, problems: count(obj(b.summary), "total"),
-    notChecked: b.not_checked.map(obj).map((n) => ({ kind: optional(n, "kind"), name: optional(n, "name"), reason: NOT_CHECKED_REASON[optional(n, "reason")] ?? "no reason was given" })),
+    checked,
+    problems: count(obj(b.summary), "total"),
+    notChecked: rawNotChecked.map((n) => {
+      const code = optional(n, "reason");
+      return {
+        kind: optional(n, "kind"),
+        name: optional(n, "name"),
+        code,
+        reason: NOT_CHECKED_REASON[code] ?? "no reason was given",
+      };
+    }),
+    findings: parseAuditFindings(b.findings),
   };
 }
 
@@ -195,9 +319,18 @@ export async function checkWorkloadFile(content: string): Promise<FileCheck> {
   try {
     return parseFileCheck(await apiSend<unknown>("POST", "/api/k8s/audit", "check this file", json));
   } catch (e) {
-    if (e instanceof ApiError && e.code === "no_workload_to_check") throw new Error("Nothing in this file can be checked: it has no pod, deployment, stateful set, daemon set, replica set, job or cron job.");
-    if (e instanceof ApiError && e.code === "results_not_stored") throw new Error("The result could not be saved, so nothing was changed. Try again shortly.");
-    if (e instanceof ApiError && (e.status === 400 || e.status === 413)) throw new Error("This file could not be read. It must be “kubectl … -o json” output and smaller than 1 MB.");
+    if (e instanceof ApiError && e.code === "manifest_too_large") {
+      throw new Error("This file is too large or has too many objects (at most 5,000 objects). Export fewer namespaces or split the resource kinds into separate files and try again.");
+    }
+    if (e instanceof ApiError && e.code === "no_workload_to_check") {
+      throw new Error("Nothing in this file can be checked: it has no pod, deployment, stateful set, daemon set, replica set, job, cron job, Role, ClusterRole, RoleBinding or ClusterRoleBinding.");
+    }
+    if (e instanceof ApiError && e.code === "results_not_stored") {
+      throw new Error("The result could not be saved, so nothing was changed. Try again shortly.");
+    }
+    if (e instanceof ApiError && (e.status === 400 || e.status === 413)) {
+      throw new Error("This file could not be read. It must be “kubectl … -o json” output and smaller than 1 MB.");
+    }
     throw e;
   }
 }

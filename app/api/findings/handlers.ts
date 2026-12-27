@@ -2,6 +2,7 @@ import { callUpstream, defaultUpstreamDeps, type UpstreamDeps } from "@/lib/bff-
 import { roleMayCallApi } from "@/lib/api-authz";
 import { planOwnershipUpdate, validateAssignees } from "@/lib/api/finding-ownership";
 import { planSlaPolicyUpdate, validateSlaPolicy } from "@/lib/api/finding-sla";
+import { planFindingTicketRequest, validateFindingTicketResponse } from "@/lib/api/finding-ticket";
 import {
   AI_EXPLAIN_BODY_LIMIT,
   AI_EXPLAIN_SETTINGS_PATH,
@@ -39,6 +40,23 @@ export async function listFindings(req: Request, deps: UpstreamDeps = defaultUps
 export async function getFinding(id: string, deps: UpstreamDeps = defaultUpstreamDeps): Promise<Response> {
   const plan = planFindingRequest(id);
   return relay(plan, validateFinding, deps);
+}
+
+export async function getFindingTicket(id: string, deps: UpstreamDeps = defaultUpstreamDeps): Promise<Response> {
+  const session = await deps.getSession();
+  if (!session) return Response.json({ error: "authentication_required" }, { status: 401 });
+  const authPath = `/api/findings/${encodeURIComponent(id)}/ticket`;
+  if (!roleMayCallApi(session.role, authPath, "GET")) {
+    return Response.json({ error: "forbidden", message: "your role cannot read finding tickets" }, { status: 403 });
+  }
+  const plan = planFindingTicketRequest(id);
+  if (!plan.ok) return refuse(plan.status, plan.message);
+  return noStore(
+    await callUpstream(
+      { path: plan.path, validate: validateFindingTicketResponse },
+      { ...deps, getSession: async () => session },
+    ),
+  );
 }
 
 const MAX_BODY = 8 * 1024;

@@ -1,8 +1,9 @@
 import { ApiError, apiGet, mfaNeeded } from "./client";
 
 /**
- * Code scans (GET/POST /api/code/scans): Infrastructure-as-Code, GitHub Actions workflows and secrets in submitted files.
- * A file or value the scan could not read is NOT_ASSESSED or UNKNOWN and is shown as such, never as clean.
+ * Code scans (GET/POST /api/code/scans): Infrastructure-as-Code, GitHub Actions workflows, secrets and dependencies
+ * in submitted files. A file or value the scan could not read is NOT_ASSESSED or UNKNOWN and is shown as such, never
+ * as clean.
  */
 
 /** The largest file the API reads. */
@@ -10,6 +11,9 @@ export const MAX_UPLOAD_BYTES = 1024 * 1024;
 export const SCAN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type CodeScanStatus = "complete" | "partial" | "not_assessed";
+
+export const CODE_FINDING_AREAS = ["iac", "workflow", "secret", "runner", "dependency"] as const;
+export type CodeFindingArea = (typeof CODE_FINDING_AREAS)[number];
 
 export interface CodeFile {
   path: string;
@@ -20,7 +24,7 @@ export interface CodeFile {
 }
 
 export interface CodeFinding {
-  area: "iac" | "workflow" | "secret" | "runner";
+  area: CodeFindingArea;
   status: "FAIL" | "UNKNOWN";
   rule_id: string;
   check_id?: string;
@@ -158,7 +162,10 @@ export const AREA_LABEL: Record<string, string> = {
   workflow: "Pipeline",
   secret: "Secret",
   runner: "Runner",
+  dependency: "Dependencies",
 };
+
+export const areaLabel = (a: string): string => AREA_LABEL[a] ?? "Other";
 
 export const SOURCE_LABEL: Record<string, string> = { upload: "Uploaded", api_key: "API key", github: "GitHub" };
 

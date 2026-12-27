@@ -1,4 +1,4 @@
-import type { AlertRouteType } from "@/lib/domain/alert-route-types";
+import type { AlertRouteConfigValue, AlertRouteType } from "@/lib/domain/alert-route-types";
 import { apiGet, apiSend, ApiError } from "./client";
 
 /** Alert routes and users, through the BFF. Nothing here invents a result. */
@@ -12,6 +12,10 @@ export interface AlertRouteRow {
   destination: string;
   enabled: boolean;
   createdAt: string;
+  /** Jira only: true when the API reports a saved assignee map (entries are masked and never returned). */
+  assigneeMapSaved?: boolean;
+  /** ServiceNow only: true when new incidents may be assigned to the owner's e-mail. */
+  assignByEmail?: boolean;
 }
 
 export async function fetchAlertRoutes(): Promise<AlertRouteRow[]> {
@@ -24,11 +28,17 @@ export async function fetchAlertRoutes(): Promise<AlertRouteRow[]> {
     destination: typeof r.destination === "string" && r.destination ? r.destination : "—",
     enabled: r.enabled === true,
     createdAt: String(r.created_at ?? ""),
+    assigneeMapSaved: r.assignee_map_saved === true,
+    assignByEmail: typeof r.assign_by_email === "boolean" ? r.assign_by_email : undefined,
   }));
 }
 
-export const createAlertRoute = (input: { name: string; route_type: AlertRouteType; min_severity: string; config: Record<string, string> }) =>
-  apiSend<{ id: string }>("POST", "/api/alert-routes", "add this alert route", input);
+export const createAlertRoute = (input: {
+  name: string;
+  route_type: AlertRouteType;
+  min_severity: string;
+  config: Record<string, AlertRouteConfigValue>;
+}) => apiSend<{ id: string }>("POST", "/api/alert-routes", "add this alert route", input);
 export const setAlertRouteEnabled = (id: string, enabled: boolean) =>
   apiSend<{ status: string }>("PATCH", `/api/alert-routes/${encodeURIComponent(id)}`, "update this alert route", { enabled });
 export const deleteAlertRoute = (id: string) =>

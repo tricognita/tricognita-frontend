@@ -1,6 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { emptyText, parseDataStores, parseFileCheck, parseKubernetes, parseThreats, wireTime } from "./cloud-views";
+import {
+  checkWorkloadFile,
+  emptyText,
+  parseDataStores,
+  parseFileCheck,
+  parseKubernetes,
+  parseThreats,
+  rbacRoleSourceText,
+  rbacScopeText,
+  wireTime,
+} from "./cloud-views";
 
 const cov = { excepted: 0, truncated: false, assessed: true, accounts_assessed: 1, accounts_total: 1, as_of: "2026-01-02T00:00:00Z" };
 const store = { source: "dspm_classifier", resource_type: "s3_bucket", resource_ref: "records", sensitivity: "HIGH", classification: "PII", regulations: [], exposure: "no_open_finding" };
@@ -20,10 +30,27 @@ test("a store that was not classified has no sensitivity, whatever else is known
   assert.equal(stores([{ ...store, resource_ref: "arn:aws:s3:::records" }]).stores[0].name, "records");
 });
 
-test("Kubernetes findings say where they come from, with the fix as text", () => {
-  const r = kube([k8s, { ...k8s, source: "k8s_manifest", namespace: "n", remediation: "Set it" }]);
+test("Kubernetes findings say where they come from, with the fix as text and optional rbac", () => {
+  const rbac = {
+    role: "ClusterRole/cluster-admin",
+    role_source: "builtin",
+    bound: true,
+    scope: "cluster",
+    rules: ["built-in cluster-admin: apiGroups=[*] resources=[*] verbs=[*]"],
+    bindings: ["ClusterRoleBinding/ops-admin"],
+    subjects: ["User:alice@example.com"],
+  };
+  const r = kube([
+    k8s,
+    { ...k8s, source: "k8s_manifest", namespace: "n", remediation: "Set it", rbac },
+  ]);
   assert.deepEqual(r.findings.map((f) => [f.source, f.fix]), [["eks", "Close it"], ["file", "Set it"]]);
+  assert.equal(r.findings[0].rbac, null);
+  assert.deepEqual(r.findings[1].rbac?.subjects, ["User:alice@example.com"]);
+  assert.deepEqual(r.findings[1].rbac?.bindings, ["ClusterRoleBinding/ops-admin"]);
+  assert.equal(r.findings[1].rbac?.role, "ClusterRole/cluster-admin");
   assert.throws(() => kube([{ ...k8s, source: "new" }]));
+  assert.throws(() => kube([{ ...k8s, rbac: { role: 123 } }]));
 });
 
 test("a missing safeguard is not a threat, and a sent event is named by its event", () => {
@@ -60,4 +87,97 @@ test("a file check names what it left out, and one that checked nothing is not a
   const r = parseFileCheck(body);
   assert.deepEqual([r.checked, r.problems, r.notChecked[0].reason, r.notChecked[1].reason], [2, 3, "this kind of object is not checked", "no reason was given"]);
   for (const bad of [null, {}, { ...body, checked: 0 }, { ...body, checked: undefined }, { ...body, not_checked: undefined }, { ...body, summary: {} }]) assert.throws(() => parseFileCheck(bad));
+});
+
+test("RBAC not_checked reasons are explained in plain words and allow checked=0 when incomplete", () => {
+  const body = {
+    checked: 0,
+    summary: { total: 1 },
+    not_checked: [
+      { kind: "RoleBinding", name: "missing-ref", reason: "role_not_submitted" },
+      { kind: "ClusterRole", name: "agg-view", reason: "aggregated_role_not_fully_known" },
+    ],
+    findings: [
+      {
+        rule_id: "K8S-027",
+        title: "Binding grants rights to anonymous or unauthenticated subjects",
+        severity: "CRITICAL",
+        resource_name: "missing-ref",
+        resource_kind: "RoleBinding",
+        namespace: "example",
+        remediation: "Remove system:anonymous.",
+        rbac: {
+          role: "ClusterRole/custom-role",
+          role_source: "role_not_submitted",
+          bound: true,
+          scope: "namespace:example",
+          rules: ["role_not_submitted"],
+          bindings: ["RoleBinding/example/missing-ref"],
+          subjects: ["User:system:anonymous"],
+          aggregation_selectors: ["{\"matchLabels\":{\"app\":\"example\"}}"],
+        },
+      },
+    ],
+  };
+  const r = parseFileCheck(body);
+  assert.equal(r.checked, 0);
+  assert.match(r.notChecked[0].reason, /not included in this file/);
+  assert.match(r.notChecked[1].reason, /aggregated ClusterRole/);
+  assert.equal(r.findings.length, 1);
+  assert.deepEqual(r.findings[0].rbac?.subjects, ["User:system:anonymous"]);
+  assert.equal(rbacScopeText("namespace:example"), "Namespace: example");
+  assert.equal(rbacScopeText("cluster"), "Cluster-wide");
+  assert.equal(rbacScopeText("unbound"), "Unbound (in this file)");
+  assert.match(rbacRoleSourceText("role_not_submitted"), /rights unknown/);
+  assert.match(rbacRoleSourceText("builtin"), /built-in/);
+  assert.equal(rbacRoleSourceText("other"), "unknown source");
+});
+
+test("unbound RBAC finding keeps full_risk_severity and malformed rbac is rejected", () => {
+  const body = {
+    checked: 1,
+    summary: { total: 1 },
+    not_checked: [],
+    findings: [
+      {
+        rule_id: "K8S-017",
+        title: "Role uses wildcard verbs or resources (not bound in what was submitted)",
+        severity: "LOW",
+        resource_name: "wide",
+        resource_kind: "Role",
+        namespace: "example",
+        rbac: {
+          role: "Role/example/wide",
+          role_source: "submitted",
+          bound: false,
+          scope: "unbound",
+          rules: ["rule[0]: apiGroups=[*] resources=[*] verbs=[*]"],
+          full_risk_severity: "CRITICAL",
+        },
+      },
+    ],
+  };
+  const r = parseFileCheck(body);
+  assert.equal(r.findings[0].rbac?.bound, false);
+  assert.equal(r.findings[0].rbac?.fullRiskSeverity, "critical");
+  assert.throws(() => parseFileCheck({ ...body, findings: [{ rule_id: "K8S-017", rbac: { role: "x" } }] }));
+  assert.throws(() => parseFileCheck({ ...body, findings: "not-an-array" }));
+});
+
+test("manifest_too_large refusal is shown in plain words", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(JSON.stringify({ error: "manifest_too_large" }), { status: 413, headers: { "Content-Type": "application/json" } })) as typeof fetch;
+  try {
+    await assert.rejects(
+      () => checkWorkloadFile(JSON.stringify({ kind: "List", items: [] })),
+      (err: Error) => {
+        assert.match(err.message, /too large or has too many objects/i);
+        assert.match(err.message, /5,000/);
+        assert.doesNotMatch(err.message, /manifest_too_large/);
+        return true;
+      },
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

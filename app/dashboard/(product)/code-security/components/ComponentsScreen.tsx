@@ -127,6 +127,7 @@ function Components({ mayAdd }: { mayAdd: boolean }) {
       cell: (s) => (
         <span className="flex flex-wrap gap-3 text-[var(--text-xs)]">
           <button type="button" className="underline" onClick={() => set({ sbom: s.id, q: "", vulnerable: "" })} aria-label={`Show the components of ${s.name}`}>Show</button>
+          <Link className="underline" href={`/dashboard/code-security/sboms/${s.id}`} aria-label={`Show the licences of ${s.name}`}>Licences</Link>
           <a className="underline" href={`/api/code/sboms/${s.id}/export?format=cyclonedx`} download aria-label={`Download ${s.name} as CycloneDX`}>CycloneDX</a>
           <a className="underline" href={`/api/code/sboms/${s.id}/export?format=spdx`} download aria-label={`Download ${s.name} as SPDX`}>SPDX</a>
         </span>

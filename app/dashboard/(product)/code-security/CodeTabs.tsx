@@ -3,7 +3,7 @@ import { Tabs } from "@/lib/ui";
 const BASE = "/dashboard/code-security";
 
 /** The pages of code security. */
-export function CodeTabs({ active }: { active: "scans" | "components" | "github" }) {
+export function CodeTabs({ active }: { active: "scans" | "components" | "licenses" | "github" }) {
   return (
     <Tabs
       ariaLabel="Code security"
@@ -11,6 +11,7 @@ export function CodeTabs({ active }: { active: "scans" | "components" | "github"
       items={[
         { id: "scans", label: "Scans", href: BASE },
         { id: "components", label: "Software components", href: `${BASE}/components` },
+        { id: "licenses", label: "Licence rules", href: `${BASE}/licenses` },
         { id: "github", label: "GitHub", href: `${BASE}/github` },
       ]}
     />

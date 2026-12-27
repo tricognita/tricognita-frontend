@@ -6,7 +6,7 @@ import type { Column } from "@/lib/ui/DataTable";
 import { roleMayCallApi } from "@/lib/api-authz";
 import { isDeniedError } from "@/lib/api/client";
 import {
-  AREA_LABEL, DRIFT_LABEL, fetchCodeDrift, fetchCodeScan, kindLabel, resultText, SCAN_ID, type CodeFile, type CodeFinding, type DriftRow,
+  DRIFT_LABEL, areaLabel, fetchCodeDrift, fetchCodeScan, kindLabel, resultText, SCAN_ID, type CodeFile, type CodeFinding, type DriftRow,
 } from "@/lib/api/code-scans";
 import { NotImplementedError } from "@/lib/data/types";
 import { useSession } from "@/lib/use-session";
@@ -65,7 +65,7 @@ const findingColumns: Column<CodeFinding>[] = [
     cell: (f) => (
       <VStack gap="xs">
         <span className="text-[var(--text-xs)]">{f.rule_id}</span>
-        <span className={MUTED}>{f.control_id ? `${AREA_LABEL[f.area]} · ${f.control_id}` : AREA_LABEL[f.area]}</span>
+        <span className={MUTED}>{f.control_id ? `${areaLabel(f.area)} · ${f.control_id}` : areaLabel(f.area)}</span>
       </VStack>
     ),
   },

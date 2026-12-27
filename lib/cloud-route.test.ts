@@ -14,8 +14,8 @@ const CHANGE_ID = "11111111-1111-4111-8111-111111111111";
 const READS = ["graph", "attack-paths", "ciem", "cwpp", "kspm", "dspm", "vulnerabilities", "threats", "cdr", "cnapp/summary",
   "inventory/snapshots", "inventory/at", "inventory/changes", `inventory/changes/${CHANGE_ID}/who`,
   "package-vulnerabilities", "package-vulnerabilities/export", "containers", `containers/${"a".repeat(32)}`];
-const run = async (m: "GET" | "POST", slug: string[], init?: RequestInit) =>
-  (await load())[m](new Request("http://bff.invalid/api/cloud/x?limit=5", init), { params: Promise.resolve({ slug }) });
+const run = async (m: "GET" | "POST", slug: string[], init?: RequestInit, query = "?limit=5") =>
+  (await load())[m](new Request(`http://bff.invalid/api/cloud/x${query}`, init), { params: Promise.resolve({ slug }) });
 
 test("every listed read goes to exactly its own API path with its query, and the edge lets the same readers in", async () => {
   for (const p of READS) {
@@ -27,16 +27,38 @@ test("every listed read goes to exactly its own API path with its query, and the
   }
 });
 
+test("engine-coverage and package-vulnerabilities fix forward only allowed query params and match reader roles", async () => {
+  calls.length = 0;
+  assert.equal((await run("GET", ["engine-coverage"], undefined, `?connection_id=${CHANGE_ID}&limit=5`)).status, 200);
+  assert.equal(calls[0].path, `/api/cloud/engine-coverage?connection_id=${CHANGE_ID}`);
+  assert.deepEqual(apiRequiredRoles("/api/cloud/engine-coverage", "GET"), apiRequiredRoles("/api/cloud/cnapp/summary", "GET"));
+
+  calls.length = 0;
+  const fix = `package-vulnerabilities/${CHANGE_ID}/fix`;
+  assert.equal((await run("GET", fix.split("/"), undefined, "?ecosystem=npm&limit=5")).status, 200);
+  assert.equal(calls[0].path, `/api/cloud/${fix}?ecosystem=npm`);
+  assert.deepEqual(apiRequiredRoles(`/api/cloud/${fix}`, "GET"), apiRequiredRoles("/api/cloud/package-vulnerabilities", "GET"));
+
+  calls.length = 0;
+  assert.equal((await run("GET", ["engine-coverage"], undefined, "?connection_id=bad")).status, 400);
+  assert.equal((await run("GET", fix.split("/"), undefined, "?ecosystem=cargo")).status, 400);
+  assert.equal(calls.length, 0);
+});
+
 test("malformed, traversing and unlisted paths are 404 and never reach the API", async () => {
   calls.length = 0;
   for (const slug of [
     [".."], ["graph", ".."], ["..", "dspm", "assets"], ["cnapp/summary/.."], ["graph/../ciem"], ["graph\\x"], ["graph%2f"],
     ["Graph"], ["graph", ""], ["cdr", "events"], ["accounts"], ["containers", "x"], ["containers", "a".repeat(32), "x"],
-    ["inventory", "changes", "not-a-uuid", "who"], ["inventory", "changes", CHANGE_ID], ["inventory", "changes", CHANGE_ID, "who", "extra"], [],
+    ["inventory", "changes", "not-a-uuid", "who"], ["inventory", "changes", CHANGE_ID], ["inventory", "changes", CHANGE_ID, "who", "extra"],
+    ["package-vulnerabilities", "not-a-uuid", "fix"], ["package-vulnerabilities", CHANGE_ID, "fix", "extra"], [],
   ]) {
     assert.equal((await run("GET", slug)).status, 404, `GET ${JSON.stringify(slug)}`);
   }
-  for (const slug of [["graph"], ["cdr"], ["cdr", "events", ".."], ["scan"], ["inventory", "changes", CHANGE_ID, "who"]]) {
+  for (const slug of [
+    ["graph"], ["cdr"], ["cdr", "events", ".."], ["scan"], ["engine-coverage"],
+    ["inventory", "changes", CHANGE_ID, "who"], ["package-vulnerabilities", CHANGE_ID, "fix"],
+  ]) {
     assert.equal((await run("POST", slug, { method: "POST", body: "{}" })).status, 404, `POST ${JSON.stringify(slug)}`);
   }
   assert.equal(calls.length, 0);

@@ -129,7 +129,7 @@ test("only ADMIN may create or delete API keys", () => {
   // 2026-12-05 (Prowler integration contract section 4): /api/scans added; starting or cancelling a scan is ADMIN or SECOPS.
   // 2026-12-23: /api/remediation/{policies,kill-switch}, the Go writer roles; see api/remediation-governance.test.ts.
   // 2026-12-27: /api/compliance/custom-frameworks, ADMIN only like the Go writer.
-  assert.deepEqual(MUTATION_POLICY.map((p) => p.prefix).sort(), ["/api/alert-deliveries", "/api/alert-routes", "/api/api-keys", "/api/code", "/api/code/github", "/api/compliance/custom-frameworks", "/api/credentials", "/api/credentials/test", "/api/exceptions", "/api/remediation/actions", "/api/remediation/kill-switch", "/api/remediation/policies", "/api/reports", "/api/scans"]);
+  assert.deepEqual(MUTATION_POLICY.map((p) => p.prefix).sort(), ["/api/alert-deliveries", "/api/alert-routes", "/api/api-keys", "/api/code", "/api/code/github", "/api/code/license-policy", "/api/compliance/custom-frameworks", "/api/credentials", "/api/credentials/test", "/api/exceptions", "/api/remediation/actions", "/api/remediation/kill-switch", "/api/remediation/policies", "/api/reports", "/api/scans"]);
   assert.deepEqual(MUTATION_POLICY.find((p) => p.prefix === "/api/scans")?.roles, ["ADMIN", "SECOPS"], "no role beyond the Go writer roles");
 });
 

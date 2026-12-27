@@ -97,9 +97,11 @@
 /api/code/github/policy	GET=roles(10)	POST=ADMIN
 /api/code/github/pull-requests	GET=roles(10)	POST=ADMIN
 /api/code/github/pull-requests/x/override	GET=roles(10)	POST=ADMIN
+/api/code/license-policy	GET=roles(10)	POST=ADMIN
 /api/code/sboms	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
 /api/code/sboms/x	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
 /api/code/sboms/x/export	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
+/api/code/sboms/x/licenses	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
 /api/code/scans	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
 /api/code/scans/x	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
 /api/code/scans/x/drift	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
@@ -143,12 +145,14 @@
 /api/findings/x	GET=roles(10)	POST=roles(10)
 /api/findings/x/explain	GET=roles(10)	POST=roles(10)
 /api/findings/x/ownership	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD
+/api/findings/x/ticket	GET=roles(10)	POST=roles(10)
 /api/guard/x/y	GET=deny	POST=deny
 /api/healthz	GET=public	POST=public
 /api/iac/scan	GET=roles(7)	POST=roles(7)
 /api/integrations/company-os/leads	GET=public	POST=public
 /api/integrations/github/webhook	GET=public	POST=public
 /api/k8s/audit	GET=roles(7)	POST=roles(7)
+/api/k8s/coverage	GET=roles(10)	POST=roles(10)
 /api/leads	GET=public	POST=public
 /api/marketing/contact	GET=public	POST=public
 /api/marketing/leads	GET=ADMIN|SECOPS	POST=ADMIN|SECOPS	PLATFORM
