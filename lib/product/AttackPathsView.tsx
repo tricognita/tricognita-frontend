@@ -10,7 +10,11 @@ const NONE = { title: "No attack paths found", description: "In what was read, n
 export function AttackPathsView({ data }: { data: AttackPaths }) {
   const [confirmedOnly, setConfirmedOnly] = React.useState(false);
   const paths = confirmedOnly ? data.paths.filter((p) => p.state === "confirmed") : data.paths;
-  const empty = emptyText(data.accounts, NONE);
+  const none = emptyText(data.accounts, NONE);
+  const empty =
+    data.truncated && none === NONE
+      ? { title: `${NONE.title} so far`, description: "This does not mean there are none: the search stopped at its limit before everything was checked." }
+      : none;
   return (
     <VStack gap="lg">
       <GraphCoverageNotes accounts={data.accounts} />

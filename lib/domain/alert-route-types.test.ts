@@ -5,13 +5,13 @@ import { ALERT_ROUTE_TYPES, alertRouteType, buildRouteConfig } from "./alert-rou
 const spec = (t: string) => alertRouteType(t)!;
 
 test("the form offers every route type the API accepts", () => {
-  assert.deepEqual(ALERT_ROUTE_TYPES.map((t) => t.type).sort(), ["datadog", "email", "jira", "pagerduty", "sentinel", "slack", "splunk", "webhook"]);
+  assert.deepEqual(ALERT_ROUTE_TYPES.map((t) => t.type).sort(), ["datadog", "email", "jira", "pagerduty", "sentinel", "servicenow", "slack", "splunk", "webhook"]);
 });
 
 test("every token, key and secret is typed into a password field", () => {
   for (const t of ALERT_ROUTE_TYPES)
     for (const f of t.fields)
-      if (/token|secret|api_key|routing_key|webhook_url/.test(f.key)) assert.equal(f.secret, true, `${t.type}.${f.key}`);
+      if (/token|secret|password|api_key|routing_key|webhook_url/.test(f.key)) assert.equal(f.secret, true, `${t.type}.${f.key}`);
 });
 
 test("only this type's fields are sent, trimmed, without blanks", () => {

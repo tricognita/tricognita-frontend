@@ -3,7 +3,7 @@
  * decides which fields the form shows, and the API refuses anything it does not accept.
  */
 
-export type AlertRouteType = "slack" | "webhook" | "email" | "pagerduty" | "jira" | "splunk" | "datadog" | "sentinel";
+export type AlertRouteType = "slack" | "webhook" | "email" | "pagerduty" | "jira" | "splunk" | "datadog" | "sentinel" | "servicenow";
 
 export interface AlertRouteField {
   key: string;
@@ -50,6 +50,16 @@ export const ALERT_ROUTE_TYPES: readonly AlertRouteTypeSpec[] = [
       { key: "project_key", label: "Project key", required: true },
       { key: "email", label: "Account e-mail address" },
       { key: "api_token", label: "API token", secret: true },
+    ],
+  },
+  {
+    type: "servicenow",
+    label: "ServiceNow",
+    help: "One incident per finding. If it is still open, a work note is added instead of a second incident.",
+    fields: [
+      { key: "base_url", label: "Instance address (https)", required: true, url: true },
+      { key: "username", label: "User name", required: true },
+      { key: "password", label: "Password", required: true, secret: true, help: "Use an account that can only read and write incidents." },
     ],
   },
   {
