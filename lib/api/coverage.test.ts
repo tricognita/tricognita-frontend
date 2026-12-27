@@ -9,6 +9,7 @@ const scan = (id: string, account: string, status: string, day: number, over = {
 
 test("a part is assessed only when every connected account was", () => {
   const state = (o: object) => partState(parseParts({ capabilities: [{ ...part, ...o }] })[0]).label;
+  assert.equal(state({ accounts_assessed: 0, accounts_total: 1, accounts_partly: 1 }), "Partly assessed");
   assert.equal(state({}), "Partly: 1 of 2 accounts");
   assert.equal(state({ accounts_assessed: 2 }), "Assessed");
   assert.equal(state({ accounts_assessed: 0 }), "Not assessed");

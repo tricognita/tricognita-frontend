@@ -3,7 +3,7 @@ import { fetchCoverage, fetchScans, reasonText, type Coverage, type Scan } from 
 
 /** What was checked, what was not and why: per part of the product, and per connected account. */
 
-export interface CoveredPart { name: string; from: string; accountsAssessed: number; accountsTotal: number; asOf: string | null }
+export interface CoveredPart { name: string; from: string; accountsAssessed: number; accountsPartly: number; accountsTotal: number; asOf: string | null }
 
 /** The parts the API reports, in plain words: what each is, and what stands behind it. */
 const PARTS: Record<string, [string, string]> = {
@@ -29,13 +29,14 @@ export function parseParts(body: unknown): CoveredPart[] {
     const [assessed, total] = [r?.accounts_assessed, r?.accounts_total];
     if (!r || typeof r.capability !== "string" || !Number.isInteger(assessed) || !Number.isInteger(total) || (assessed as number) < 0 || (assessed as number) > (total as number)) throw bad();
     const [name, from] = PARTS[r.capability] ?? [r.capability, typeof r.summary === "string" ? r.summary : ""];
-    return { name, from, accountsAssessed: assessed as number, accountsTotal: total as number, asOf: typeof r.as_of === "string" ? r.as_of : null };
+    return { name, from, accountsAssessed: assessed as number, accountsPartly: Number.isInteger(r.accounts_partly) ? (r.accounts_partly as number) : 0, accountsTotal: total as number, asOf: typeof r.as_of === "string" ? r.as_of : null };
   });
 }
 
 /** "yes" needs every connected account; anything unknown is never "yes". */
 export function partState(p: CoveredPart): { label: string; intent: "success" | "warning" | "neutral" } {
   if (p.accountsTotal === 0) return { label: "No account connected", intent: "neutral" };
+  if (p.accountsAssessed === 0 && p.accountsPartly > 0) return { label: "Partly assessed", intent: "warning" };
   if (p.accountsAssessed === 0) return { label: "Not assessed", intent: "warning" };
   if (p.accountsAssessed < p.accountsTotal) return { label: `Partly: ${p.accountsAssessed} of ${p.accountsTotal} accounts`, intent: "warning" };
   return { label: "Assessed", intent: "success" };
