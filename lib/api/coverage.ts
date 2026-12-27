@@ -12,13 +12,13 @@ const PARTS: Record<string, [string, string]> = {
   CIEM: ["Identities and permissions", "Settings of users, roles and policies."],
   DSPM: ["Data stores", "Settings of storage and databases. What they hold is known only where data was classified."],
   KSPM: ["Kubernetes", "Settings of EKS clusters."],
-  "Attack Path": ["Attack paths", "Worked out from the same scans."],
-  "Sec Graph": ["Security graph", "Worked out from the same scans."],
+  "Attack Path": ["Attack paths", "Needs a complete scan by the built-in engine."],
+  "Sec Graph": ["Security graph", "Needs a complete scan by the built-in engine."],
   "Vuln Mgmt": ["Vulnerabilities", "Vulnerability checks among the scan checks."],
   "Threat Det": ["Threat detection", "Whether detection services are on, and what they report."],
   CDR: ["Live events", "Only events that your systems send. Nothing is watched live."],
   Drift: ["Changes since the last check", "Needs at least two checks of the same thing."],
-  "Asset Disc": ["Asset inventory", "Resources found by scans."],
+  "Asset Disc": ["Asset inventory", "Resources found by the built-in engine."],
 };
 
 export function parseParts(body: unknown): CoveredPart[] {
