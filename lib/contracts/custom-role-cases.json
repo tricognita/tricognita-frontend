@@ -35,5 +35,7 @@
   {"name": "unknown capability", "role": "VIEWER", "held": {"base_role": "VIEWER", "capabilities": ["everything"], "retired": false}, "method": "GET", "path": "/api/findings", "allowed": false},
   {"name": "an administrator is not narrowed", "role": "ADMIN", "held": {"base_role": "VIEWER", "capabilities": ["findings.view"], "retired": false}, "method": "POST", "path": "/api/api-keys", "allowed": true},
   {"name": "own two-step sign-in", "role": "VIEWER", "held": {"base_role": "VIEWER", "capabilities": ["findings.view"], "retired": false}, "method": "POST", "path": "/api/auth/mfa/recovery", "allowed": true},
-  {"name": "own audit record", "role": "VIEWER", "held": {"base_role": "VIEWER", "capabilities": ["findings.view"], "retired": false}, "method": "POST", "path": "/api/audit/client-event", "allowed": true}
+  {"name": "own audit record", "role": "VIEWER", "held": {"base_role": "VIEWER", "capabilities": ["findings.view"], "retired": false}, "method": "POST", "path": "/api/audit/client-event", "allowed": true},
+  {"name": "AI assets are cloud resources", "role": "VIEWER", "held": {"base_role": "VIEWER", "capabilities": ["findings.view"], "retired": false}, "method": "GET", "path": "/api/aws/ai-assets", "allowed": true},
+  {"name": "AI assets need the right to see findings", "role": "VIEWER", "held": {"base_role": "VIEWER", "capabilities": ["controls.view"], "retired": false}, "method": "GET", "path": "/api/aws/ai-assets", "allowed": false}
 ]

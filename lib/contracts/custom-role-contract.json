@@ -44,6 +44,7 @@
     {"method": "GET", "path": "/api/cloud/graph", "any": ["findings.view"]},
     {"method": "GET", "path": "/api/cloud/attack-paths", "any": ["findings.view"]},
     {"method": "GET", "path": "/api/cloud/ciem", "any": ["findings.view"]},
+    {"method": "GET", "path": "/api/aws/ai-assets", "any": ["findings.view"]},
     {"method": "GET", "path": "/api/aws/security-graph", "any": ["findings.view"]},
     {"method": "GET", "path": "/api/aws/attack-paths", "any": ["findings.view"]},
     {"method": "GET", "path": "/api/aws/identities", "any": ["findings.view"]},
