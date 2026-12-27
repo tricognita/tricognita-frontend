@@ -12,7 +12,7 @@ import {
   toResource,
   toVerificationRun,
 } from "./control";
-import { canStartScan } from "../../domain/status";
+import { canStartScan, NOT_ASSESSED_REASON } from "../../domain/status";
 import type { ControlDTO, ControlResultDTO } from "../dto/control";
 
 function controlDTO(over: Partial<ControlDTO> = {}): ControlDTO {
@@ -59,7 +59,17 @@ test("a not-assessed reason only survives alongside NOT_ASSESSED", () => {
 
   const unknownReason = toControl(controlDTO({ status: "NOT_ASSESSED", notAssessedReason: "BECAUSE" }));
   assert.equal(unknownReason.notAssessedReason, "PROVIDER_ERROR",
-    "an unrecognised reason still has to be one of the four");
+    "an unrecognised reason still has to be one of the eight");
+
+  const allReasons = [
+    "NEVER_RUN", "NO_PERMISSION", "PROVIDER_ERROR", "NOT_APPLICABLE",
+    "NO_RESOURCES", "MANUAL", "MUTED", "UNSUPPORTED",
+  ] as const;
+  assert.equal(Object.keys(NOT_ASSESSED_REASON).length, allReasons.length);
+  for (const reason of allReasons) {
+    assert.ok(NOT_ASSESSED_REASON[reason].trim().length > 0, `${reason} must have non-empty copy`);
+    assert.equal(toControl(controlDTO({ status: "NOT_ASSESSED", notAssessedReason: reason })).notAssessedReason, reason);
+  }
 });
 
 test("an unknown domain, severity or provider falls back rather than crashing", () => {

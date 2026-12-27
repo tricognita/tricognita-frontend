@@ -79,6 +79,9 @@ test("unknown status is never passing and reasons have plain words", () => {
   assert.equal(normalizeFrameworkStatus(undefined), "NOT_ASSESSED");
   assert.match(notAssessedReasonText(CF_REASON_NO_LINKED_CONTROLS), /No controls are linked/);
   assert.match(notAssessedReasonText("NEVER_RUN"), /No result has been recorded/);
+  assert.match(notAssessedReasonText("MANUAL"), /check by a person/);
+  assert.match(notAssessedReasonText("MUTED"), /muted for your account/);
+  assert.match(notAssessedReasonText("UNSUPPORTED"), /did not include a check/);
   assert.match(notAssessedReasonText("CUSTOM_REASON"), /CUSTOM_REASON/);
 });
 
