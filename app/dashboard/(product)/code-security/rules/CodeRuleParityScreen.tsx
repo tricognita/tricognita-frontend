@@ -133,7 +133,7 @@ const columns: Column<CodeRuleParityEntry>[] = [
             {ruleCloudChecks(r).map((c) => (
               <span key={c} className="break-all font-mono text-[var(--text-xs)] text-[var(--fg)]">{c}</span>
             ))}
-            {r.tricognita_control && <span className="break-words text-[var(--text-xs)] text-[var(--fg-muted)]">Control: {r.tricognita_control}</span>}
+            {r.tricognita_control && r.tricognita_control !== "none" && <span className="break-words text-[var(--text-xs)] text-[var(--fg-muted)]">Control: {r.tricognita_control}</span>}
             {r.cloud_reads_more && <span className="break-words text-[var(--text-xs)] text-[var(--fg-muted)]">The cloud check looks at more settings than the code rule.</span>}
           </VStack>
         );

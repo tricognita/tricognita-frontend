@@ -100,6 +100,7 @@ export const PRODUCT_PREFIXES: readonly string[] = [
   "/dashboard/kubernetes",
   "/dashboard/threats",
   "/dashboard/coverage",
+  "/dashboard/check-coverage",
   "/dashboard/attack-paths",
   "/dashboard/security-graph",
   "/dashboard/cloud-accounts",

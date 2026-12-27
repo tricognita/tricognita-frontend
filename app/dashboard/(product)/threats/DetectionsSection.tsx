@@ -178,7 +178,7 @@ export function DetectionsSection() {
               set("q", String(new FormData(e.currentTarget).get("q") ?? "").trim() || null);
             }}
           >
-            <label className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-none">
+            <label className="flex min-w-0 flex-[1_1_8rem] flex-col gap-1 sm:flex-none">
               <span className="text-[10px] uppercase tracking-wide text-[var(--fg-subtle)]">Severity</span>
               <select
                 aria-label="Filter by severity"
@@ -193,7 +193,7 @@ export function DetectionsSection() {
               </select>
             </label>
 
-            <label className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-none">
+            <label className="flex min-w-0 flex-[1_1_8rem] flex-col gap-1 sm:flex-none">
               <span className="text-[10px] uppercase tracking-wide text-[var(--fg-subtle)]">Source</span>
               <select
                 aria-label="Filter by source"

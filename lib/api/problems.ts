@@ -236,6 +236,7 @@ const SOURCE_REASON: Record<string, string> = {
   connection_never_scanned: "at least one connected account was never scanned",
   has_not_assessed_findings: "some checks could not be completed",
   inspector_not_run: "Amazon Inspector results have not been read",
+  inspector_no_answer: "Amazon Inspector gave no answer, or its last results are more than 7 days old",
   inspector_gaps: "Amazon Inspector does not cover everything",
   too_many_code_sources: "there are more code sources than could be read",
   no_code_scans: "no code has been scanned yet",

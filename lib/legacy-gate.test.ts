@@ -27,6 +27,12 @@ test("every page under app/dashboard/(legacy) is classified: allowed, redirected
   assert.deepEqual(unclassified, [], "classify new legacy routes in lib/legacy-gate.ts");
 });
 
+test("every product page on disk is served", () => {
+  const routes = pages("app/dashboard/(product)").map((r) => `/dashboard${r.replace(/\[[^\]]+\]/g, "x1")}`);
+  assert.ok(routes.length > 40, "walk found the product tree");
+  assert.deepEqual(routes.filter((r) => legacyDecision(r).kind !== "allow"), [], "add new product pages to PRODUCT_PREFIXES");
+});
+
 test("the allow-list is exactly the platform operator consoles", () => {
   assert.deepEqual([...LEGACY_ALLOWED].sort(), [...PLATFORM_ONLY_PAGES].sort());
 });
