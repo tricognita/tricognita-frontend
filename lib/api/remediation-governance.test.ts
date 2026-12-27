@@ -28,7 +28,7 @@ test("all 11 roles: policies are written by ADMIN, the kill switch by ADMIN and 
   }
 });
 
-test("D-11: AUDITOR reads remediation evidence and nothing else on that surface", { skip: noGo }, () => {
+test("AUDITOR reads remediation evidence and nothing else on that surface", { skip: noGo }, () => {
   const readers = ["ADMIN", "AUDITOR", "SECOPS", "SOC_LEAD"]; // DEVSECOPS and CLOUD_ENGINEER: not approved
   for (const p of ["/api/remediation/some-id/evidence", "/api/remediation/some-id/evidence?x=1"]) assert.deepEqual(allowed(p, "GET"), readers, p);
   assert.deepEqual(ROLES.filter((r) => canDo(r, "viewRemediationEvidence")).sort(), readers);

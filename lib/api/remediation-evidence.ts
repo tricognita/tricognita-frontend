@@ -3,7 +3,7 @@ import type { Role } from "@/lib/auth";
 import type { RemediationEvidenceEventDTO } from "./dto/remediation-governance";
 
 /**
- * GET /api/remediation/{id}/evidence through the BFF (D-11): who asked for, approved, ran and verified one fix.
+ * GET /api/remediation/{id}/evidence through the BFF: who asked for, approved, ran and verified one fix.
  * The Go API decides again, by role, and answers 404 for another tenant's id.
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
