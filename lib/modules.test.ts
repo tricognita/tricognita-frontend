@@ -7,7 +7,7 @@ import {
 
 // Pins the module contract shared with api/modules.go. The same digest is asserted in the Go repository
 // (TestModules_ContractDigest): changing the list or the route map in one repository without the other fails CI there.
-const CONTRACT_SHA256 = "20d444b0479091883a4d87ad2b27cf1cbbf41424eff8417d50b18baa7536f1fa";
+const CONTRACT_SHA256 = "b323e46382cee67e56e5521d81e98715e2cb76027566b71b7e5da9f32da96be0";
 
 test("module contract digest matches the Go API's", () => {
   const body = JSON.stringify({ modules: CANONICAL_MODULES, routes: MODULE_ROUTES });

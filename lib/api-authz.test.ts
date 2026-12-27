@@ -167,3 +167,16 @@ test("Kubernetes benchmark coverage admits the same roles as /api/cloud/kspm and
   assert.equal(roleMayCallApi(null, "/api/k8s/coverage", "GET"), false);
   assert.equal(requiresFreshLiveness("/api/k8s/coverage", "GET"), false);
 });
+
+test("Kubernetes running clusters and code rule parity admit read roles and deny DESIGNER", () => {
+  assert.deepEqual(apiRequiredRoles("/api/k8s/clusters", "GET"), apiRequiredRoles("/api/cloud/kspm", "GET"));
+  assert.deepEqual(apiRequiredRoles("/api/code/rule-parity", "GET"), apiRequiredRoles("/api/code/scans", "GET"));
+  for (const p of ["/api/k8s/clusters", "/api/code/rule-parity", "/api/cloud/problems"]) {
+    for (const role of ["ADMIN", "SECOPS", "AUDITOR", "VIEWER"]) {
+      assert.equal(roleMayCallApi(role, p, "GET"), true, `${role} ${p}`);
+    }
+    assert.equal(roleMayCallApi("DESIGNER", p, "GET"), false, p);
+    assert.equal(roleMayCallApi(null, p, "GET"), false, p);
+    assert.equal(requiresFreshLiveness(p, "GET"), false, p);
+  }
+});

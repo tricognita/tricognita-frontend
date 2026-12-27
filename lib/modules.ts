@@ -66,6 +66,7 @@ export const MODULE_ROUTES: ReadonlyArray<readonly [string, ModuleId]> = [
   ["/api/threats", "Findings"],
   ["/api/cloud/cdr", "Findings"],
   ["/api/cloud/cnapp", "Findings"],
+  ["/api/cloud/problems", "Findings"],
   ["/api/remediation", "Findings"],
   ["/api/remediate", "Findings"],
   ["/api/approvals", "Findings"],

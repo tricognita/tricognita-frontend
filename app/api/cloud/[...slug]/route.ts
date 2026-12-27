@@ -1,6 +1,7 @@
 import { callUpstream } from "@/lib/bff-upstream";
 import { isChangeWhoPath, validateChangeWho } from "@/lib/api/change-attribution";
 import { ENGINE_COVERAGE_PATH, planEngineCoverageRequest, validateEngineCoverage } from "@/lib/api/engine-coverage";
+import { PROBLEMS_PATH, planProblemsRequest, validateProblems } from "@/lib/api/problems";
 import { isVulnerabilityFixPath, planVulnerabilityFixRequest, validateVulnerabilityFix } from "@/lib/api/vulnerability-fix";
 
 export const runtime = "nodejs";
@@ -10,6 +11,7 @@ export const dynamic = "force-dynamic";
 // at the edge (lib/api-authz.ts lists the same paths).
 const EXPORT = "package-vulnerabilities/export"; // a CSV file, relayed untouched
 const ENGINE_COVERAGE = "engine-coverage";
+const PROBLEMS = "problems";
 const GET_PATHS = new Set([
   "graph",
   "attack-paths",
@@ -22,6 +24,7 @@ const GET_PATHS = new Set([
   "cdr",
   "cnapp/summary",
   ENGINE_COVERAGE,
+  PROBLEMS,
   "inventory/snapshots",
   "inventory/at",
   "inventory/changes",
@@ -51,6 +54,16 @@ export async function GET(req: Request, context: Context): Promise<Response> {
       precheck: () => (plan.ok ? null : badRequest(plan.message)),
       timeoutMs: 15_000,
       validate: validateEngineCoverage,
+    });
+  }
+
+  if (path === PROBLEMS) {
+    const plan = planProblemsRequest(search);
+    return callUpstream({
+      path: plan.ok ? plan.path : PROBLEMS_PATH,
+      precheck: () => (plan.ok ? null : badRequest(plan.message)),
+      timeoutMs: 15_000,
+      validate: validateProblems,
     });
   }
 

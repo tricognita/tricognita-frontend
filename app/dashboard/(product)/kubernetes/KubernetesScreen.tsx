@@ -85,12 +85,20 @@ function Lists({ data, reload, mayCheck }: { data: Kubernetes; reload: () => voi
           {data.clusters > 0 ? `${data.clusters} EKS ${data.clusters === 1 ? "resource is" : "resources are"} in your inventory. ` : "No EKS cluster is in your inventory. "}
           A cloud scan checks the settings of a cluster, not the workloads or RBAC rules inside it.
         </CoverageNote>
-        <Link
-          href="/dashboard/kubernetes/coverage"
-          className="shrink-0 rounded-sm text-[var(--text-xs)] font-medium text-[var(--fg)] underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)]"
-        >
-          Benchmark coverage
-        </Link>
+        <div className="flex shrink-0 flex-wrap items-center gap-3">
+          <Link
+            href="/dashboard/kubernetes/clusters"
+            className="shrink-0 rounded-sm text-[var(--text-xs)] font-medium text-[var(--fg)] underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)]"
+          >
+            Running clusters
+          </Link>
+          <Link
+            href="/dashboard/kubernetes/coverage"
+            className="shrink-0 rounded-sm text-[var(--text-xs)] font-medium text-[var(--fg)] underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)]"
+          >
+            Benchmark coverage
+          </Link>
+        </div>
       </div>
       <Section title="EKS clusters" description="From the scans of your connected accounts.">
         {eks.length === 0 ? <EmptyState variant="bordered" title={empty.title} description={empty.description} />

@@ -45,6 +45,17 @@ test("engine-coverage and package-vulnerabilities fix forward only allowed query
   assert.equal(calls.length, 0);
 });
 
+test("the problems list forwards only its own filters and refuses bad values before the API", async () => {
+  calls.length = 0;
+  assert.equal((await run("GET", ["problems"], undefined, "?source=code&limit=5&tenant_id=x")).status, 200);
+  assert.equal(calls[0].path, "/api/cloud/problems?source=code&limit=5");
+  assert.deepEqual(apiRequiredRoles("/api/cloud/problems", "GET"), apiRequiredRoles("/api/cloud/cnapp/summary", "GET"));
+  calls.length = 0;
+  assert.equal((await run("GET", ["problems"], undefined, "?source=other")).status, 400);
+  assert.equal((await run("POST", ["problems"], { method: "POST", body: "{}" })).status, 404);
+  assert.equal(calls.length, 0);
+});
+
 test("malformed, traversing and unlisted paths are 404 and never reach the API", async () => {
   calls.length = 0;
   for (const slug of [

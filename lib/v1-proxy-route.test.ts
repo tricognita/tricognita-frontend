@@ -129,6 +129,20 @@ test("api/v1 proxy supports scan subroutes and rejects unknown routes, traversal
   assert.equal(okUrl, "https://go.internal/api/v1/scans/scan-123/export?format=json");
 });
 
+test("api/v1 proxy lets through every public API address the Go API serves, with the right method only", async () => {
+  const { matchV1Route } = await import("@/lib/v1-proxy");
+  for (const p of ["alerts", "evidence", "openapi.json"]) {
+    assert.equal(matchV1Route("GET", [p]), "allow", p);
+    assert.equal(matchV1Route("POST", [p]), "method_not_allowed", p);
+  }
+  for (const p of [["mcp"], ["k8s", "audit"]]) {
+    assert.equal(matchV1Route("POST", p), "allow", p.join("/"));
+    assert.equal(matchV1Route("GET", p), "method_not_allowed", p.join("/"));
+  }
+  assert.equal(matchV1Route("POST", ["k8s", "other"]), "not_found");
+  assert.equal(matchV1Route("POST", ["mcp", "x"]), "not_found");
+});
+
 test("api/v1 proxy returns 502 on upstream network error", async () => {
   const proxyV1 = await getProxyV1();
   const req = new NextRequest("https://staging.tricognita.com/api/v1/engines", {

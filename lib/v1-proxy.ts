@@ -11,6 +11,9 @@ const GET_ONE_SEGMENTS = new Set([
   "reports",
   "scans",
   "engines",
+  "alerts",
+  "evidence",
+  "openapi.json",
 ]);
 
 const GET_TWO_SEGMENT_PREFIXES = new Map<string, Set<string>>([
@@ -30,6 +33,7 @@ const FORWARDED_REQ_HEADERS = [
   "X-Request-ID",
   "Content-Type",
   "Accept",
+  "MCP-Protocol-Version",
 ] as const;
 
 export interface V1ProxyDeps {
@@ -38,10 +42,14 @@ export interface V1ProxyDeps {
   env?: Record<string, string | undefined>;
 }
 
+/** POST-only paths: read-only tools for AI assistants, and a Kubernetes cluster report sent in. */
+const POST_PATHS = new Set(["mcp", "k8s/audit"]);
+
 type RouteMatch = "allow" | "method_not_allowed" | "not_found";
 
 export function matchV1Route(method: string, segments: string[]): RouteMatch {
   const m = method.toUpperCase();
+  if (POST_PATHS.has(segments.join("/"))) return m === "POST" ? "allow" : "method_not_allowed";
   if (segments[0] === "code") {
     const view = CODE_VIEWS.get(segments[1]);
     if (view === undefined || segments.length > 4 || (segments.length === 4 && segments[3] !== view) || (segments.length === 3 && view === "")) return "not_found";
@@ -144,7 +152,7 @@ export async function proxyV1(
     const fetchImpl = deps?.fetchImpl ?? fetch;
     const res = await fetchImpl(targetUrl, init);
     const responseHeaders = new Headers();
-    for (const h of ["Content-Type", "Content-Disposition", "Retry-After", "X-Request-ID"]) {
+    for (const h of ["Content-Type", "Content-Disposition", "Retry-After", "X-Request-ID", "MCP-Protocol-Version"]) {
       const v = res.headers.get(h);
       if (v) responseHeaders.set(h, v);
     }

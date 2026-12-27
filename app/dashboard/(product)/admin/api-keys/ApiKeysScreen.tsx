@@ -44,10 +44,10 @@ import { ConnectMcpSection } from "./ConnectMcpSection";
 import { RotateKeyModal } from "./RotateKeyModal";
 
 /**
- * API keys: read-only access for your own systems and AI assistants.
+ * API keys: access for your own systems and AI assistants.
  *
- * A key belongs to this organisation and can only read: the scopes below are the whole of what it can do, and it
- * can call only the /api/v1 read endpoints listed on this page. The full value is shown once, here, when the key is
+ * A key belongs to this organisation. The scopes below are the whole of what it can do. Every scope only reads, except
+ * scan:write, which sends in results and starts scans; it can call only the /api/v1 endpoints listed on this page. The full value is shown once, here, when the key is
  * created or rotated. Tricognita keeps only a one-way hash, so nobody (including us) can show it again.
  */
 
@@ -55,6 +55,7 @@ const SCOPES: Array<{ id: ApiKeyScope; label: string; allows: string }> = [
   { id: "scan:read", label: "Read assurance data", allows: "controls, findings, verification runs, cloud accounts, drift and MCP tools" },
   { id: "audit:read", label: "Read the audit record", allows: "audit trail events and reports" },
   { id: "alert:read", label: "Read alerts", allows: "open and resolved alerts" },
+  { id: "scan:write", label: "Send results and start scans", allows: "Kubernetes cluster reports, code uploads and starting a scan. It cannot read anything" },
 ];
 
 const ENDPOINTS: Array<[string, ApiKeyScope, string]> = [
@@ -66,7 +67,10 @@ const ENDPOINTS: Array<[string, ApiKeyScope, string]> = [
   ["/api/v1/alerts", "alert:read", "Alerts (filters: since, cursor, limit)"],
   ["/api/v1/audit/events", "audit:read", "Audit trail (filters: actor, action, from, to)"],
   ["/api/v1/reports", "audit:read", "Generated reports"],
+  ["/api/v1/evidence", "audit:read", "Signed evidence records"],
   ["/api/v1/mcp", "scan:read", "Read-only tools for AI assistants (Model Context Protocol)"],
+  ["/api/v1/k8s/audit", "scan:write", "Send in a Kubernetes cluster report"],
+  ["/api/v1/scans", "scan:write", "Start a scan"],
 ];
 
 const INPUT =
@@ -410,7 +414,7 @@ function CreateKey({
           </HStack>
         )}
         <p className="text-[var(--text-xs)] text-[var(--fg-subtle)]">
-          A key can only read; it can never change anything, and it cannot read another organisation&rsquo;s data.
+          A key can only do what its scopes allow. Only &ldquo;Send results and start scans&rdquo; does more than read, and no key can reach another organisation&rsquo;s data.
         </p>
         <HStack className="flex-wrap items-center gap-2">
           <Button type="submit" size="sm" disabled={busy || problem !== null}>

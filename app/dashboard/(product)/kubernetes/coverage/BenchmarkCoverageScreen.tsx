@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import useSWR from "swr";
-import { AuthorizingState, Badge, Button, DataTable, EmptyState, NotAuthorizedState, PageHeader, Section, VStack } from "@/lib/ui";
+import { AuthorizingState, Badge, Button, DataTable, EmptyState, HStack, NotAuthorizedState, PageHeader, Section, VStack } from "@/lib/ui";
 import type { Column } from "@/lib/ui/DataTable";
 import { isAbortError } from "@/lib/api/client";
 import {
@@ -62,11 +63,19 @@ export function BenchmarkCoverageScreen() {
         title="Benchmark coverage"
         description={DESCRIPTION}
         actions={
-          allowed && swr.data !== undefined ? (
-            <Button variant="ghost" size="sm" onClick={query.refresh}>
-              Refresh
-            </Button>
-          ) : undefined
+          <HStack gap="sm" wrap>
+            <Link
+              href="/dashboard/kubernetes/clusters"
+              className="rounded-sm text-[var(--text-xs)] font-medium text-[var(--fg)] underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)]"
+            >
+              Running clusters
+            </Link>
+            {allowed && swr.data !== undefined && (
+              <Button variant="ghost" size="sm" onClick={query.refresh}>
+                Refresh
+              </Button>
+            )}
+          </HStack>
         }
       />
       {!allowed ? (

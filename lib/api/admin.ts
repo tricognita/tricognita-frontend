@@ -45,7 +45,7 @@ export const deleteAlertRoute = (id: string) =>
   apiSend<{ status: string }>("DELETE", `/api/alert-routes/${encodeURIComponent(id)}`, "delete this alert route");
 
 /** API keys. Metadata only: the secret exists in exactly one response, the one that creates or rotates the key. */
-export type ApiKeyScope = "scan:read" | "audit:read" | "alert:read";
+export type ApiKeyScope = "scan:read" | "audit:read" | "alert:read" | "scan:write";
 
 export interface ApiKeyRow {
   id: string;

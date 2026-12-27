@@ -91,6 +91,7 @@ export const PRODUCT_NAV: NavSection[] = [
           { label: "Custom frameworks", href: `${PRODUCT_BASE}/admin/custom-frameworks`, capability: "viewControls" as Capability },
         ],
       },
+      { label: "All problems", reads: "/api/cloud/problems", href: `${PRODUCT_BASE}/problems`, icon: ShieldAlert, matchPrefix: `${PRODUCT_BASE}/problems`, capability: "viewFindings" },
       {
         label: "Findings",
         reads: "/api/findings",
@@ -122,6 +123,7 @@ export const PRODUCT_NAV: NavSection[] = [
           { label: "Software components", href: `${PRODUCT_BASE}/code-security/components`, capability: "viewFindings" },
           { label: "Licence rules", href: `${PRODUCT_BASE}/code-security/licenses`, capability: "viewFindings" },
           { label: "GitHub pull requests", href: `${PRODUCT_BASE}/code-security/github`, capability: "viewFindings" },
+          { label: "Rule parity", href: `${PRODUCT_BASE}/code-security/rules`, capability: "viewFindings" },
         ],
       },
       {
@@ -172,7 +174,7 @@ export const PRODUCT_NAV: NavSection[] = [
       { label: "AI assets", reads: "/api/aws/ai-assets", href: `${PRODUCT_BASE}/ai-assets`, icon: Bot, capability: "viewCloudResources" },
       { label: "Identity risk", reads: "/api/cloud/ciem", href: `${PRODUCT_BASE}/identity-risk`, icon: Fingerprint, capability: "viewCloudResources" },
       { label: "Data security", reads: "/api/cloud/dspm", href: `${PRODUCT_BASE}/data-security`, icon: Database, capability: "viewFindings" },
-      { label: "Kubernetes", reads: "/api/cloud/kspm", href: `${PRODUCT_BASE}/kubernetes`, icon: Container, matchPrefix: `${PRODUCT_BASE}/kubernetes`, capability: "viewFindings", children: [{ label: "Benchmark coverage", href: `${PRODUCT_BASE}/kubernetes/coverage`, capability: "viewFindings" }] },
+      { label: "Kubernetes", reads: "/api/cloud/kspm", href: `${PRODUCT_BASE}/kubernetes`, icon: Container, matchPrefix: `${PRODUCT_BASE}/kubernetes`, capability: "viewFindings", children: [{ label: "Running clusters", href: `${PRODUCT_BASE}/kubernetes/clusters`, capability: "viewFindings" }, { label: "Benchmark coverage", href: `${PRODUCT_BASE}/kubernetes/coverage`, capability: "viewFindings" }] },
       { label: "Threats", reads: "/api/cloud/threats", href: `${PRODUCT_BASE}/threats`, icon: Radar, matchPrefix: `${PRODUCT_BASE}/threats`, capability: "viewFindings" },
       { label: "Coverage", reads: "/api/cloud/cnapp/summary", href: `${PRODUCT_BASE}/coverage`, icon: ScanEye, capability: "viewFindings" },
       { label: "Check coverage", reads: "/api/cloud/engine-coverage", href: `${PRODUCT_BASE}/check-coverage`, icon: ScanEye, capability: "viewFindings" },
