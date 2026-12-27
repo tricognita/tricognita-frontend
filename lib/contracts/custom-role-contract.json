@@ -30,6 +30,7 @@
   "routes": [
     {"method": "GET", "path": "/api/findings/assignees", "any": ["findings.assign"]},
     {"method": "PUT", "path": "/api/findings/*/ownership", "any": ["findings.assign"]},
+    {"method": "POST", "path": "/api/findings/*/explain", "any": ["findings.view"]},
     {"method": "GET", "path": "/api/findings/**", "any": ["findings.view"]},
     {"method": "GET", "path": "/api/ownership-rules", "any": ["findings.view"]},
     {"method": "POST", "path": "/api/ownership-rules", "any": ["findings.assign"]},
