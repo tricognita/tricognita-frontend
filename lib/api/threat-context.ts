@@ -135,6 +135,7 @@ const REASON_TEXT: Record<string, string> = {
   connection_changed: "The connection changed after the last security graph was built. Scan again to refresh it.",
   graph_schema_outdated: "The security graph came from an older version. Scan again to refresh it.",
   graph_truncated: "The security graph was cut short because of its size, so a path may be missing.",
+  network_not_fully_read: "Part of the network could not be read, so a route from the internet may be missing.",
   node_not_in_graph: "This resource was not found in the latest security graph.",
   principal_not_set: "No identity was recorded for this detection.",
   principal_not_in_graph: "This identity was not found in the latest security graph.",
