@@ -58,6 +58,7 @@ export const PUBLIC_API = [
 export const ADMIN_API = [
   "/api/scan",
   "/api/auth/users",
+  "/api/api-keys/policy",
   "/api/access-reviews",            // who still has access: decisions remove users
   "/api/custom-roles",              // what a custom role allows and who holds it
   "/api/sso/config",                // the organisation's identity provider settings
@@ -199,6 +200,7 @@ export const AUDITOR_API = [
   "/api/cloud/dspm",
   "/api/cloud/vulnerabilities",
   "/api/cloud/threats",
+  "/api/threats",
   "/api/cloud/cdr",
   "/api/cloud/cnapp/summary",
   "/api/cloud/inventory",
@@ -206,6 +208,8 @@ export const AUDITOR_API = [
   "/api/cloud/containers",
   "/api/compliance/score",
   "/api/compliance/controls",
+  "/api/compliance/custom-frameworks",
+  "/api/compliance/evidence-package",
   "/api/assurance/control-posture",
   "/api/assurance/ledger",
   "/api/assurance/verify",
@@ -306,6 +310,7 @@ export const MUTATION_POLICY: Array<{ prefix: string; roles: Role[] }> = [
   // Recording, approving and revoking an accepted risk is the manageExceptions roster (rbac.ts); the Go API
   // enforces the same three roles and also refuses self-approval.
   { prefix: "/api/exceptions", roles: ["ADMIN", "SECOPS", "SOC_LEAD"] },
+  { prefix: "/api/compliance/custom-frameworks", roles: ["ADMIN"] },
 ];
 
 // Who approved and ran a fix: the roles that decide a fix plus AUDITOR, read only. Equals
@@ -321,6 +326,9 @@ const FINDING_ASSIGNER_ROLES: Role[] = ["ADMIN", "SECOPS", "SOC_LEAD"];
 const OWNERSHIP_RULES_API = "/api/ownership-rules";
 // The deadline policy is read with findings and set by ADMIN.
 const FINDING_SLA_POLICY_API = "/api/findings/sla-policy";
+// Threat detections are read with findings; a status is changed by those who may assign a finding, the retention by ADMIN (Go also asks for MFA).
+const THREAT_DETECTIONS_API = "/api/threats/detections";
+const THREAT_SETTINGS_API = "/api/threats/settings";
 
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
 const isSafeMethod = (method: string) => SAFE_METHODS.has(method.toUpperCase());
@@ -377,6 +385,8 @@ export function apiRequiredRoles(path: string, method = "GET"): Role[] | "any" |
   if (FINDING_ASSIGNEES_API.test(path) || (!isSafeMethod(method) && FINDING_OWNERSHIP_API.test(path))) return FINDING_ASSIGNER_ROLES;
   if (!isSafeMethod(method) && covers(path, OWNERSHIP_RULES_API)) return FINDING_ASSIGNER_ROLES;
   if (!isSafeMethod(method) && covers(path, FINDING_SLA_POLICY_API)) return ["ADMIN"];
+  if (!isSafeMethod(method) && covers(path, THREAT_DETECTIONS_API)) return FINDING_ASSIGNER_ROLES;
+  if (!isSafeMethod(method) && covers(path, THREAT_SETTINGS_API)) return ["ADMIN"];
   if (!isSafeMethod(method)) {
     const guarded = MUTATION_POLICY.find(m => covers(path, m.prefix));
     if (guarded) return guarded.roles;
@@ -433,6 +443,7 @@ export function roleMayCallApi(role: string | null | undefined, path: string, me
   if (!role || required === "deny") return false;
   if (role === "DESIGNER") {
     if (required === FINDING_ASSIGNER_ROLES) return false; // beneath /api/findings, but not a product read
+  if (covers(path, "/api/compliance/evidence-package") || covers(path, "/api/compliance/custom-frameworks")) return false; // never granted to DESIGNER
     const m = method.toUpperCase();
     return DESIGNER_API.some(d => matches(path, d.prefix) && d.methods.includes(m));
   }

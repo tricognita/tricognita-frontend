@@ -90,6 +90,8 @@ const ROUTE_SCOPE: Array<{ path: string; scope: string }> = [
   { path: "/api/controls", scope: "scan:read" },
   { path: "/api/verification-runs", scope: "scan:read" },
   { path: "/api/cloud-accounts", scope: "scan:read" },
+  { path: "/api/compliance/custom-frameworks", scope: "scan:read" },
+  { path: "/api/compliance/evidence-package", scope: "audit:read" },
 ];
 
 function decodeTier(token: string): string {

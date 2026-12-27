@@ -23,7 +23,7 @@ test("matching is by path segment, not string prefix", () => {
 // Every page under admin/ in the legacy tree is either listed here or one of the customer pages.
 import { readdirSync } from "node:fs";
 test("no admin page directory is left unclassified", () => {
-  const customer = new Set(["users", "access-reviews", "custom-roles", "alert-routes", "api-keys", "settings"]);
+  const customer = new Set(["users", "access-reviews", "custom-roles", "custom-frameworks", "alert-routes", "api-keys", "settings"]);
   const dirs = [
     ...readdirSync("app/dashboard/(legacy)/admin", { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name),
     ...readdirSync("app/dashboard/(product)/admin", { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name),

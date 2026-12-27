@@ -97,3 +97,41 @@ test("W2: scan history is read like findings; only ADMIN and SECOPS may start a 
     assert.equal(roleMayCallApi(r, "/api/scans", "POST"), false, `${r} must not start a scan`);
   }
 });
+
+test("API key policy is ADMIN-only on GET and PUT, rotate is ADMIN-only on POST, and all force fresh liveness", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  for (const role of ["ADMIN", "SECOPS", "AUDITOR", "VIEWER", "CLIENT", "SOC_LEAD", "DEVSECOPS", "CLOUD_ENGINEER", "DESIGNER"]) {
+    assert.equal(roleMayCallApi(role, "/api/api-keys/policy", "GET"), role === "ADMIN", `GET policy ${role}`);
+    assert.equal(roleMayCallApi(role, "/api/api-keys/policy", "PUT"), role === "ADMIN", `PUT policy ${role}`);
+    assert.equal(roleMayCallApi(role, `/api/api-keys/${id}/rotate`, "POST"), role === "ADMIN", `POST rotate ${role}`);
+  }
+  assert.equal(requiresFreshLiveness("/api/api-keys/policy", "GET"), true);
+  assert.equal(requiresFreshLiveness("/api/api-keys/policy", "PUT"), true);
+  assert.equal(requiresFreshLiveness(`/api/api-keys/${id}/rotate`, "POST"), true);
+});
+test("custom frameworks are changed by administrators only; the auditor package follows the evidence right", () => {
+  for (const role of ["SECOPS", "AUDITOR", "VIEWER"]) {
+    assert.equal(roleMayCallApi(role, "/api/compliance/custom-frameworks", "GET"), true, role);
+    assert.equal(roleMayCallApi(role, "/api/compliance/custom-frameworks/x", "PUT"), false, role);
+  }
+  assert.equal(roleMayCallApi("ADMIN", "/api/compliance/custom-frameworks/x", "DELETE"), true);
+  for (const p of ["/api/compliance/custom-frameworks", "/api/compliance/evidence-package"]) assert.equal(roleMayCallApi("DESIGNER", p, "GET"), false, p);
+  assert.equal(roleMayCallApi("AUDITOR", "/api/compliance/evidence-package", "GET"), true);
+});
+
+test("threat detections are read with findings; status changes use assigner roles; retention is ADMIN only", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  assert.equal(roleMayCallApi("VIEWER", "/api/threats/detections", "GET"), true);
+  assert.equal(roleMayCallApi("VIEWER", "/api/threats/settings", "GET"), true);
+  for (const role of ["ADMIN", "SECOPS", "SOC_LEAD"]) assert.equal(roleMayCallApi(role, `/api/threats/detections/${id}`, "PATCH"), true, role);
+  for (const role of ["VIEWER", "AUDITOR", "DEVSECOPS", "CLOUD_ENGINEER", "CLIENT", "DESIGNER"]) {
+    assert.equal(roleMayCallApi(role, `/api/threats/detections/${id}`, "PATCH"), false, role);
+  }
+  assert.equal(roleMayCallApi("ADMIN", "/api/threats/settings", "PUT"), true);
+  for (const role of ["SECOPS", "SOC_LEAD", "VIEWER", "AUDITOR", "DEVSECOPS", "CLOUD_ENGINEER", "CLIENT", "DESIGNER"]) {
+    assert.equal(roleMayCallApi(role, "/api/threats/settings", "PUT"), false, role);
+  }
+  assert.equal(roleMayCallApi("DESIGNER", "/api/threats/detections", "GET"), false);
+  assert.equal(requiresFreshLiveness(`/api/threats/detections/${id}`, "PATCH"), true);
+  assert.equal(requiresFreshLiveness("/api/threats/settings", "PUT"), true);
+});

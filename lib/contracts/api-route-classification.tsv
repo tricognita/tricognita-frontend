@@ -25,7 +25,9 @@
 /api/alert-routes	GET=any	POST=ADMIN|SECOPS
 /api/alert-routes/x	GET=any	POST=ADMIN|SECOPS
 /api/api-keys	GET=any	POST=ADMIN
+/api/api-keys/policy	GET=ADMIN	POST=ADMIN
 /api/api-keys/x	GET=any	POST=ADMIN
+/api/api-keys/x/rotate	GET=any	POST=ADMIN
 /api/approvals	GET=roles(7)	POST=roles(7)
 /api/aria/actions	GET=roles(7)	POST=roles(7)
 /api/aria/actions/x/approve	GET=roles(7)	POST=roles(7)
@@ -102,6 +104,9 @@
 /api/code/scans/x	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
 /api/code/scans/x/drift	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
 /api/compliance/controls	GET=roles(10)	POST=roles(10)
+/api/compliance/custom-frameworks	GET=roles(10)	POST=ADMIN
+/api/compliance/custom-frameworks/x	GET=roles(10)	POST=ADMIN
+/api/compliance/evidence-package	GET=roles(10)	POST=roles(10)
 /api/compliance/score	GET=roles(10)	POST=roles(10)
 /api/contact	GET=public	POST=public
 /api/controls	GET=roles(10)	POST=roles(10)
@@ -183,6 +188,9 @@
 /api/telemetry/client-error	GET=any	POST=any
 /api/tenant/settings	GET=ADMIN	POST=ADMIN
 /api/threatintel/lookup	GET=roles(7)	POST=roles(7)
+/api/threats/detections	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD
+/api/threats/detections/x	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD
+/api/threats/settings	GET=roles(10)	POST=ADMIN
 /api/usage	GET=any	POST=any
 /api/v1/x/y	GET=public	POST=public
 /api/verification-runs	GET=roles(10)	POST=roles(10)

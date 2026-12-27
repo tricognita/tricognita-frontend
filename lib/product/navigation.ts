@@ -82,11 +82,14 @@ export const PRODUCT_NAV: NavSection[] = [
         icon: ListChecks,
         matchPrefix: `${PRODUCT_BASE}/controls`,
         capability: "viewControls",
-        children: CONTROL_DOMAINS.map((d) => ({
-          label: CONTROL_DOMAIN_LABEL[d],
-          href: `${PRODUCT_BASE}/controls?domain=${d.toLowerCase()}`,
-          capability: "viewControls" as Capability,
-        })),
+        children: [
+          ...CONTROL_DOMAINS.map((d) => ({
+            label: CONTROL_DOMAIN_LABEL[d],
+            href: `${PRODUCT_BASE}/controls?domain=${d.toLowerCase()}`,
+            capability: "viewControls" as Capability,
+          })),
+          { label: "Custom frameworks", href: `${PRODUCT_BASE}/admin/custom-frameworks`, capability: "viewControls" as Capability },
+        ],
       },
       {
         label: "Findings",
@@ -169,7 +172,7 @@ export const PRODUCT_NAV: NavSection[] = [
       { label: "Identity risk", reads: "/api/cloud/ciem", href: `${PRODUCT_BASE}/identity-risk`, icon: Fingerprint, capability: "viewCloudResources" },
       { label: "Data security", reads: "/api/cloud/dspm", href: `${PRODUCT_BASE}/data-security`, icon: Database, capability: "viewFindings" },
       { label: "Kubernetes", reads: "/api/cloud/kspm", href: `${PRODUCT_BASE}/kubernetes`, icon: Container, capability: "viewFindings" },
-      { label: "Threats", reads: "/api/cloud/threats", href: `${PRODUCT_BASE}/threats`, icon: Radar, capability: "viewFindings" },
+      { label: "Threats", reads: "/api/cloud/threats", href: `${PRODUCT_BASE}/threats`, icon: Radar, matchPrefix: `${PRODUCT_BASE}/threats`, capability: "viewFindings" },
       { label: "Coverage", reads: "/api/cloud/cnapp/summary", href: `${PRODUCT_BASE}/coverage`, icon: ScanEye, capability: "viewFindings" },
       { label: "Attack paths", reads: "/api/aws/attack-paths", href: `${PRODUCT_BASE}/attack-paths`, icon: Route, capability: "viewCloudResources" },
       { label: "Security graph", reads: "/api/aws/security-graph", href: `${PRODUCT_BASE}/security-graph`, icon: Waypoints, capability: "viewCloudResources" },

@@ -34,8 +34,8 @@ export const setAlertRouteEnabled = (id: string, enabled: boolean) =>
 export const deleteAlertRoute = (id: string) =>
   apiSend<{ status: string }>("DELETE", `/api/alert-routes/${encodeURIComponent(id)}`, "delete this alert route");
 
-/** API keys. Metadata only: the secret exists in exactly one response, the one that creates the key. */
-export type ApiKeyScope = "scan:read" | "audit:read";
+/** API keys. Metadata only: the secret exists in exactly one response, the one that creates or rotates the key. */
+export type ApiKeyScope = "scan:read" | "audit:read" | "alert:read";
 
 export interface ApiKeyRow {
   id: string;
@@ -47,6 +47,8 @@ export interface ApiKeyRow {
   createdAt: string;
   lastUsedAt: string | null;
   expiresAt: string | null;
+  /** A new key replaced it; it works until expiresAt. */
+  rotated: boolean;
 }
 
 export async function fetchApiKeys(): Promise<ApiKeyRow[]> {
@@ -60,6 +62,7 @@ export async function fetchApiKeys(): Promise<ApiKeyRow[]> {
     createdAt: String(k.created_at ?? ""),
     lastUsedAt: typeof k.last_used_at === "string" ? k.last_used_at : null,
     expiresAt: typeof k.expires_at === "string" ? k.expires_at : null,
+    rotated: k.rotated === true,
   }));
 }
 
