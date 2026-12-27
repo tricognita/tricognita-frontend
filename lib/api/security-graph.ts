@@ -323,6 +323,7 @@ const AREAS: Record<string, string> = {
   regions: "Regions",
   size: "Everything in the account",
   identities: "Users, roles and policies",
+  identity_policies: "Policies of some users or roles",
   last_used: "When permissions were last used",
   credentials: "Passwords, MFA and access keys",
   buckets: "S3 buckets",
