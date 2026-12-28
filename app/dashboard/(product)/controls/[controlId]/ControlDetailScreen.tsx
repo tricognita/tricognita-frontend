@@ -320,11 +320,23 @@ export function ControlDetailScreen({ controlId }: { controlId: string }) {
         ) : findings.error ? (
           <ErrorState title="Findings could not be loaded" detail={findings.error.message} />
         ) : controlFindings.length === 0 ? (
-          <EmptyState
-            variant="compact"
-            title="No findings recorded for this control"
-            description="A finding is raised when a resource stops meeting the control."
-          />
+          c.status === "NOT_ASSESSED" ? (
+            <EmptyState
+              variant="compact"
+              title="Control not assessed"
+              description={
+                c.notAssessedReason
+                  ? `${NOT_ASSESSED_REASON[c.notAssessedReason]}. No findings could be raised, and this is not a passing result.`
+                  : "This control has not been assessed yet. No findings could be raised, and this is not a passing result."
+              }
+            />
+          ) : (
+            <EmptyState
+              variant="compact"
+              title="No findings recorded for this control"
+              description="A finding is raised when a resource stops meeting the control."
+            />
+          )
         ) : (
           <VStack gap="xs">
             {controlFindings.map((f) => (
