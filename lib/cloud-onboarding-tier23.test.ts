@@ -62,6 +62,7 @@ test("defaultConnectProvider prioritizes AWS when supported/enabled and falls ba
   assert.equal(resolveScanCapabilityState({ providerStatus: "available" }), "Supported");
   assert.equal(resolveScanCapabilityState({ providerStatus: "beta" }), "Partially supported");
   assert.equal(resolveScanCapabilityState({ providerStatus: "available", accountConnection: "PERMISSION_FAILURE" }), "Permission required");
+  assert.equal(resolveScanCapabilityState({ providerStatus: "available", accountConnection: "PERMISSION_PARTIAL" }), "Permission required");
   assert.equal(resolveScanCapabilityState({ providerSupportedByEngine: false }), "Unsupported");
   assert.equal(resolveScanCapabilityState({ enginesUnavailable: true }), "Temporarily unavailable");
   assert.equal(resolveScanCapabilityState({ providerStatus: "not_validated" }), "Not assessed");

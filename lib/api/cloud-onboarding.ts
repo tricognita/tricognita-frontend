@@ -159,7 +159,12 @@ export function resolveScanCapabilityState(input: {
 }): CapabilityStateLabel {
   if (input.enginesUnavailable) return "Temporarily unavailable";
   if (input.providerSupportedByEngine === false) return "Unsupported";
-  if (input.accountConnection === "PERMISSION_FAILURE") return "Permission required";
+  if (
+    input.accountConnection === "PERMISSION_FAILURE" ||
+    input.accountConnection === "PERMISSION_PARTIAL"
+  ) {
+    return "Permission required";
+  }
   switch (input.providerStatus) {
     case "available":
       return "Supported";

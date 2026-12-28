@@ -172,7 +172,7 @@ export function StartScanPanel({ onClose }: { onClose: () => void }) {
                 No connected account. Connect one under Cloud accounts first.
               </p>
             )}
-            {account?.connection === "PERMISSION_FAILURE" && (
+            {(account?.connection === "PERMISSION_FAILURE" || account?.connection === "PERMISSION_PARTIAL") && (
               <p role="note" className="text-[var(--text-xs)] text-[var(--fg)]">
                 This account is missing a permission for some controls. They will be reported as Not assessed, never
                 Passing. {account.message}
