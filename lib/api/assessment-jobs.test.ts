@@ -75,3 +75,40 @@ test("an API without async support still returns its synchronous summary", async
   script([[200, summary]]);
   assert.equal((await runAssessment("acct-0000000000000001", fast)).runId, "r1");
 });
+
+test("VERIFIED with a discoveryWarning surfaces the warning text honestly", () => {
+  const d = describeAssessment({
+    runId: "r2",
+    state: "VERIFIED",
+    accountLabel: "demo-aws",
+    provider: "aws",
+    controlsEvaluated: 34,
+    resourcesDiscovered: 11,
+    passed: 20,
+    failed: 8,
+    drifted: 0,
+    notAssessed: 6,
+    discoveryWarning: "iam:ListRoles denied in one region",
+  });
+  assert.equal(d.tone, "ok");
+  assert.match(d.text, /6 not assessed/);
+  assert.match(d.text, /Note: iam:ListRoles denied in one region/);
+});
+
+test("a DONE job missing its summary fails honestly instead of reporting VERIFIED", async () => {
+  script([
+    [202, { job_id: "f".repeat(32), state: "RUNNING" }],
+    [200, { job_id: "f".repeat(32), state: "DONE" }],
+  ]);
+  const r = await runAssessment("acct-0000000000000001", fast);
+  assert.equal(r.state, "FAILED");
+  assert.equal(describeAssessment(r).tone, "failed");
+});
+
+test("a non-transient 403 while polling throws instead of retrying indefinitely", async () => {
+  script([
+    [202, { job_id: "1".repeat(32), state: "RUNNING" }],
+    [403, { error: "forbidden" }],
+  ]);
+  await assert.rejects(() => runAssessment("acct-0000000000000001", fast));
+});
