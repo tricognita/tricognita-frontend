@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { Button, DateTime, EmptyState, ErrorState, FilterBar, FilterChip, PageHeader, Skeleton, VStack } from "@/lib/ui";
-import { API_FINDING_STATUSES, API_SEVERITIES } from "@/lib/api/current-findings";
+import { API_FINDING_STATUSES, API_SEVERITIES, describeEmptyFindingsState } from "@/lib/api/current-findings";
 import { useCloudAccounts } from "@/lib/data";
 import { assignedLabel } from "@/lib/api/finding-ownership";
 import { FindingDue } from "@/lib/product/FindingDue";
@@ -139,8 +139,12 @@ export function CurrentFindingsScreen() {
       ) : list.items.length === 0 ? (
         <EmptyState
           variant="bordered"
-          title={filters.isFiltered ? "No findings match these filters" : `No ${STATUS_LABEL[filters.status].toLowerCase()} findings`}
-          description="The API answered and returned none. Run a scan if the account has not been assessed yet."
+          {...describeEmptyFindingsState({
+            status: filters.status,
+            isFiltered: filters.isFiltered,
+            counts: list.counts,
+            asOf: list.asOf,
+          })}
         />
       ) : (
         <VStack gap="sm">

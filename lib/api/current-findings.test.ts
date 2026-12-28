@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   buildFindingsQuery,
+  describeEmptyFindingsState,
   describeFindingState,
   fetchFindingsPage,
   planFindingRequest,
@@ -134,4 +135,51 @@ test("an organisation without a finished scan gets an empty page, not an error",
   const page = { findings: [], nextCursor: null, counts: { open: 0, fixed: 0, not_assessed: 0, excepted: 0 }, basis: { source: "current_findings", asOf: null } };
   assert.equal(validateFindingsPage(page), null);
   assert.equal(validateFindingsPage({ ...page, basis: undefined }), "missing basis");
+});
+
+test("empty findings state never implies a clean result when unscanned or not assessed", () => {
+  const unscanned = describeEmptyFindingsState({
+    status: "open",
+    isFiltered: false,
+    counts: { open: 0, fixed: 0, not_assessed: 0, excepted: 0 },
+    asOf: null,
+  });
+  assert.equal(unscanned.title, "No open findings yet");
+  assert.match(unscanned.description, /no scan has completed/i);
+  assert.match(unscanned.description, /not a clean result/i);
+
+  const singleNotAssessed = describeEmptyFindingsState({
+    status: "open",
+    isFiltered: false,
+    counts: { open: 0, fixed: 2, not_assessed: 1, excepted: 0 },
+    asOf: "2026-12-19T00:00:00Z",
+  });
+  assert.equal(singleNotAssessed.title, "No open findings");
+  assert.match(singleNotAssessed.description, /1 finding is not assessed/i);
+  assert.match(singleNotAssessed.description, /not a clean result/i);
+
+  const manyNotAssessed = describeEmptyFindingsState({
+    status: "open",
+    isFiltered: false,
+    counts: { open: 0, fixed: 0, not_assessed: 3, excepted: 0 },
+    asOf: "2026-12-19T00:00:00Z",
+  });
+  assert.match(manyNotAssessed.description, /3 findings are not assessed/i);
+
+  const filtered = describeEmptyFindingsState({
+    status: "open",
+    isFiltered: true,
+    counts: { open: 0, fixed: 0, not_assessed: 3, excepted: 0 },
+    asOf: null,
+  });
+  assert.equal(filtered.title, "No findings match these filters");
+
+  const clean = describeEmptyFindingsState({
+    status: "open",
+    isFiltered: false,
+    counts: { open: 0, fixed: 5, not_assessed: 0, excepted: 0 },
+    asOf: "2026-12-19T00:00:00Z",
+  });
+  assert.equal(clean.title, "No open findings");
+  assert.doesNotMatch(clean.description, /not a clean result/i);
 });

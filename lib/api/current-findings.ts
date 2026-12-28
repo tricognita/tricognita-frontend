@@ -253,6 +253,44 @@ export function describeFindingState(f: Pick<ApiFinding, "status" | "lastAssessm
   }
 }
 
+/** Honest title/description for an empty findings list: never imply a clean result when unscanned or not assessed. */
+export function describeEmptyFindingsState(input: {
+  status: ApiFindingStatus;
+  isFiltered: boolean;
+  counts: FindingCounts | null;
+  asOf: string | null;
+}): { title: string; description: string } {
+  const statusLabel: Record<ApiFindingStatus, string> = {
+    open: "open",
+    fixed: "fixed",
+    not_assessed: "not assessed",
+    excepted: "excepted",
+  };
+  if (input.isFiltered) {
+    return {
+      title: "No findings match these filters",
+      description: "The API answered and returned none for this filter selection.",
+    };
+  }
+  if (!input.asOf) {
+    return {
+      title: `No ${statusLabel[input.status]} findings yet`,
+      description: "No scan has completed yet, so nothing has been assessed. This is not a clean result — run a scan first.",
+    };
+  }
+  if (input.status === "open" && input.counts && input.counts.not_assessed > 0) {
+    const n = input.counts.not_assessed;
+    return {
+      title: "No open findings",
+      description: `No assessed resource is failing right now, but ${n} ${n === 1 ? "finding is" : "findings are"} not assessed, so this is not a clean result.`,
+    };
+  }
+  return {
+    title: `No ${statusLabel[input.status]} findings`,
+    description: "The API answered and returned none. Run a scan if an account has not been assessed yet.",
+  };
+}
+
 /** Lines of remediation guidance from whatever shape the check catalogue stored (string, list, or object). */
 export function remediationLines(r: unknown): string[] {
   const out: string[] = [];
