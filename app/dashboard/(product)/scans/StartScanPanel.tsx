@@ -29,7 +29,7 @@ const PROVIDER_INTENT: Record<ProviderStatus, "success" | "info" | "warning"> = 
 
 /** The stated product state when the API refuses AWS: AWS is switched off for the beta, not a permissions failure. */
 export const AWS_SCANS_OFF =
-  "The scan was not started. AWS scans are not available on this environment yet. Azure accounts can be scanned.";
+  "The scan was not started. AWS scans are not available on this environment yet. Hosted Azure evaluation is currently paused.";
 
 /**
  * Start an extended scan of one connected account. The provider comes from the account, never from a free choice, and

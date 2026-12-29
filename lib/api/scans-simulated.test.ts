@@ -39,6 +39,8 @@ test("honest copy: the engine id is never shown and the AWS-off state is stated"
   assert.ok(!/prowler/i.test(html));
   assert.match(html, /Extended scan engine/);
   assert.match(AWS_SCANS_OFF, /AWS scans are not available/);
+  assert.doesNotMatch(AWS_SCANS_OFF, /Azure accounts can be scanned/i);
+  assert.match(AWS_SCANS_OFF, /Azure evaluation is currently paused/i);
   assert.equal(new ApiError(403, "x", AWS_NOT_IN_BETA).code, AWS_NOT_IN_BETA);
 });
 
