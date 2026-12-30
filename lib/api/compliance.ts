@@ -1,4 +1,5 @@
 import { ApiError, apiGet } from "./client";
+import { NotImplementedError } from "@/lib/data/types";
 
 /**
  * The latest score per framework (GET /api/compliance/score). The API counts check results, one per check and
@@ -41,4 +42,41 @@ export async function fetchFrameworkScores(): Promise<FrameworkScore[]> {
   const scores = toFrameworkScores(await apiGet<unknown>("/api/compliance/score", "framework scores"));
   if (!scores) throw new ApiError(502, "framework scores could not be loaded: the answer could not be read");
   return scores;
+}
+
+/**
+ * Reference check-mapping counts for Indian frameworks (GET /api/compliance/india-coverage).
+ * These are mapping counts only, never a compliance score or certification claim.
+ */
+export interface IndiaCoverage {
+  totalImplemented: number;
+  rbiMapped: number;
+  dpdpMapped: number;
+  attribution: string;
+  note: string;
+}
+
+/** null when the answer is not the agreed shape: malformed data is never turned into fabricated counts. */
+export function toIndiaCoverage(body: unknown): IndiaCoverage | null {
+  if (body === null || typeof body !== "object" || Array.isArray(body)) return null;
+  const r = body as Record<string, unknown>;
+  const { total_implemented: totalImplemented, rbi_mapped: rbiMapped, dpdp_mapped: dpdpMapped, attribution, note } = r;
+  if (!count(totalImplemented) || !count(rbiMapped) || !count(dpdpMapped)) return null;
+  if (rbiMapped > totalImplemented || dpdpMapped > totalImplemented) return null;
+  if (typeof attribution !== "string" || typeof note !== "string") return null;
+  return { totalImplemented, rbiMapped, dpdpMapped, attribution, note };
+}
+
+/** Returns null only when the API answers 404 (not enabled on this environment); other failures throw. */
+export async function fetchIndiaCoverage(): Promise<IndiaCoverage | null> {
+  let body: unknown;
+  try {
+    body = await apiGet<unknown>("/api/compliance/india-coverage", "India compliance coverage");
+  } catch (e) {
+    if (e instanceof NotImplementedError) return null;
+    throw e;
+  }
+  const parsed = toIndiaCoverage(body);
+  if (!parsed) throw new ApiError(502, "India compliance coverage could not be loaded: the answer could not be read");
+  return parsed;
 }

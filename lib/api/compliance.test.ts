@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { scoreLabel, toFrameworkScores } from "./compliance";
+import { fetchIndiaCoverage, scoreLabel, toFrameworkScores, toIndiaCoverage } from "./compliance";
 
 const row = (over: Record<string, unknown> = {}) => ({
   framework: "CIS 1.5", score: 99.9, total_controls: 1010, controls_assessed: 1000, controls_unassessed: 10,
@@ -27,5 +27,66 @@ test("an answer in another shape is refused, not read as a number", () => {
     { compliance: [row({ score: 101 })] }, { compliance: [row({ score: "80" })] }, { compliance: [row({ controls_unassessed: undefined })] },
     { compliance: [row({ computed_at: "x" })] }]) {
     assert.equal(toFrameworkScores(body), null, JSON.stringify(body));
+  }
+});
+
+test("india coverage parses valid reference counts and rejects malformed shapes", () => {
+  const valid = {
+    total_implemented: 678,
+    rbi_mapped: 42,
+    dpdp_mapped: 31,
+    attribution: "Mapping metadata derived from upstream check catalogue.",
+    note: "Reference counts only; not a certification.",
+  };
+  assert.deepEqual(toIndiaCoverage(valid), {
+    totalImplemented: 678,
+    rbiMapped: 42,
+    dpdpMapped: 31,
+    attribution: valid.attribution,
+    note: valid.note,
+  });
+  for (const bad of [
+    null,
+    [],
+    {},
+    { ...valid, total_implemented: -1 },
+    { ...valid, rbi_mapped: 679 },
+    { ...valid, dpdp_mapped: "31" },
+    { ...valid, attribution: null },
+    { ...valid, note: undefined },
+  ]) {
+    assert.equal(toIndiaCoverage(bad), null, JSON.stringify(bad));
+  }
+});
+
+test("fetchIndiaCoverage returns null on 404 and throws on malformed or failed answers", async () => {
+  const prev = globalThis.fetch;
+  try {
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          total_implemented: 100,
+          rbi_mapped: 10,
+          dpdp_mapped: 8,
+          attribution: "Reference metadata",
+          note: "Not a certification.",
+        }),
+        { status: 200 },
+      )) as typeof fetch;
+    const got = await fetchIndiaCoverage();
+    assert.equal(got?.totalImplemented, 100);
+    assert.equal(got?.rbiMapped, 10);
+    assert.equal(got?.dpdpMapped, 8);
+
+    globalThis.fetch = (async () => new Response("{}", { status: 404 })) as typeof fetch;
+    assert.equal(await fetchIndiaCoverage(), null);
+
+    globalThis.fetch = (async () => new Response(JSON.stringify({ total_implemented: 10 }), { status: 200 })) as typeof fetch;
+    await assert.rejects(fetchIndiaCoverage());
+
+    globalThis.fetch = (async () => new Response("{}", { status: 502 })) as typeof fetch;
+    await assert.rejects(fetchIndiaCoverage());
+  } finally {
+    globalThis.fetch = prev;
   }
 });
