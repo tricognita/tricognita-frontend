@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fetchIndiaCoverage, scoreLabel, toFrameworkScores, toIndiaCoverage } from "./compliance";
+import { ApiError } from "./client";
+import { fetchFrameworkScores, fetchIndiaCoverage, scoreLabel, toFrameworkScores, toIndiaCoverage } from "./compliance";
 
 const row = (over: Record<string, unknown> = {}) => ({
   framework: "CIS 1.5", score: 99.9, total_controls: 1010, controls_assessed: 1000, controls_unassessed: 10,
@@ -86,6 +87,35 @@ test("fetchIndiaCoverage returns null on 404 and throws on malformed or failed a
 
     globalThis.fetch = (async () => new Response("{}", { status: 502 })) as typeof fetch;
     await assert.rejects(fetchIndiaCoverage());
+  } finally {
+    globalThis.fetch = prev;
+  }
+});
+
+test("fetchFrameworkScores parses valid scores and fails closed on malformed 200 or 502/503", async () => {
+  const prev = globalThis.fetch;
+  try {
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ compliance: [row()] }), { status: 200 })) as typeof fetch;
+    const got = await fetchFrameworkScores();
+    assert.equal(got.length, 1);
+    assert.equal(scoreLabel(got[0]), "99%");
+    assert.equal(got[0].notAssessed, 10);
+
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ overall_score: 100 }), { status: 200 })) as typeof fetch;
+    await assert.rejects(
+      () => fetchFrameworkScores(),
+      (err: unknown) => err instanceof ApiError && err.status === 502,
+    );
+
+    for (const status of [502, 503] as const) {
+      globalThis.fetch = (async () => new Response("{}", { status })) as typeof fetch;
+      await assert.rejects(
+        () => fetchFrameworkScores(),
+        (err: unknown) => err instanceof ApiError && err.status === status,
+      );
+    }
   } finally {
     globalThis.fetch = prev;
   }
