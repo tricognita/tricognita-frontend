@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { CloudAccount, Control } from "@/lib/domain";
-import { accountForResource, mapControlFindings } from "./findings";
+import { ApiError } from "./client";
+import { accountForResource, fetchFindings, mapControlFindings } from "./findings";
 
 const control = { id: "TC-DATA-02", name: "Storage blocks public access", severity: "HIGH", exception: undefined } as unknown as Control;
 
@@ -60,4 +61,90 @@ test("AUD-25: the resource's account is found by its masked number, only when un
   assert.equal(accountForResource({ accountId: "•••• 0000", provider: "AZURE" }, accounts), undefined);
   assert.equal(accountForResource({ accountId: "•••• c26a", provider: "AZURE" }, [...accounts, acct("u4", "AZURE", "••••C26A")]), undefined, "two candidates: say nothing");
   assert.equal(accountForResource(undefined, accounts), undefined);
+});
+
+test("fetchFindings propagates 502 instead of falling back or returning an empty list", async () => {
+  const prev = globalThis.fetch;
+  try {
+    const calls: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      if (url === "/api/findings/controls") return new Response(JSON.stringify({ error: "backend_unreachable" }), { status: 502 });
+      return new Response(JSON.stringify({ error: "down" }), { status: 503 });
+    }) as typeof fetch;
+
+    await assert.rejects(
+      () => fetchFindings(),
+      (err: unknown) => err instanceof ApiError && err.status === 502,
+    );
+    assert.ok(!calls.some((u) => u.includes("/results")), "502 must not trigger per-control fallback");
+  } finally {
+    globalThis.fetch = prev;
+  }
+});
+
+test("fetchFindings falls back on 404, excludes NOT_ASSESSED, and breaks firstSeenAt on non-FAIL history", async () => {
+  const prev = globalThis.fetch;
+  try {
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/findings/controls") return new Response("{}", { status: 404 });
+      if (url === "/api/controls") {
+        return new Response(
+          JSON.stringify({
+            controls: [
+              {
+                id: "TC-DATA-02",
+                name: "Storage blocks public access",
+                category: "Data",
+                severity: "HIGH",
+                status: "FAIL",
+                resourcesInScope: 2,
+                resourcesFailing: 1,
+                expectedState: "Block public access",
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url === "/api/controls/TC-DATA-02/results") {
+        return new Response(
+          JSON.stringify({
+            results: [
+              { controlId: "TC-DATA-02", resourceId: "res-fail", status: "FAIL", checkedAt: "2026-12-20T00:00:00Z" },
+              { controlId: "TC-DATA-02", resourceId: "res-na", status: "NOT_ASSESSED", checkedAt: "2026-12-20T00:00:00Z" },
+            ],
+            resources: [
+              { id: "res-fail", label: "bucket-open", type: "S3Bucket", provider: "AWS", accountId: "•••• 0000", region: "us-east-1" },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url === "/api/controls/TC-DATA-02/history") {
+        return new Response(
+          JSON.stringify({
+            results: [
+              { controlId: "TC-DATA-02", resourceId: "res-fail", status: "FAIL", checkedAt: "2026-12-20T00:00:00Z" },
+              { controlId: "TC-DATA-02", resourceId: "res-fail", status: "FAIL", checkedAt: "2026-12-19T00:00:00Z" },
+              { controlId: "TC-DATA-02", resourceId: "res-fail", status: "NOT_ASSESSED", checkedAt: "2026-12-18T00:00:00Z" },
+              { controlId: "TC-DATA-02", resourceId: "res-fail", status: "FAIL", checkedAt: "2026-12-17T00:00:00Z" },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response("{}", { status: 500 });
+    }) as typeof fetch;
+
+    const got = await fetchFindings();
+    assert.equal(got.length, 1);
+    assert.equal(got[0].id, "TC-DATA-02::res-fail");
+    assert.equal(got[0].firstSeenAt, "2026-12-19T00:00:00Z");
+    assert.equal(got[0].lastSeenAt, "2026-12-20T00:00:00Z");
+  } finally {
+    globalThis.fetch = prev;
+  }
 });
