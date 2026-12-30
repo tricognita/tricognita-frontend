@@ -106,11 +106,15 @@
 /api/code/scans	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
 /api/code/scans/x	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
 /api/code/scans/x/drift	GET=roles(10)	POST=ADMIN|SECOPS|SOC_LEAD|DEVSECOPS
+/api/codescan/hcl	GET=deny	POST=roles(7)
+/api/codetocloud	GET=deny	POST=roles(7)
 /api/compliance/controls	GET=roles(10)	POST=roles(10)
 /api/compliance/custom-frameworks	GET=roles(10)	POST=ADMIN
 /api/compliance/custom-frameworks/x	GET=roles(10)	POST=ADMIN
 /api/compliance/evidence-package	GET=roles(10)	POST=roles(10)
+/api/compliance/india-coverage	GET=roles(10)	POST=deny
 /api/compliance/score	GET=roles(10)	POST=roles(10)
+/api/configdiff	GET=deny	POST=roles(7)
 /api/contact	GET=public	POST=public
 /api/controls	GET=roles(10)	POST=roles(10)
 /api/controls/x/history	GET=roles(10)	POST=roles(10)
@@ -150,11 +154,14 @@
 /api/guard/x/y	GET=deny	POST=deny
 /api/healthz	GET=public	POST=public
 /api/iac/scan	GET=roles(7)	POST=roles(7)
+/api/iacpatch/preview	GET=deny	POST=roles(7)
 /api/integrations/company-os/leads	GET=public	POST=public
 /api/integrations/github/webhook	GET=public	POST=public
+/api/investigation	GET=deny	POST=roles(7)
 /api/k8s/audit	GET=roles(7)	POST=roles(7)
 /api/k8s/clusters	GET=roles(10)	POST=roles(10)
 /api/k8s/coverage	GET=roles(10)	POST=roles(10)
+/api/k8s/images	GET=deny	POST=roles(7)
 /api/leads	GET=public	POST=public
 /api/marketing/contact	GET=public	POST=public
 /api/marketing/leads	GET=ADMIN|SECOPS	POST=ADMIN|SECOPS	PLATFORM
@@ -190,6 +197,7 @@
 /api/sessions/x	GET=any	POST=any
 /api/sso/config	GET=ADMIN	POST=ADMIN
 /api/sso/links/x	GET=ADMIN	POST=ADMIN
+/api/supplychain/evaluate	GET=deny	POST=roles(7)
 /api/system-health	GET=any	POST=any	PLATFORM
 /api/system-health/e2e	GET=any	POST=any	PLATFORM
 /api/telemetry	GET=any	POST=any

@@ -328,6 +328,24 @@ export const REMEDIATION_EVIDENCE_ROLES: Role[] = ["ADMIN", "SECOPS", "SOC_LEAD"
 const FINDING_ASSIGNEES_API = /^\/api\/findings\/assignees(\/|\?|$)/;
 const FINDING_OWNERSHIP_API = /^\/api\/findings\/[^/?]+\/ownership(\/|\?|$)/;
 const FINDING_ASSIGNER_ROLES: Role[] = ["ADMIN", "SECOPS", "SOC_LEAD"];
+
+// Method-strict routes matching the Go API tiers: non-matching methods fall through to "deny".
+const INDIA_COVERAGE_API = "/api/compliance/india-coverage";
+const OPERATOR_POST_ONLY_API = [
+  "/api/codescan/hcl",
+  "/api/codetocloud",
+  "/api/configdiff",
+  "/api/iacpatch/preview",
+  "/api/investigation",
+  "/api/k8s/images",
+  "/api/supplychain/evaluate",
+];
+const OPERATOR_POST_ROLES: Role[] = [
+  "ADMIN", "SECOPS", "SOC_LEAD", "DEVSECOPS", "RED_TEAMER", "FINOPS_ANALYST", "CLOUD_ENGINEER",
+];
+const AUDITOR_GET_ROLES: Role[] = [
+  "ADMIN", "SECOPS", "AUDITOR", "SOC_LEAD", "DEVSECOPS", "CLOUD_ENGINEER", "RED_TEAMER", "FINOPS_ANALYST", "CLIENT", "VIEWER",
+];
 // The rules that say who owns which resources are read with findings and changed by the same roster.
 const OWNERSHIP_RULES_API = "/api/ownership-rules";
 // The deadline policy is read with findings and set by ADMIN.
@@ -390,6 +408,8 @@ const covers = (path: string, entry: string) =>
 export function apiRequiredRoles(path: string, method = "GET"): Role[] | "any" | "public" | "deny" {
   if (isDisabledApi(path)) return "deny"; // not released: no role, however privileged, may call it
   if (PUBLIC_API.some(p => covers(path, p)))   return "public";
+  if (covers(path, INDIA_COVERAGE_API)) return isSafeMethod(method) ? AUDITOR_GET_ROLES : "deny";
+  if (OPERATOR_POST_ONLY_API.some(p => covers(path, p))) return isSafeMethod(method) ? "deny" : OPERATOR_POST_ROLES;
   if (FINDING_ASSIGNEES_API.test(path) || (!isSafeMethod(method) && FINDING_OWNERSHIP_API.test(path))) return FINDING_ASSIGNER_ROLES;
   if (!isSafeMethod(method) && covers(path, OWNERSHIP_RULES_API)) return FINDING_ASSIGNER_ROLES;
   if (!isSafeMethod(method) && covers(path, FINDING_SLA_POLICY_API)) return ["ADMIN"];
